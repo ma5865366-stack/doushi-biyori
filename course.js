@@ -1,0 +1,520 @@
+const $=s=>document.getElementById(s),app=$('app'),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),btn=(s,a,cls='')=>`<button class="${cls}" data-act="${esc(a)}">${s}</button>`,link=(s,to,c='btn')=>`<a class="${c}" href="#${to}">${s}</a>`,row=s=>'<div class="row">'+s+'</div>',grid=s=>'<div class="grid">'+s+'</div>',box=(name,s)=>'<section><h2>'+name+'</h2>'+s+'</section>',fold=(name,s,on=false)=>'<details '+(on?'open':'')+'><summary>'+name+'</summary><div>'+s+'</div></details>',ruby=(w,k,c='')=>`<ruby lang="ja" class="${c}">${esc(w)}<rt>${kana(k)===kana(w)?'':esc(k)}</rt></ruby>`,states=['未检测','基本掌握','稳定掌握','薄弱','需重学'],modes=['识别','接续','拼写','填空','造句'],priority=['vx','ix','ga','auto','trans','place','action','path','relative','node','u7916','u3604','u4779'],label=id=>by[id]?.name||wordBank[id]?.[0]||'专项',badge=id=>`<small class="t${state(id)}">● ${states[state(id)]}</small>`
+let fallbackVoice,playNum=0
+function stop(){
+ ++playNum; PagesVoice.stop()
+ if(fallbackVoice){speechSynthesis.cancel();fallbackVoice=null}
+ const a=$('audio');a.onended=a.onerror=null;a.n4Sentence=false;a.pause();a.hidden=true;$('soundbar').hidden=true
+}
+$('stop').onclick=stop
+function playN4Card(id){return speak(wordBank[id][1],id,false,db.s.auto!==false)}
+function sayLocally(text,rate,after){
+ const n=playNum,host=$('status'); host.textContent='';$('soundbar').hidden=false
+ return PagesVoice.play(text,{rate,host,onEnd(){
+   if(n!==playNum)return
+   $('soundbar').hidden=true;after?.()
+ },onError(error){if(n===playNum){host.textContent=error;$('soundbar').hidden=false}}})
+}
+function playGrammarClip(text,rate=.9){
+ stop();sayLocally(text,rate);return true
+}
+function speak(text,id,usage=false,sequence=false,skipGrammar=false){
+ if(!id&&!skipGrammar&&playGrammarClip(text))return
+ stop();let n=playNum,a=$('audio'),msg=$('status');$('soundbar').hidden=false
+ const play=(src,name)=>{msg.textContent=name;a.src=src;a.hidden=false;a.playbackRate=id?1:.8;a.preservesPitch=true;a.onerror=()=>msg.textContent='音频加载失败';a.play().catch(()=>{if(n===playNum)msg.textContent='点播放继续'})}
+ if(id?.startsWith('b')){
+  const [src,name]=N4Audio.file(id,usage)
+  if(!src){
+   const spoken=usage ? N4Scenes[+id.slice(1)][3].map(([w,k])=>k||w).join('') : text
+   return sayLocally(spoken,N4Audio.rate(usage),()=>{
+    if(sequence&&!usage&&n===playNum&&db.s.auto!==false)speak(N4Scenes[+id.slice(1)][0],id,true,true)
+   })
+  }
+  // Keep the native audio element out of sight when playback succeeds. If
+  // Safari needs an explicit gesture, display its controls instead.
+  $('soundbar').hidden=true;a.hidden=true;a.src=src;a.n4Sentence=usage
+  a.playbackRate=N4Audio.rate(usage);a.preservesPitch=true
+  if(sequence&&!usage){
+   a.onended=()=>{if(n===playNum&&db.s.auto!==false)speak(N4Scenes[+id.slice(1)][0],id,true,true)}
+  }
+  a.onerror=()=>{if(n===playNum){msg.textContent='音频没有载入，请重试。';$('soundbar').hidden=false}}
+  a.play().catch(()=>{if(n!==playNum||a.error)return;msg.textContent=name+' · 点播放继续';a.hidden=false;$('soundbar').hidden=false})
+  return
+ }
+ if(id?.startsWith('a')){
+  const i=+id.slice(1)
+  if(bank[i][4])return play('n5sound/'+i+'.mp3','真人录音')
+ }
+ return sayLocally(text,id?1:.9)
+}
+const roles={が:'主体或状态对象',は:'主题或对比',を:'动作对象',と:'共同者或列举',に:'目标或对象',には:'对象作话题',の:'限定后面的名词',へ:'方向',から:'来源或起点',まで:'终点',までに:'截止',か:'不确定或选择',も:'追加或强调',で:'场所或手段',より:'比较基准',や:'部分列举',しか:'仅有，呼应否定',ほど:'比较尺度',でも:'举例或让步'}
+function role(e,t){
+ if(t.star&&t.p&&e.id&&by[e.id].ch.startsWith('51'))return by[e.id].mean
+ if(t.p==='に'&&/時$/.test(t.w))return '动作时间'
+ if(t.p==='で')return sets.G.includes(t.w)?'交通手段':'动作场所'
+ if(t.p==='に'&&[...sets.L,...sets.C,...sets.P,...sets.H].includes(t.w))return /^(いる|ある)$/.test(e.ts.at(-1).w)?'存在地点':'到达地点'
+ if(t.p)return roles[t.p]||by[e.id].mean
+ return t===e.ts.at(-1)?'句末谓语':t.s?'接续成分':t.c===0?'时间或名词成分':'修饰或连接'
+}
+const part=t=>t.star&&t.p&&!t.s
+function sentence(e,blank=false,particle=part(e.focus)){
+ return '<div lang="ja">'+e.ts.map((t,i)=>{
+ if(/[。、]/.test(t.w))return t.w
+ let c=i===e.ts.length-1?'green':/^(は|が|を|も)$/.test(t.p)?'purple':'blue'
+ let hide=blank&&t.star
+ return (hide&&!particle?'【　】':ruby(t.x,t.y,t.star&&!part(t)?'red':c))+'<span class="red">'+(hide&&particle?'【　】':t.p)+'</span>'
+ }).join('')+e.ja.slice(-1)+'</div>'
+}
+const zh=e=>e.zh.replace(/[\[\]]/g,'')
+function analysis(e){
+ const text=zh(e),core=e.zh.replace(/\[.*?\]/g,'').replace(/^边/,'').replace(/^所以/,'')
+ return box('精准识别主句',`<p>${text}</p>${core===text?'<small>已是核心信息，保留原句。</small>':'<p class="blue">'+e.zh.replace(/\[(.*?)\]/g,'<del>$1</del>')+'</p>'}<b class="green">${core}</b>`)+box('句子结构与助词',sentence(e)+'<div class="tree">'+e.ts.filter(t=>!/[。、]/.test(t.w)).map(t=>`<div class="node"><b class="${t===e.ts.at(-1)?'green':t.p?'purple':'blue'}">${t.x}</b><b class="red">${t.p}</b>　${role(e,t)} <small>${t.s?' · '+t.s+' 连接在 '+inf(t.w,t.f)+' 后':''}</small></div>`).join('')+'</div>')
+}
+function sample(e,detail=true){
+ let ids=[...new Set(e.ts.filter(t=>!/[。、]/.test(t.w)).map(t=>t.id))]
+ return '<div class="line">'+sentence(e)+'<p>'+zh(e)+'</p>'+row(btn('朗读','audio '+e.ja)+(detail?btn('拆句','tree '+e.id+' '+e.i):link(by[e.id].name,'learn/'+e.id))+ids.map(id=>link(wordBank[id][0]+' · '+tags[bucket(id)],'word/'+id,'gray')).join(' '))+'</div>'
+}
+const recommended=()=>priority.concat(list.map(a=>a.id)).find(id=>!db.g[id]?.born)
+function item(id){let a=by[id];return link(`<div class="row spread"><b>${a.name}</b>${badge(id)}</div><small>${a.mean}</small>`,'learn/'+id,'block')}
+
+function resumeBar(){return db.resume&&by[db.resume.id]?row(btn('继续上次练习','resume','main')):''}
+function map(){return GrammarHome.map()}
+const variations=w=>{
+ let c=pos(w),fs=c>0&&c<4?['','m','e','n','t','x','mx','k','o','u','c','f','r']:['','n','t','x']
+ return grid(fs.map((f,i)=>{let tail=['f','u'].includes(f)?'る':'',u=c===0||c===5?!f?'d':f:f;return '<div class="block"><small>'+((fs.length===4?['肯定','否定','过去','过去否定']:['辞书','ます','て','否定','过去','过去否定','礼貌过去否定','可能','意志','被动','使役','使役被动','命令'])[i])+'</small><br>'+ruby(inf(w,u)+tail,inf(w,u,true)+tail,'green')+'</div>'}).join(''))
+}
+const shi=[['静か','静かだし','しずかだし','普通体肯定＋し'],['寒い','寒くなかったし','さむくなかったし','过去否定＋し'],['行く','行くし','いくし','普通体肯定＋し'],['学生','学生だし','がくせいだし','普通体肯定＋し'],['安い','安いし','やすいし','普通体肯定＋し']]
+function rules(a,es){
+ const chips=a.id==='u7916'?shi:[...new Map(es.map(({focus:t})=>[t.x+t.p,[t.w,t.x+t.p]])).values()].slice(0,4)
+ return box(chips.length===1?'接续示例':'接续对照',`<p class="blue"><b>${a.rule}</b></p>`+grid(chips.map(([w,x])=>'<div class="block"><small>'+types[pos(w)]+' · '+w+'</small><br><b class="green jp">'+x+'</b></div>').join(''))+'<p class="orange">易错与辨析 · '+a.note+'</p>')+fold('前置基础与变形',row(link('助词','learn/ga')+link('活用表','forms')+link('イ形','learn/ipos')+link('ナ形','learn/nam'))+Array.from(new Set(es[0].ts.filter(t=>t.c>=1&&t.c<=5).map(t=>t.w))).map(w=>fold(w+' · '+types[pos(w)],variations(w))).join(''))
+}
+function contexts(a){
+ let samples=shuffle(refs[a.id]||[]).sort((a,b)=>bucket(a.id)-bucket(b.id)).slice(0,5)
+ if(!samples.length)return ''
+ return box('关联词卡 · 搭配填空',samples.map(r=>row(link(wordBank[r.id][0]+' · '+tags[bucket(r.id)],'word/'+r.id)+btn(r.s.slice(0,r.p)+'【　】'+r.s.slice(r.p+1),'local '+a.id+' '+r.id))).join(''))
+}
+function localTask(id,wordId){
+ let r=refs[id].find(r=>r.id===wordId),p=r.s.slice(0,r.p)+'【　】'+r.s.slice(r.p+1)
+ q={id,i:0,mode:'搭配',raw:p,ans:r.s[r.p],reading:r.s[r.p],e:by[id].examples[0],step:r.s,wordId}
+ app.innerHTML=box('补全原词卡 · '+by[id].mean,'<div lang="ja">'+p+'</div>'+wordBank[wordId][2]+input())+'<div id="feedback"></div>';hook();scrollTo(0,0)
+}
+function learn(a){
+ // Merely opening a lesson in an older tab must never replace another
+ // tab's active vocabulary group. Keep the lesson readable without writing.
+ const stale=!currentUnion()
+ if(!stale&&!db.g[a.id]?.read)save({...db,g:{...db.g,[a.id]:{...db.g[a.id],read:today()}}})
+ const x=db.g[a.id]||{}
+ let es=a.examples.slice().sort((b,c)=>rank(c,!!x.born)-rank(b,!!x.born)),h=history(a.id)
+ app.innerHTML='<div class="gn-lesson">'+link('语法地图','map','gn-back')+(stale?'<p class="orange" role="alert">'+staleUnion+'</p>':'')+box('N'+a.ch[0]+' · '+a.ch.split(' ')[1],badge(a.id)+GrammarHome.focusBadge(a.id)+'<h1 class="red">'+a.name+'</h1><p>'+a.mean+'</p>'+GrammarStudio.launch(a)+row(btn(state(a.id)===2?'自主复测':'开始摸底','start '+a.id,'main')+modes.map((m,i)=>btn(m,'quiz '+a.id+' '+i)).join(''))+'<small>'+modes.map(m=>m+' '+h.filter(l=>l.mode===m&&l.ok).length+'/'+h.filter(l=>l.mode===m).length).join('　')+(x.due?'　下次 '+x.due:'')+'</small>')+rules(a,es)+box('例句 · 按学习记录匹配',es.slice(0,3).map(e=>sample(e)).join('')+fold('更多语境',es.slice(3).map(e=>sample(e)).join('')))+analysis(es[0])+contexts(a)+row(link('易混辨析','contrast')+link('今日任务','today'))+'</div>'
+}
+const exercise=(prompt,ans,reading)=>({prompt,ans,reading})
+let q,round=null
+function vocab(e){
+ const api=globalThis.GrammarWordBank
+ if(!api)return ''
+ const words=api.forLegacy(e)
+ return api.html(words,esc)||'<p class="mono">这题没有独立实义词提示。</p>'
+}
+function pad(){
+ return fold('假名键盘','<div class="pad">'+Array.from('あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをんがぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽゃゅょっぁぃぅぇぉー⌫').map(k=>btn(k,'key '+k)).join('')+'</div>')
+}
+const input=()=>'<form id="form"><textarea required maxlength="240" id="answer" rows="2" autocorrect="off" autocapitalize="off" placeholder="输入日语、假名或罗马字"></textarea><div class="blue" id="converted"></div>'+row('<button class="main">检查答案</button><button type="button" data-act="convert">转假名</button>')+'</form>'+pad()
+const testModes=['识别','接续','拼写','填空','造句','排序','阅读','辨析']
+function quiz(id,i,idx,kind='',legacy=false){
+ stop()
+ let a=by[id],h=history(id),es=shuffle(a.examples),used=db.log.slice(-12).map(l=>l.id+'.'+l.i)
+ if(kind!=='mix')es.sort((b,c)=>(rank(c,!!h.length)-rank(b,!!h.length))+100*(Number(used.includes(id+'.'+b.i))-Number(used.includes(id+'.'+c.i))))
+ if(id==='u7916'&&i===4&&idx==null&&!h.some(l=>l.mode==='造句')&&kind!=='mix')es.sort((b,c)=>Number(c.ja.startsWith('今日は寒いし'))-Number(b.ja.startsWith('今日は寒いし')))
+ let e=idx!=null?a.examples[idx]:es[0],t=e.focus,ans=t.x+t.p,reading=t.y+t.p,prompt='',choices,extra='',step=[...new Set([t.w,inf(t.w,t.f),ans])].join(' → ')
+ // Keep old saved prompts/retries intact. ～し has its own hand-authored
+ // transformation exercise in modes 1–2; don't grade that against a sentence.
+ const aligned=[1,2,3].includes(i)&&!(id==='u7916'&&i!==3)?GrammarStudio.drill(a,e):null
+ legacy=!!(legacy&&aligned&&aligned.ans!==(part(t)?t.p:t.x))
+ const drill=legacy?null:aligned
+ if(i===0){prompt=sentence(e);ans=a.mean;choices=shuffle([a,...shuffle(list.filter(l=>l.ch===a.ch&&l.mean!==ans)).slice(0,3)]).map(l=>[l.mean,l.name+' · '+l.rule]);reading=ans}
+ if(i===1||i===2){
+ let target=a.name+' · '+a.mean
+ if(id==='u7916'){let r=shi[(idx??(i===2?1:0))%shi.length];[ans,reading,target]=[r[1],r[2],r[3]];t={w:r[0],k:lex[r[0]][0],c:pos(r[0])};step=r[0]==='寒い'?'寒い → 寒くない → 寒くなかった → 寒くなかったし':t.w+' → '+ans;e=a.examples.find(v=>v.focus.x===ans)||e}
+ prompt=ruby(t.w,t.k,'purple')+'<p>'+types[t.c]+' · '+target+'</p>'
+ if(!drill&&id!=='u7916'){if(part(t)){ans=reading=t.p;prompt='<p>'+a.mean+' · 只填助词</p>'}else{ans=t.x;reading=t.y}prompt+=sentence(e,true)+zh(e)}
+ }
+ if(drill){
+  ans=drill.ans;reading=drill.reading
+  if(i===3)prompt=''
+  else if(id==='u3096')prompt='<p>补全“计划”的表达，含连接成分</p>'
+  else if(drill.particle)prompt='<p>'+a.mean+' · 只填助词</p>'
+  else if(t.w===ans)prompt='<p>'+a.mean+' · 写出空缺的词</p>'
+  if(drill.style)prompt+='<small>'+drill.style+'</small>'
+  prompt+=sentence(drill.example,true,drill.particle)+zh(e)
+  step=[...new Set([t.w,inf(t.w,t.f),drill.particle?t.x+ans:ans])].join(' → ')
+ }
+ if(!drill&&[3,6,7].includes(i)){
+ if(part(t)){ans=t.p;reading=t.p}else{ans=t.x;reading=t.y}
+ prompt=sentence(e,true)+(kind==='mix'?'':zh(e))
+ }
+ if(i===4){prompt='<small class="orange">'+'★'.repeat(Math.min(5,Math.ceil(e.ts.length/2)+(a.ch[0]==='4'?1:0)))+'</small><h2>'+zh(e)+'</h2>';ans=e.ja;reading=e.ts.map(v=>v.y+v.p).join('');extra=box('词汇库',vocab(e))}
+ if(i===5){prompt='按自然语序排列句子。<div id="picked" class="jp"></div>';ans=e.ja;reading=e.ts.map(v=>v.y+v.p).join('');extra=row(shuffle(e.ts.filter(v=>!/[。、]/.test(v.w))).map(v=>btn(v.x+v.p,'pick '+v.x+v.p)).join(''))+row(btn('重排','reset')+btn('提交排序','ordered','main'))}
+ if([6,7].includes(i)){
+ let [p,c]=mixed[id];prompt=p+sentence(e,true);choices=shuffle(c);[ans,reading]=[c[0][0],c[0][0]]
+ }
+ if(id==='u7916'&&(i===1||i===2))idx??=i===2?1:0
+ if(!save({...db,resume:{id,i,idx:idx??e.i,kind,focusAligned:!legacy,round:round?{id:round.id,h:round.h,retry:round.retry}:null}}))return
+ q={id,i:e.i,e,idx,drill,legacy,mode:testModes[i],kind,ans,reading,prompt,step,choices,picks:[],raw:zh(e)+'｜'+testModes[i]+' '+(i===1||i===2?t.w+' '+a.name:'')}
+ app.innerHTML=row(link('结束练习','map','blue')+(round?'<small>第 '+(round.h.length+1)+' 题 · 本轮最多 10 题</small>':''))+box((kind==='mix'?'JLPT · ':'')+q.mode,prompt+(choices?grid(choices.map(([c],i)=>btn(c,'pickone '+i)).join('')):i===5?'':input())+extra)+'<div id="feedback" aria-live="polite"></div>'
+ hook();scrollTo(0,0)
+}
+const mixed={
+ u6335:['試験は八時からです。駅から会場まで一時間かかります。',[['出なければ','赶不上，前项需表示如果不出发'],['出たから','已出门的原因与尚未赶上不符'],['出ながら','不能同时出门和赶不上']]],
+ unlikely:['もう終電が出ました。連絡もありません。',[['来そうにない','从眼前迹象判断来不了'],['来るそうにない','样态接ます词干'],['来たそうだ','转述已到达的消息']]],
+ yet:['昨日買いました。忙しくて、時間がありません。',[['読んでいない','まだ与未完成的否定搭配'],['読まなかったですた','过去礼貌形式错误'],['読むました','ます接词干']]],
+ purpose:['お腹がすきました。これから店に行きます。',[['食べに','移动目的用ます词干＋に'],['食べるに','不能直接接辞书形'],['食べたに','た形不能在这里标目的']]]
+}
+function mixedQuiz(){
+ round=null;let i=(db.log.filter(l=>l.kind==='mix').length)%4
+ if(i===0||i===2){let id=Object.keys(mixed)[Math.floor(db.log.filter(l=>l.kind==='mix').length/2)%4];return quiz(id,i===0?6:7,0,'mix')}
+ let a=shuffle(list.filter(a=>a.examples[0].ts.length>=4))[0];quiz(a.id,i===1?5:0,0,'mix')
+}
+function hook(){
+ if(!$('form'))return
+ const form=$('form'),el=$('answer'),question=q
+ form.onsubmit=ev=>{ev.preventDefault();Spelling.submit(el,()=>submit(el.value),()=>{$('feedback').textContent='请先确认日语输入法候选词。'})}
+ el.oninput=()=>{$('converted').textContent=/[a-z]/i.test(el.value)?norm(el.value):''}
+ if(question.mode==='造句')Spelling.watch(form,'#answer',()=>{
+  if(q===question&&!question.done&&matches(question.e,norm(el.value))){
+   submit(el.value,true)
+  }
+ })
+}
+function diff(s,ans){
+ let a=norm(s),b=norm(ans),i=0,j=0
+ while(i<a.length&&a[i]===b[i])i++
+ while(j<Math.min(a.length,b.length)-i&&a.at(-1-j)===b.at(-1-j))j++
+ return '<div class="jp">'+esc(a.slice(0,i))+'<mark>'+esc(a.slice(i,a.length-j)||'＿')+'</mark>'+esc(j?a.slice(-j):'')+'</div><span class="green">第 '+(i+1)+' 位起应为 '+esc(b.slice(i,b.length-j)||'（删去多余部分）')+'</span>'
+}
+function submit(val,automatic=false){
+ if(!q||q.done)return
+ if(!val.trim()){$('feedback').textContent='请先输入答案。';return}
+ if(!currentUnion()){$('feedback').textContent=staleUnion;return}
+ if(q.word)return scoreV(val);delete db.resume
+ let {e,mode,ans,reading,id,i,kind,choices}=q,a=by[id],d=today(),free=['造句','排序'].includes(mode)
+ let res=free?assess(e,val):{ok:q.drill?q.drill.accepts(val):[ans,reading].some(x=>norm(x)===norm(val))}
+ if(!free&&!res.ok){
+ if(norm(val).includes('さむなかった')&&norm(val).replace('さむなかった','さむくなかった')===norm(reading))res={ok:false,err:'ix',type:'变形',why:'寒い去い后必须保留く，写成寒くなかった。'}
+
+ for(let [bad,good,err,why] of oldErrors)if(val.includes(bad)&&norm(val.replace(bad,good))===norm(ans))res={ok:false,err,why,type:'变形'}
+ if(ans.includes('なかった')&&norm(val)===norm(ans.replace('なかった','た')))res={ok:false,err:'vx',why:'原题要求过去否定，不能还原为肯定。',type:'语义'}
+ }
+ let {ok,why,err,type}=res,foreign=err&&err!==id
+ if(ok===false){err??=id;why??=a.rule+'。'+a.note;type??=mode}
+ q.done=true;q.val=val
+ let w=(mode==='识别'||choices?.length)?0.5:free?1.5:1
+ let l={id,i,mode,d,focusAligned:!q.legacy,time:Date.now(),wordId:q.wordId,ok,why,err,type,ans,val,kind,raw:q.raw,w,idx:q.idx}
+ if(type==='词汇'){let v=db.v[err]??={};v.miss=true;schedule(v,false,1)}
+ if(ok!==null){
+ if(!foreign){
+ let x=db.g[id]??={}
+ schedule(x,ok,w)
+ if(ok)for(let prev of db.log)if(prev.err===id&&prev.id===id&&prev.i===i&&prev.wordId===q.wordId&&prev.mode===mode&&prev.ans===ans&&!/^studio-/.test(prev.kind))prev.fixed=d
+ }else if(type!=='词汇')schedule(db.g[err]??={},false,1)
+ if(ok&&q.retry)q.retry.fixed=d
+ }
+ db.log.push(l)
+ if(round){round.h.push({...l,ok:foreign?true:ok});if(ok===false&&!foreign)round.retry={i,mode,idx:q.idx,focusAligned:!q.legacy};if(round.h.length>=Math.min(10,size(round.h)))round.done=true}
+ if(!save())return
+ let score=ok===null?'待批改':ok?(automatic?'✓ 通过 · 100':'通过 · 100'):foreign?'需订正 · 80':'需订正 · 50'
+ let html=box(score,`<div class="${ok?'green success':'orange'}">${esc(why||'回答正确')}</div>`+(ok===false&&!choices&&!free?diff(val,/[一-龥]/.test(val)?ans:reading):'')+'<p class="green jp">'+esc(ans)+'</p><b>核心 · '+a.name+'</b>　'+a.mean+
+ (free?row(['核心语法','旧知识','助词','变形','信息还原','词汇'].map((k,j)=>'<small>'+k+' '+(ok===null?'待核':ok?'✓':(type==='词汇'?j===5:type==='助词'?j===2:type==='语义'?j===4:j===3)?'需订正':foreign&&j===0?'未扣分':'—')+'</small>').join('')):'')+
+ (choices?choices.map(([c,r])=>'<div class="'+(c===ans?'green':'gray')+'">'+c+' · '+r+'</div>').join(''):'')+
+ row(btn('复制题目和答案','copy')+link('查看精讲','learn/'+id)+btn(round?.done?'本轮完成':'下一题','next','main'))+'<div id="copytext"></div>')
+ if(ok===false&&type!=='词汇')html+=box('修复这一步',esc(val)+' → '+esc(ans)+'<br>'+esc(q.step))+rules(by[err],by[err].examples)
+ if(!q.wordId&&(free||!ok||kind==='mix'))html+=analysis(e)
+ for(let el of app.querySelectorAll('button,textarea'))el.disabled=true
+ $('feedback').innerHTML=html;$('feedback').scrollIntoView({block:'start'})
+ if(automatic&&ok)Spelling.proceed($('feedback').querySelector('[data-act="next"]'))
+}
+function next(){
+ if(round){
+ if(round.done){round=null;if(location.hash==='#today')route();else location.hash='today';return}
+ let n=round.h.length
+ if(round.retry&&n>=3){let r=round.retry;round.retry=null;return quiz(round.id,testModes.indexOf(r.mode),r.idx??r.i,'',!r.focusAligned)}
+ return quiz(round.id,[1,2,4,3,4,2,1,4,3,4][n])
+ }
+ if(q.wordId)return learn(by[q.id]);if(q.word)return dailyWord(q.kind)?nextV(q.kind):word(q.word)
+ if(q.kind==='mix')return mixedQuiz()
+ if(q.kind==='compose')return compose()
+ if(q.id==='u7916'&&['接续','拼写'].includes(q.mode))return quiz(q.id,testModes.indexOf(q.mode),((q.idx??(q.mode==='接续'?0:1))+1)%shi.length)
+ quiz(q.id,testModes.indexOf(q.mode))
+}
+function compose(){
+ round=null;let pool=list.filter(a=>history(a.id).length&&a.examples.some(e=>e.ts.length>=3));if(!pool.length)pool=priority.map(id=>by[id])
+ let e=shuffle(pool.flatMap(a=>a.examples)).filter(e=>e.ts.length>=3&&!db.log.slice(-15).some(l=>l.id===e.id&&l.i===e.i)).sort((a,b)=>rank(b,true)-rank(a,true)+12*(Number(b.i>=6)-Number(a.i>=6)))[0]||by.vx.examples[0]
+ quiz(e.id,4,e.i,'compose')
+}
+const context={},refs={}
+for(let [id,[w,k,m]] of Object.entries(wordBank)){
+ if(id[0]==='w')continue
+ let i=+id.slice(1),s=id[0]==='b'?four[i][3]:(scenes[i][2]+w+scenes[i][3]).replace(/<rt>.*?<\/rt>|<[^>]+>/g,'')
+ const rel=[]
+ for(let [gid,re] of [['suki',/が(?=好き)/],['gstate',/が(?=高い|安い|大きい|小さい|長い|短い|広い|狭い|強い|弱い|悪い|低い|多い|少ない|太い|細い|速い|早い|痛い)/],['tool',/(?:自転車|バス|エレベーター|飛行機|車|電車|カメラ|電話|ペン|箸|タクシー|ナイフ|日本語|英語|ステレオ)で/],['these',/^(この|その|あの|どの)(?=[一-龥ァ-ヶ])/],['become',/に(?=なる|なった)/],['relative',/(?:帰る|話す|食べる|読む|買った|行く|来る|住む)(?=場所|人|機会|時間|日|途中|店|家)/],['im',/(?:高い|低い|小さい|強い|赤い|楽しい|黒い|白い|大きい|長い|安い|甘い|古い|新しい)(?=[一-龥ァ-ヶ])/],['person',/に(?=電話する|渡す|聞く|貸す|あげる|頼む|教える)/],['place',/に(?=住んでいる|住む)/],['desu',/です。$/],['obj',/を(?=つける|もらう|つく|沸かす|迎える|踏む|投げる|手伝う|続ける|履く|積む|飾る|やる|磨く|並べる|焼く|締める|少し飲む|返す|閉める|貸す|戻す|持つ|引く|足す|切る|脱ぐ|かける|呼ぶ|押す|消す|弾く|借りる|建てる|拭く|乗り換える|送る|買|書|読|探|作|開け|食べ|見|聞|学|取|入れ|使|運|守|持|始め|調べ|出す|立て|待|する|洗|売|撮|選|切|着|置|飲|送|払|練習|教|覚|直|集め|育て|褒|止め|弾|拾|捨|忘|考|燃|消|貸|借|勉強)/],['path',/を(?=歩|渡|通|走)/],['ga',/が(?=止む|消える|質問する|吹く|降|鳴|来|泣|出|付|壊|起|増|咲|上が|下が|動|終わ|変わ|決ま|倒|残|飛|開|閉|集ま|入|光|揺|落|割れ|生え)/],['owner',/[一-龥ァ-ヶ]の(?=[一-龥ァ-ヶ])/],['action',/[学校会社家前町店海駅園山室森国外川]で(?=[一-龥])/],['dest',/に(?=通う|入る|上がる|戻る|集まる|寄る|行く|帰る|着く|来る|戻る|向かう)/],['wa',/^(?:この|その|あの)?[一-龥ァ-ヶー]+は/],['iru',/がいる/],['aru',/がある/],['nam',/急な|変な|好きな|静かな|大事な|安全な|簡単な|複雑な|危険な/],['want',/たい。$/],['with',/と(?=遊|会う|話す|旅行|暮らす)/],['time',/時に/],['please',/てください/],['neg',/ない。$/],['masu',/ます。$/]]){
+ const hit=re.exec(s);if(!hit)continue
+ let p=hit.index+hit[0].length-1
+ if(gid==='these'||!['を','が','の','に','な','と','は','で'].includes(s[p])){rel.push(gid);continue}
+ rel.push(gid);(refs[gid]??=[]).push({id,s,p,gid})
+ }
+ context[id]={s,rel}
+}
+function related(id){
+ const items=(indexes[id]||[]).slice().sort((a,b)=>Number(!!db.g[b.id]?.read)-Number(!!db.g[a.id]?.read)||state(b.id)-state(a.id))
+ let seen=new Set(),primary=[],other=[]
+ for(let e of items){
+ if(seen.has(e.id)){other.push(e);continue}
+ seen.add(e.id)
+ if(db.g[e.id]?.read||db.g[e.id]?.born||(!primary.length&&by[e.id].ch[0]==='5'))primary.push(e);else other.push(e)
+ }
+ let rel=context[id]?.rel||[],err=db.log.filter(x=>x.err===id||x.ok===false&&(x.wordId?x.wordId===id:by[x.id]?.examples[x.i]?.ts.some(t=>t.id===id)))
+ return (rel.length?row(rel.map(gid=>link(label(gid)+' · '+states[state(gid)],'learn/'+gid)+(refs[gid]?.some(r=>r.id===id)?btn('搭配填空','local '+gid+' '+id):'')).join('')):'')+
+ (items.length?box('词在句中 · '+items.length,primary.slice(0,4).map(e=>sample(e,false)).join('')+fold('更多用法 · 含尚未学习的语法',primary.slice(4).concat(other).map(e=>sample(e,false)).join(''))):'<small>暂未收录更多拆句。</small>')+
+ (err.length?fold('相关错误 · '+err.length,err.slice().reverse().map(l=>'<p>'+esc(l.val)+'　'+esc(l.why||l.ans)+'</p>').join('')):'')
+}
+function word(id,study=false){
+ if(study&&!save({...db,cursor:id}))return
+ if(id.startsWith('b')){
+  return N4View.browse(id,study)
+ }
+ let [w,k,m]=wordBank[id],x=db.v[id],c=context[id]
+ app.innerHTML=row(link('语法地图','map')+link('N4 词库','four')+'<a class="btn" href="n5.html">N5 词库</a>')+
+ box((id[0]==='a'?'N5':'拓展')+' · '+tags[bucket(id)],'<div class="big">'+ruby(w,k,'purple')+'</div><h2>'+m+'</h2>'+row(btn(id[0]==='a'&&bank[+id.slice(1)][4]?'真人读音':'日语朗读','sound '+id)+btn('打字拼写','spell '+id)+btn('听写','dictate '+id))+(c?'<div class="line"><small>常用搭配与语境</small><div lang="ja">'+esc(c.s)+'</div>'+btn('慢速朗读','audio '+c.s)+'</div>':'')+(x?.due?'<small>下次复习 '+x.due+'</small>':''))+related(id)
+ if(study&&db.s.auto!==false)speak(k,id)
+ scrollTo(0,0)
+}
+function vlist(){
+ let a=order.filter(id=>db.v[id]?.due<=today()).sort((a,b)=>db.v[a].due.localeCompare(db.v[b].due))
+ return {due:a,fresh:order.filter(id=>!db.v[id]?.born),count:order.filter(id=>db.v[id]?.born===today()).length}
+}
+function nextV(kind,except){
+ let {due,fresh,count}=vlist(),arr=(kind==='due'?due:fresh).filter(id=>!db.n4Group?.ids.includes(id))
+ if(kind==='due'&&!stats().remain||kind!=='due'&&count>=db.s.newV||!arr.length)return fourPage()
+ let id=arr[(arr.indexOf(except)+1)%arr.length]
+ if(kind==='due')spell(id,'due');else word(id,true)
+}
+function fourPage(){N4View.browse()}
+function wordMatches(id,val){
+ const [w,k]=wordBank[id],hear=q?.word===id&&['due','dictate'].includes(q.kind)
+ if(id.startsWith('b'))return N4Groups.accepts(id,val,hear)
+ if(id.startsWith('a'))return Spelling.acceptsN5(w,val,k,hear?null:bank[+id.slice(1)][3])||norm(val)===kana(k)
+ return Spelling.accepts(w,val,k)||norm(val)===kana(k)
+}
+const dailyWord=kind=>kind==='due'||kind==='new'
+function spell(id,kind){
+ stop();let [w,k,m]=wordBank[id],hear=['due','dictate'].includes(kind)
+ q={word:id,kind,ans:k,raw:m};const content=box(hear?'听写':'拼写',`<h2>${hear?'听读音，写出假名或日语写法':m}</h2>`+(hear?btn('重听','sound '+id):'')+input())+'<div id="feedback"></div>'
+ if(id.startsWith('b'))N4View.practice(id,hear,content)
+ else app.innerHTML=content
+ hook();if(hear)speak(k,id)
+ const el=$('answer'),question=q
+ Spelling.watch($('form'),'#answer',()=>{
+  if(q!==question||question.done||!wordMatches(id,el.value))return
+  submit(el.value)
+  if(question.done&&dailyWord(kind))Spelling.proceed($('feedback').querySelector('[data-act="next"]'))
+ })
+}
+function scoreV(val){
+ const id=q.word,[w,k,m]=wordBank[id],ok=wordMatches(id,val),hear=['due','dictate'].includes(q.kind)
+ const phase=hear?'dictation':'spelling',x={...db.v[id]},d=today()
+ if(!ok)x.miss=true
+ if(!db.n4Group?.ids.includes(id))schedule(x,ok,1,d)
+ const log=db.log.map(l=>ok&&l.err===id&&l.type==='词汇'&&!l.fixed&&(!l.phase||l.phase===phase)?{...l,fixed:d}:l)
+ log.push({id,phase,mode:'词汇',type:'词汇',err:ok?null:id,raw:m,val,ans:k,d,time:Date.now(),wordId:q.wordId,ok,why:ok?'读音正确':'读音应为 '+k})
+ if(!save({...db,v:{...db.v,[id]:x},log}))return
+ q.done=true;$('answer').disabled=true;$('form').hidden=true
+ if(id.startsWith('b')){N4View.update();N4View.listings()}
+ $('feedback').innerHTML=box(Ten.feedback(ok,ok?(hear?'听写通过':'拼写通过'):'拼错了 · 看看对应写法'),(!ok?diff(val,/[一-龯々]/.test(val)?w:k):'')+ruby(w,k,ok?'green success':'red')+'　'+m+row(btn('重练','repeatWord '+id+' '+q.kind)+
+   link(dailyWord(q.kind)?'搭配与语法':'返回词卡','word/'+id,dailyWord(q.kind)?'btn':'btn main')+
+   (dailyWord(q.kind)?btn('下一词','next','main'):id[0]==='a'?'<a class="btn" href="n5.html">回到 N5</a>':'')))
+}
+function todayPage(){
+ let s=stats(),id=recommended(),due=list.filter(a=>db.g[a.id]?.due<=today()).sort((a,b)=>db.g[a.id].due.localeCompare(db.g[b.id].due)),minutes=Math.floor((read('biyori.minutes.1')[today()]||0)/60)
+ app.innerHTML=resumeBar()+'<h1>今日学习</h1>'+box(db.s.goal+' · '+db.s.date.slice(0,7),'<p>学习页面前台时长 '+minutes+' / '+db.s.minutes+' 分钟</p>'+grid('<a class="block" href="n5.html">N5 新词　'+Object.values(r5).filter(x=>x.date===today()).length+' / '+s.goal+'</a>'+link('N4 新词　'+vlist().count+' / '+s.goalV,'four','block')+link('新语法　'+s.newG+' / '+s.goalG,'map','block')+link('薄弱语法　'+s.weak,'wrong','block'))+row((id&&s.newG<s.goalG?btn('下一项摸底','start '+id,'main'):'')+link('设置与备份','plan')))+box('到期复习 · 今日还可安排 '+s.remain+' 项',row('<a href="n5.html">到期单词 '+s.dueV+'</a>'+link('其中 N4 '+vlist().due.length,'four')+'语法 '+due.length)+grid(due.slice(0,s.remain).map(a=>btn(a.name,'start '+a.id)).join('')))+progress()
+}
+function progress(){
+ let left=Math.ceil((Date.parse(db.s.date)-Date.parse(today()))/86400000)
+ let out='',g=0,v=0
+ for(let n=5;n>=2;n--){
+ let a=list.filter(x=>x.ch[0]==n),studied=a.filter(x=>db.g[x.id]?.born).length,h=db.log.filter(l=>l.ok!==null&&a.some(x=>x.id===l.id)),stable=a.filter(x=>state(x.id)===2).length
+ let cards=n===5?Object.values(p5.cards||{}):n===4?order.map(id=>db.v[id]).filter(x=>x?.born):[],count=n===5?Object.keys(r5).length:cards.length,total=n===5?bank.length:n===4?four.length:0
+ if(n<4){
+  const lane='n'+n
+  out+='<div class="line"><b>N'+n+'</b>'+row('<a class="btn" href="advanced.html?level='+lane+'">查看词汇进度</a><a class="btn" href="grammar-n32.html#'+lane+'">查看语法进度</a>')+'</div>'
+  continue
+ }
+ let tested=n===5?cards.flatMap(x=>[x.s,x.q]).filter(s=>[1,2,3].includes(s)).map(s=>s===1):db.log.filter(l=>l.mode==='词汇'&&l.id.startsWith('b')).map(l=>l.ok)
+ let pct=a=>a.length?Math.round(a.filter(Boolean).length*100/a.length)+'%':'—'
+ out+=`<div class="line"><b>N${n}</b><p>词汇　${count+' / '+total+'　通过 '+pct(tested)+'　稳定 '+pct(Array.from({length:total},(_,i)=>cards[i]?.n>=3))}</p><p>语法　${studied+' / '+a.length+'　通过 '+pct(h.map(l=>l.ok))+'　稳定 '+Math.round(stable*100/a.length)+'%'}</p></div>`
+ if(n>=+db.s.goal[1]){g+=a.length-studied;v+=total-count}
+ }
+ return box('备考进度 · '+db.s.goal,(left>0?'距计划日期 '+left+' 天。已收录基础库剩余 '+v+' 词、'+g+' 项语法，平均每天 '+Math.ceil(v/left)+' 词、'+Math.ceil(g/left)+' 项。':'已到计划日期，请更新。')+'<p><small>首次练习 / 总量 · 测试通过率 · 稳定率。N5 按最近拼写及语境结果，词汇稳定按连续复习阶段 ≥3 估算。N3、N2 进度单独保存，不计入基础库。</small></p>'+out)
+}
+function mistakes(n4Only=false){
+ const ls=db.log.filter(l=>!l.ok&&(!n4Only||l.mode==='词汇'&&order.includes(l.id))).reverse()
+ app.innerHTML=(n4Only?'<h1>N4 错题本</h1>'+row(link('返回词库','four')+link('全部错题','wrong')):'<h1>错题与待批改</h1>'+row(link('今日任务','today')+'<a class="btn" href="n5.html">N5 复习</a>')+grid(list.filter(a=>state(a.id)>2).map(a=>item(a.id)).join('')))+
+ (ls.length?ls.map(l=>{
+ let a=by[l.err],x=a?db.g[l.err]:db.v[l.err]
+ return box(l.ok===null?'待批改':(l.type+' · '+label(l.err)),`<small>${l.d} · ${l.mode}　${l.fixed?'已订正 '+l.fixed:l.ok===null?'暂不计分':'错 '+ls.filter(y=>y.err===l.err).length+' 次　下次 '+(x?.due||'专项复测')}</small><p>${esc(l.raw)}</p><b class="orange">${esc(l.val)}</b><p class="green">参考　${esc(l.ans)}</p>${esc(l.why)}`+row(btn('原题复测','retry '+db.log.indexOf(l))+btn('复制','log '+db.log.indexOf(l))+(a?link('专项精讲','learn/'+a.id):wordBank[l.err]?link('复习词汇','word/'+l.err):'')))
+ }).join(''):box('尚无错题','完成练习后在这里查看错因。'))+'<div id="copytext"></div>'
+}
+const fields={newV:'N4 每日新词',newG:'每日新语法',minutes:'每日分钟',cap:'每日复习上限',known:'熟词偏好 %',review:'近期与复习 %'}
+const keys=[key,n5,'biyori.n5.v1','n5.plan.v2','doushi-biyori-v1','shogatsu-40-v1','sentence-hearing-v1','biyori-spelling-13','biyori.minutes.1','biyori-auto-next','doushi-voice-setting','doushi-audio-path-1']
+function snapshot(){return {version:1,app:'biyori',data:Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)]))}}
+function check(x){if(!x)throw Error('数据格式不符')}
+const dateOK=x=>typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x)&&Study.plus(x,0)===x
+function validSettings(s){
+ check(Object.keys(fields).every(k=>Number.isInteger(s[k])&&s[k]>=(['known','review'].includes(k)?0:1)&&s[k]<=2000)&&s.known+s.review<=100&&s.newV<=637&&s.newG<=list.length&&/^N[2345]$/.test(s.goal)&&dateOK(s.date)&&s.gap.length===5&&s.gap.every((v,i)=>Number.isInteger(v)&&v>(s.gap[i-1]||0)&&v<=365))
+}
+function validate(p){
+ check(p?.version===1&&p.app==='biyori'&&Object.keys(p.data).length===keys.length)
+ for(let [i,k] of keys.entries()){
+ let raw=p.data[k];check(raw===null||typeof raw==='string');if(raw===null)continue
+ if(i>=9){check(/^[a-zA-Z0-9._-]{0,40}$/.test(raw));continue}
+ let t=JSON.parse(raw,(k,v)=>{check(!['__proto__','constructor','prototype'].includes(k));return v});check(t&&typeof t==='object'&&!Array.isArray(t))
+ if(i===0){
+ N4Groups.validate(t);validSettings(t.s);if(t.resume){let r=t.resume;check(Object.hasOwn(by,r.id)&&Number.isInteger(r.i)&&r.i>=0&&r.i<=7&&Number.isInteger(r.idx)&&by[r.id].examples[r.idx]&&(!r.round||(Array.isArray(r.round.h)&&r.round.h.length<10&&r.round.id===r.id)))};for(let [id,x] of [...Object.entries(t.g),...Object.entries(t.v)])check((Object.hasOwn(by,id)||Object.hasOwn(wordBank,id))&&x&&(!x.due||dateOK(x.due))&&(!x.born||dateOK(x.born))&&(!x.n||Number.isFinite(x.n)))
+ check(Array.isArray(t.log)&&t.log.every(l=>dateOK(l.d)&&Number.isSafeInteger(l.time)&&[null,true,false].includes(l.ok)&&typeof l.val==='string'&&typeof l.ans==='string'&&(!l.err||Object.hasOwn(by,l.err)||Object.hasOwn(wordBank,l.err))&&(!l.fixed||dateOK(l.fixed))&&(!l.type||/^[一-龥]+$/.test(l.type))&&(((testModes.includes(l.mode)||l.mode==='搭配'&&refs[l.id]?.some(r=>r.id===l.wordId))&&by[l.id]?.examples[l.i])||(l.mode==='词汇'&&Object.hasOwn(wordBank,l.id)))))
+ }else{
+ check(!/[<>]/.test(raw))
+ if(i===1)Study.load(t)
+ if(i===2)check(Object.entries(t).every(([id,v])=>bank[id]&&[1,2].includes(v.s)&&dateOK(v.date)))
+ if(i===3)check(t.prefs&&t.pos&&Array.isArray(t.pos.round)&&t.pos.round.every(j=>bank[j])&&Number.isInteger(t.pos.id))
+ if(i===4)check(t.version===1&&t.session&&words[t.session.list[t.session.idx]]&&[t.known,t.again,t.stars,t.session.list].every(a=>a.every(j=>words[j]))&&Array.isArray(t.mistakes)&&t.practice)
+ if(i===5)check([t.known,t.star,t.again,t.miss].every(Array.isArray)&&Number.isInteger(t.i))
+ if(i===8)check(Object.entries(t).every(([d,v])=>dateOK(d)&&Number.isFinite(v)))
+ }
+ }
+ return p
+}
+function combine(p){
+ let out=snapshot()
+ keys.forEach((k,i)=>{
+ if(!p.data[k])return
+ if(!out.data[k]){out.data[k]=p.data[k];return}
+ if(i>=9)return
+ let a=JSON.parse(out.data[k]),b=JSON.parse(p.data[k]),join=(a,b)=>[...new Set([...a,...b])]
+ if(i===0){
+ a.n4Size??=b.n4Size
+ a.n4Done=join(a.n4Done||[],b.n4Done||[]).filter(i=>a.n4Group?.pick||!a.n4Group?.ids.includes(i))
+ if(!a.n4Group&&b.n4Group&&(b.n4Group.pick||!b.n4Group.ids.some(id=>a.n4Done.includes(id)))){
+  a.n4Group=b.n4Group
+  a.n4Size=b.n4Size??a.n4Size
+ }
+ for(let f of ['g','v'])for(let [id,v] of Object.entries(b[f]))if(!a[f][id]||(v.last||'')>(a[f][id].last||''))a[f][id]=v
+ a.log=[...new Map([...b.log,...a.log].map(l=>[[l.id,l.time,l.mode].join(),l])).values()].sort((a,b)=>a.time-b.time)
+ }else if(i===1){for(let j of b.order)if(!a.cards[j]){a.order.push(j);a.cards[j]=b.cards[j]}}
+ else if(i===4||i===5){for(let f of i===4?['known','again','stars']:['known','again','star','miss'])a[f]=join(a[f],b[f]);if(i===4)a.mistakes=Array.from(new Map([...a.mistakes,...b.mistakes].map(m=>[JSON.stringify(m),m])).values())}
+ else if(i!==3)a={...b,...a}
+ out.data[k]=JSON.stringify(a)
+ })
+ return validate(out)
+}
+let pending
+function restore(merge){
+ let p=merge?combine(pending):validate(pending),old=snapshot()
+ function apply(t){for(let k of keys)if(t.data[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,t.data[k])}
+ if(!confirm(merge?'合并记录？冲突时优先本机，语法按最近学习日。':'用备份数据替换本备份涵盖的记录？'))return
+ try{apply(p)}catch{apply(old);return alert('空间不足，已尝试恢复原记录')}
+ location.reload()
+}
+function plan(){
+ let s=db.s
+ app.innerHTML='<h1>计划与备份</h1>'+box('备考安排',grid(Object.entries({...fields,nfive:'N5 每日新词'}).map(([k,title])=>`<label>${title}<input type="number" id="${k}" value="${s[k]??stats().goal}"></label>`).join('')+`<label>目标等级<select id="goal">${['N5','N4','N3','N2'].map(n=>'<option '+(n===s.goal?'selected':'')+'>'+n+'</option>').join('')}</select></label><label>计划日期<input type="date" id="exam" value="${s.date}"></label>`)+'<small>日期可调整。剩余比例留给新词与拓展词。选句时还会根据错题与阶段调整。</small><p>语法与 N4 复习间隔（天）<input id="gap" value="'+s.gap.join(',')+'"></p><small>分档间隔复习，独立输入权重更高。N5 保持原有改编 SM-2。</small>'+row(btn('保存计划','save','main')+btn('N4 自动朗读 · '+(s.auto===false?'关':'开'),'auto')))+box('本机数据','仅保存在当前浏览器，不跨设备同步。本页备份包含语法答题记录、N4 词汇与分组进度、部分 N5 记录和学习计划。<p>不含语法精练的当前练习位置、N5 分组进度和 N5 错题本。请另到 <a href="n5.html">N5 长期计划</a> 点「设置 → 导出进度」。建议恢复前先备份。</p>'+row(btn('导出 JSON','export'))+'<input type="file" id="file" accept=".json"><div id="preview"></div>')+progress()
+ $('file').onchange=async ev=>{pending=null;try{let file=ev.target.files[0];check(file.size<16000000);pending=validate(JSON.parse(await file.text()));$('preview').innerHTML='校验通过 · '+row(btn('合并','merge')+btn('恢复','restore'))}catch{$('preview').textContent='备份无效，原数据未变动。'}}
+}
+const pairs=['wa ga','place action path','auto trans','past vx','ipast ix','da nam owner','kara node','sorekara それで それに','result intent','u4664 u4779 てくれる','つもりだ ことにする ことになる','looks hear you rash mitai','u5733 ば なら と·条件','ために·目的 ように·目的','no koto','kIV uIV','cGV forced','only shika bakari','just recent','u4205 ようになる']
+function contrasts(){
+ app.innerHTML='<h1>易混语法</h1>'+pairs.map(p=>{let a=p.split(' ').map(k=>by[k]||list.find(a=>a.name===k)).filter(Boolean);return fold(a.map(x=>x.name).join(' ／ '),a.map(x=>item(x.id)+x.note+sentence(x.examples[0])).join(''))}).join('')+fold('特殊敬语 · 尊敬 / 自谦','する なさる いたす|行く いらっしゃる 参る・伺う|来る いらっしゃる 参る|いる いらっしゃる おる|言う おっしゃる 申す・申し上げる|食べる・飲む 召し上がる いただく|見る ご覧になる 拝見する|聞く お聞きになる 伺う|会う お会いになる お目にかかる|知っている ご存じだ 存じている|くれる くださる —|もらう お受け取りになる いただく|あげる — 差し上げる'.split('|').map(s=>'<div class="line">'+s+'</div>').join('')+'尊敬语抬高对方，自谦语用于己方动作。先判断动作的方向。')
+}
+app.addEventListener('click',ev=>{let a=ev.target.closest('a');if(a?.hash&&a.hash===location.hash){ev.preventDefault();route()}})
+function route(){
+ stop();round=null;q=null
+ let parts
+ try{parts=decodeURIComponent(location.hash.slice(1)).split('/')}catch{parts=['map']}
+ const [tab,id,i]=parts
+ const section=tab.startsWith('four')||tab==='word'&&id?.startsWith('b')?'four':['today','wrong','plan'].includes(tab)?tab:'map'
+ for(const a of document.querySelectorAll('nav a')){
+  const active=a.hash==='#'+section
+  a.classList.toggle('active',active)
+  if(active)a.setAttribute('aria-current','location')
+  else a.removeAttribute('aria-current')
+ }
+ if(tab==='studio'&&Object.hasOwn(by,id))GrammarStudio.open(id,i)
+ else if(tab==='learn'&&Object.hasOwn(by,id))learn(by[id])
+ else if(tab==='word'&&Object.hasOwn(wordBank,id))word(id)
+ else if(tab==='forms')app.innerHTML='<h1>动词变形对照</h1>'+['書く','食べる','する','来る','買う','行く','読む','泳ぐ','話す','持つ','忘れる','降る','働く','寒い','静か','学生'].map(w=>fold(w+' · '+types[pos(w)],variations(w),w==='書く')).join('')
+ else if(tab==='contrast')contrasts()
+ else if(tab==='today')todayPage()
+ else if(tab==='wrong')mistakes()
+ else if(tab==='plan')plan()
+ else if(tab==='four')fourPage()
+ else if(tab==='four-group')N4Groups.show()
+ else if(tab==='four-errors')mistakes(true)
+ else if(tab==='compose')compose()
+ else if(tab==='mix')mixedQuiz()
+ else map()
+ if(!tab.startsWith('four')&&!(tab==='word'&&id?.startsWith('b')))scrollTo(0,0)
+}
+async function copy(l){
+ let t='请批改日语，区分词汇、助词、变形与语义。\n题目　'+l.raw+'\n我的回答　'+l.val+'\n参考　'+l.ans
+ try{await navigator.clipboard.writeText(t);$('copytext').textContent='已复制'}catch{$('copytext').innerHTML='<textarea readonly>'+esc(t)+'</textarea>'}
+}
+app.onclick=ev=>{
+ let el=ev.target.closest('button');if(!el)return
+ let [a,id,i]=el.dataset.act?.split(' ')||[]
+ switch(a){
+ case 'resume':{let r=db.resume;round=r.round;return quiz(r.id,r.i,r.idx,r.kind,!r.focusAligned)}
+ case 'audio':return speak(id)
+ case 'n4card':return playN4Card(id)
+ case 'n4example':return speak(N4Scenes[+id.slice(1)][0],id,true)
+ case 'sound':return speak(wordBank[id][1],id)
+ case 'local':return localTask(id,i)
+ case 'tree':app.innerHTML=row(btn('回到精讲','back '+id))+analysis(by[id].examples[i]);scrollTo(0,0);break
+ case 'back':return learn(by[id])
+ case 'start':round={id,h:[]};return quiz(id,1)
+ case 'quiz':round=null;return quiz(id,+i)
+ case 'pickone':return submit(q.choices[id][0])
+ case 'pick':if(el.disabled||q.done)return;el.disabled=true;q.picks.push(id);$('picked').textContent=q.picks.join('');$('feedback').textContent='';break
+ case 'reset':return quiz(q.id,5,q.i,q.kind)
+ case 'ordered':{
+  if(q.done)return
+  const total=q.e.ts.filter(v=>!/[。、]/.test(v.w)).length
+  if(q.picks.length!==total){$('feedback').textContent='请先选完全部词块（已选 '+q.picks.length+' / '+total+'）。';return}
+  return submit(q.picks.join(''))
+ }
+ case 'convert':$('answer').value=norm($('answer').value);break
+ case 'key':{let t=$('answer'),p=t.selectionStart;t.setRangeText(id==='⌫'?'':id,id==='⌫'?Math.max(0,p-1):p,t.selectionEnd,'end');t.dispatchEvent(new Event('input'));break}
+ case 'next':return next()
+ case 'retry':{let l=db.log[id];round=null;if(/^studio-[0-4]$/.test(l.kind)&&by[l.id]?.examples[l.i]){location.hash='#studio/'+l.id+'/'+l.kind.slice(-1)+'-'+l.i;return}if(l.wordId){localTask(l.id,l.wordId);q.retry=l;return}if(l.mode==='词汇'&&N4Groups.retry(l))return;if(l.mode==='词汇')return spell(l.id,l.phase==='dictation'?'dictate':'manual');quiz(l.id,testModes.indexOf(l.mode),l.idx??l.i,l.kind,!l.focusAligned);q.retry=l;break}
+ case 'copy':return copy(q)
+ case 'log':return copy(db.log[id])
+ case 'filter':return N4View.filter(id)
+ case 'n4prev':return N4View.change(-1)
+ case 'n4next':return N4View.change(1)
+ case 'shuffle':{const next=shuffle(order);if(save({...db,order:next})) {order.splice(0,order.length,...next);N4View.listings(true)}return}
+ case 'new':return order.includes(db.cursor)&&!db.n4Group?.ids.includes(db.cursor)&&!db.v[db.cursor]?.born?word(db.cursor,true):nextV('new')
+ case 'skip':return nextV('new',id)
+ case 'due':return nextV('due')
+ case 'weak':if(save({...db,v:{...db.v,[id]:{...db.v[id],miss:true}}}))return spell(id,'new');return
+ case 'confirm':return spell(id,'new')
+ case 'repeatWord':return spell(id,i)
+ case 'spell':return spell(id,'manual')
+ case 'dictate':return spell(id,'dictate')
+ case 'save':try{
+ if(!currentUnion())return alert(staleUnion)
+ let s={...db.s,date:$('exam').value,goal:$('goal').value,gap:$('gap').value.split(/[,，]/).map(Number)}
+ for(let k in fields)s[k]=+$(k).value
+ validSettings(s);let p=Study.load(read(n5,null));p.goal=+$('nfive').value;check(Study.goal(p.goal));localStorage.setItem(n5,JSON.stringify(p));p5=p;if(save({...db,s}))location.hash='today'
+ }catch{alert('请检查目标、词量、比例和五个递增的复习间隔。')}break
+ case 'export':{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(snapshot())],{type:'application/json'}));a.download='動詞日和-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);break}
+ case 'merge':return restore(true)
+ case 'restore':return restore(false)
+ }
+}
+if(db.order?.length===637&&new Set(db.order).size===637&&db.order.every(id=>order.includes(id)))order.splice(0,637,...db.order)
+window.addEventListener('hashchange',route);window.addEventListener('pagehide',stop)
+route()

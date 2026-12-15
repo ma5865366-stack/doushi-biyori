@@ -1,0 +1,1692 @@
+{
+  "4": {
+    "word": "合う",
+    "reading": "あう",
+    "source": "audio-mp3/gou-a(u)_06_h.mp3"
+  },
+  "5": {
+    "word": "赤ちゃん",
+    "reading": "あかちゃん",
+    "source": "audio-mp3/seki-aka_06_g.mp3"
+  },
+  "7": {
+    "word": "赤ん坊",
+    "reading": "あかんぼう",
+    "source": "audio-mp3/seki-aka_06_h.mp3"
+  },
+  "8": {
+    "word": "空く",
+    "reading": "あく",
+    "source": "audio-mp3/sora_06_g.mp3"
+  },
+  "10": {
+    "word": "浅い",
+    "reading": "あさい",
+    "source": "audio-mp3/asa(i)_06_d.mp3"
+  },
+  "11": {
+    "word": "味",
+    "reading": "あじ",
+    "source": "audio-mp3/aji(wau)_06_f.mp3"
+  },
+  "15": {
+    "word": "集まる",
+    "reading": "あつまる",
+    "source": "audio-mp3/tsudo(u)_06_g.mp3"
+  },
+  "16": {
+    "word": "集める",
+    "reading": "あつめる",
+    "source": "audio-mp3/tsudo(u)_06_i.mp3"
+  },
+  "20": {
+    "word": "謝る",
+    "reading": "あやまる",
+    "source": "audio-mp3/sha-ayama(ru)_06_h.mp3"
+  },
+  "27": {
+    "word": "以下",
+    "reading": "いか",
+    "source": "audio-mp3/i(nai)_06_b.mp3"
+  },
+  "28": {
+    "word": "以外",
+    "reading": "いがい",
+    "source": "audio-mp3/i(nai)_06_d.mp3"
+  },
+  "29": {
+    "word": "医学",
+    "reading": "いがく",
+    "source": "audio-mp3/i(gaku)_06_d.mp3"
+  },
+  "30": {
+    "word": "生きる",
+    "reading": "いきる",
+    "source": "audio-mp3/u(mu)_06_e.mp3"
+  },
+  "31": {
+    "word": "意見",
+    "reading": "いけん",
+    "source": "audio-mp3/ken-mi(ru)_06_d.mp3"
+  },
+  "32": {
+    "word": "石",
+    "reading": "いし",
+    "source": "audio-mp3/ishi_06_h.mp3"
+  },
+  "34": {
+    "word": "以上",
+    "reading": "いじょう",
+    "source": "audio-mp3/jou-ue_06_d.mp3"
+  },
+  "38": {
+    "word": "一度",
+    "reading": "いちど",
+    "source": "audio-mp3/1_06_c.mp3"
+  },
+  "41": {
+    "word": "糸",
+    "reading": "いと",
+    "source": "audio-mp3/ito_06_c.mp3"
+  },
+  "42": {
+    "word": "以内",
+    "reading": "いない",
+    "source": "audio-mp3/i(nai)_06_e.mp3"
+  },
+  "44": {
+    "word": "祈る",
+    "reading": "いのる",
+    "source": "audio-mp3/ino(ru)_06_c.mp3"
+  },
+  "46": {
+    "word": "植える",
+    "reading": "うえる",
+    "source": "audio-mp3/u(waru)_06_g.mp3"
+  },
+  "47": {
+    "word": "伺う",
+    "reading": "うかがう",
+    "source": "audio-mp3/shi-ukaga(u)_06_b.mp3"
+  },
+  "49": {
+    "word": "受ける",
+    "reading": "うける",
+    "source": "audio-mp3/ju-u(keru)_06_g.mp3"
+  },
+  "50": {
+    "word": "動く",
+    "reading": "うごく",
+    "source": "audio-mp3/ugo(ku)_06_k.mp3"
+  },
+  "53": {
+    "word": "打つ",
+    "reading": "うつ",
+    "source": "audio-mp3/da-u(tsu)_06_h.mp3"
+  },
+  "54": {
+    "word": "美しい",
+    "reading": "うつくしい",
+    "source": "audio-mp3/utsuku(shii)_06_k.mp3"
+  },
+  "55": {
+    "word": "写す",
+    "reading": "うつす",
+    "source": "audio-mp3/sha-utsu(su)_06_h.mp3"
+  },
+  "56": {
+    "word": "移る",
+    "reading": "うつる",
+    "source": "audio-mp3/i-utsu(su)_06_h.mp3"
+  },
+  "57": {
+    "word": "腕",
+    "reading": "うで",
+    "source": "audio-mp3/ude_06_h.mp3"
+  },
+  "59": {
+    "word": "裏",
+    "reading": "うら",
+    "source": "audio-mp3/ri-ura_06_d.mp3"
+  },
+  "60": {
+    "word": "売り場",
+    "reading": "うりば",
+    "source": "audio-mp3/bai-u(ru)_06_g.mp3"
+  },
+  "67": {
+    "word": "枝",
+    "reading": "えだ",
+    "source": "audio-mp3/eda_06_d.mp3"
+  },
+  "76": {
+    "word": "屋上",
+    "reading": "おくじょう",
+    "source": "audio-mp3/oku-ya_06_a.mp3"
+  },
+  "77": {
+    "word": "贈り物",
+    "reading": "おくりもの",
+    "source": "audio-mp3/oku(rimono)_06_g.mp3"
+  },
+  "78": {
+    "word": "送る",
+    "reading": "おくる",
+    "source": "audio-mp3/sou-oku(ru)_06_h.mp3"
+  },
+  "80": {
+    "word": "起こす",
+    "reading": "おこす",
+    "source": "audio-mp3/o(kiru)_06_e.mp3"
+  },
+  "81": {
+    "word": "行う",
+    "reading": "おこなう",
+    "source": "audio-mp3/i(ku)-gyou_06_k.mp3"
+  },
+  "82": {
+    "word": "怒る",
+    "reading": "おこる",
+    "source": "audio-mp3/ika(ru)_06_g.mp3"
+  },
+  "85": {
+    "word": "お宅",
+    "reading": "おたく",
+    "source": "audio-mp3/(o)taku_06_b.mp3"
+  },
+  "86": {
+    "word": "落ちる",
+    "reading": "おちる",
+    "source": "audio-mp3/raku-o(chiru)_06_j.mp3"
+  },
+  "88": {
+    "word": "夫",
+    "reading": "おっと",
+    "source": "audio-mp3/otto_06_i.mp3"
+  },
+  "90": {
+    "word": "音",
+    "reading": "おと",
+    "source": "audio-mp3/oto_06_h.mp3"
+  },
+  "91": {
+    "word": "落とす",
+    "reading": "おとす",
+    "source": "audio-mp3/raku-o(chiru)_06_k.mp3"
+  },
+  "93": {
+    "word": "踊る",
+    "reading": "おどる",
+    "source": "audio-mp3/you-odo(ru)_06_b.mp3"
+  },
+  "94": {
+    "word": "驚く",
+    "reading": "おどろく",
+    "source": "audio-mp3/odoro(ku)_06_d.mp3"
+  },
+  "98": {
+    "word": "思い出す",
+    "reading": "おもいだす",
+    "source": "audio-mp3/shi-omo(u)_06_f.mp3"
+  },
+  "101": {
+    "word": "表",
+    "reading": "おもて",
+    "source": "audio-mp3/hyou-omote_06_h.mp3"
+  },
+  "102": {
+    "word": "親",
+    "reading": "おや",
+    "source": "audio-mp3/shita(shii)_06_e.mp3"
+  },
+  "103": {
+    "word": "下りる",
+    "reading": "おりる",
+    "source": "audio-mp3/ge-shita_06_j.mp3"
+  },
+  "104": {
+    "word": "折る",
+    "reading": "おる",
+    "source": "audio-mp3/setsu-o(reru)_06_g.mp3"
+  },
+  "105": {
+    "word": "お礼",
+    "reading": "おれい",
+    "source": "audio-mp3/rei(gi)_06_d.mp3"
+  },
+  "106": {
+    "word": "折れる",
+    "reading": "おれる",
+    "source": "audio-mp3/setsu-o(reru)_06_i.mp3"
+  },
+  "109": {
+    "word": "海岸",
+    "reading": "かいがん",
+    "source": "audio-mp3/kai-umi_06_c.mp3"
+  },
+  "110": {
+    "word": "会議",
+    "reading": "かいぎ",
+    "source": "audio-mp3/kai-a(u)_06_b.mp3"
+  },
+  "112": {
+    "word": "会場",
+    "reading": "かいじょう",
+    "source": "audio-mp3/jou-ba_06_c.mp3"
+  },
+  "113": {
+    "word": "会話",
+    "reading": "かいわ",
+    "source": "audio-mp3/wa-hana(su)_06_b.mp3"
+  },
+  "116": {
+    "word": "科学",
+    "reading": "かがく",
+    "source": "audio-mp3/(nai)ka_06_a.mp3"
+  },
+  "117": {
+    "word": "鏡",
+    "reading": "かがみ",
+    "source": "audio-mp3/kyou-kagami_06_f.mp3"
+  },
+  "119": {
+    "word": "火事",
+    "reading": "かじ",
+    "source": "audio-mp3/ji-koto_06_d.mp3"
+  },
+  "123": {
+    "word": "堅い",
+    "reading": "かたい",
+    "source": "audio-mp3/ken-kata(i)_06_d.mp3"
+  },
+  "124": {
+    "word": "硬い",
+    "reading": "かたい",
+    "source": "audio-mp3/kou-kata(i)_06_h.mp3"
+  },
+  "125": {
+    "word": "固い",
+    "reading": "かたい",
+    "source": "audio-mp3/kata(mari)_06_k.mp3"
+  },
+  "126": {
+    "word": "形",
+    "reading": "かたち",
+    "source": "audio-mp3/katachi_06_k.mp3"
+  },
+  "127": {
+    "word": "片付ける",
+    "reading": "かたづける",
+    "source": "audio-mp3/hen-kata_06_l.mp3"
+  },
+  "128": {
+    "word": "課長",
+    "reading": "かちょう",
+    "source": "audio-mp3/(hou)ka(go)_06_e.mp3"
+  },
+  "129": {
+    "word": "勝つ",
+    "reading": "かつ",
+    "source": "audio-mp3/shou-masa(ru)_06_i.mp3"
+  },
+  "130": {
+    "word": "格好",
+    "reading": "かっこう",
+    "source": "audio-mp3/kaku(tougi)_06_b.mp3"
+  },
+  "131": {
+    "word": "家内",
+    "reading": "かない",
+    "source": "audio-mp3/nai-uchi_06_e.mp3"
+  },
+  "132": {
+    "word": "悲しい",
+    "reading": "かなしい",
+    "source": "audio-mp3/hi-kana(shii)_06_g.mp3"
+  },
+  "133": {
+    "word": "必ず",
+    "reading": "かならず",
+    "source": "audio-mp3/kanara(zu)_06_f.mp3"
+  },
+  "135": {
+    "word": "金持ち",
+    "reading": "かねもち",
+    "source": "audio-mp3/ji-mo(tsu)_06_g.mp3"
+  },
+  "136": {
+    "word": "彼女",
+    "reading": "かのじょ",
+    "source": "audio-mp3/onna_06_c.mp3"
+  },
+  "138": {
+    "word": "構う",
+    "reading": "かまう",
+    "source": "audio-mp3/kama(eru)_06_g.mp3"
+  },
+  "139": {
+    "word": "髪",
+    "reading": "かみ",
+    "source": "audio-mp3/hatsu-kami_06_h.mp3"
+  },
+  "143": {
+    "word": "彼",
+    "reading": "かれ",
+    "source": "audio-mp3/kare_06_b.mp3"
+  },
+  "145": {
+    "word": "乾く",
+    "reading": "かわく",
+    "source": "audio-mp3/kan-kawa(ku)_06_h.mp3"
+  },
+  "150": {
+    "word": "看護婦",
+    "reading": "かんごふ",
+    "source": "audio-mp3/(fuu)fu_06_h.mp3"
+  },
+  "153": {
+    "word": "機会",
+    "reading": "きかい",
+    "source": "audio-mp3/hata(ori)_06_b.mp3"
+  },
+  "155": {
+    "word": "聞こえる",
+    "reading": "きこえる",
+    "source": "audio-mp3/bun-ki(ku)_06_d.mp3"
+  },
+  "156": {
+    "word": "汽車",
+    "reading": "きしゃ",
+    "source": "audio-mp3/ki(teki)_06_a.mp3"
+  },
+  "157": {
+    "word": "技術",
+    "reading": "ぎじゅつ",
+    "source": "audio-mp3/(gei)jutsu_06_a.mp3"
+  },
+  "158": {
+    "word": "季節",
+    "reading": "きせつ",
+    "source": "audio-mp3/fushi_06_e.mp3"
+  },
+  "159": {
+    "word": "規則",
+    "reading": "きそく",
+    "source": "audio-mp3/ki(bo)_06_a.mp3"
+  },
+  "161": {
+    "word": "絹",
+    "reading": "きぬ",
+    "source": "audio-mp3/kinu_06_c.mp3"
+  },
+  "162": {
+    "word": "厳しい",
+    "reading": "きびしい",
+    "source": "audio-mp3/kibi(shii)_06_j.mp3"
+  },
+  "165": {
+    "word": "君",
+    "reading": "きみ",
+    "source": "audio-mp3/kimi_06_f.mp3"
+  },
+  "167": {
+    "word": "気持ち",
+    "reading": "きもち",
+    "source": "audio-mp3/ji-mo(tsu)_06_h.mp3"
+  },
+  "168": {
+    "word": "着物",
+    "reading": "きもの",
+    "source": "audio-mp3/butsu-mono_06_k.mp3"
+  },
+  "169": {
+    "word": "客",
+    "reading": "きゃく",
+    "source": "audio-mp3/(rai)kyaku_06_a.mp3"
+  },
+  "171": {
+    "word": "急行",
+    "reading": "きゅうこう",
+    "source": "audio-mp3/iso(gu)_06_b.mp3"
+  },
+  "173": {
+    "word": "教会",
+    "reading": "きょうかい",
+    "source": "audio-mp3/oshi(eru)_06_g.mp3"
+  },
+  "175": {
+    "word": "興味",
+    "reading": "きょうみ",
+    "source": "audio-mp3/aji(wau)_06_b.mp3"
+  },
+  "176": {
+    "word": "近所",
+    "reading": "きんじょ",
+    "source": "audio-mp3/(ba)sho_06_c.mp3"
+  },
+  "177": {
+    "word": "具合",
+    "reading": "ぐあい",
+    "source": "audio-mp3/(dou)gu_06_f.mp3"
+  },
+  "178": {
+    "word": "空気",
+    "reading": "くうき",
+    "source": "audio-mp3/sora_06_c.mp3"
+  },
+  "179": {
+    "word": "空港",
+    "reading": "くうこう",
+    "source": "audio-mp3/sora_06_b.mp3"
+  },
+  "180": {
+    "word": "草",
+    "reading": "くさ",
+    "source": "audio-mp3/kusa(ki)_06_i.mp3"
+  },
+  "182": {
+    "word": "首",
+    "reading": "くび",
+    "source": "audio-mp3/shu-kubi_06_k.mp3"
+  },
+  "183": {
+    "word": "雲",
+    "reading": "くも",
+    "source": "audio-mp3/kumo_06_e.mp3"
+  },
+  "186": {
+    "word": "暮れる",
+    "reading": "くれる",
+    "source": "audio-mp3/bo-ku(rasu)_06_f.mp3"
+  },
+  "187": {
+    "word": "毛",
+    "reading": "け",
+    "source": "audio-mp3/mou(fu)_06_g.mp3"
+  },
+  "189": {
+    "word": "経験",
+    "reading": "けいけん",
+    "source": "audio-mp3/kei-he(ru)_06_b.mp3"
+  },
+  "190": {
+    "word": "経済",
+    "reading": "けいざい",
+    "source": "audio-mp3/sai-su(mu)_06_b.mp3"
+  },
+  "191": {
+    "word": "警察",
+    "reading": "けいさつ",
+    "source": "audio-mp3/kei(satsu)_06_a.mp3"
+  },
+  "193": {
+    "word": "怪我",
+    "reading": "けが",
+    "source": "audio-mp3/ga-ware_06_e.mp3"
+  },
+  "194": {
+    "word": "景色",
+    "reading": "けしき",
+    "source": "audio-mp3/shoku-iro_06_b.mp3"
+  },
+  "196": {
+    "word": "下宿",
+    "reading": "げしゅく",
+    "source": "audio-mp3/yado_06_c.mp3"
+  },
+  "197": {
+    "word": "決して",
+    "reading": "けっして",
+    "source": "audio-mp3/ketsu-ki(meru)_06_g.mp3"
+  },
+  "200": {
+    "word": "原因",
+    "reading": "げんいん",
+    "source": "audio-mp3/gen-hara_06_b.mp3"
+  },
+  "203": {
+    "word": "研究室",
+    "reading": "けんきゅうしつ",
+    "source": "audio-mp3/ken-to(gu)_06_c.mp3"
+  },
+  "207": {
+    "word": "郊外",
+    "reading": "こうがい",
+    "source": "audio-mp3/kou(gaijuutaku)_06_a.mp3"
+  },
+  "208": {
+    "word": "講義",
+    "reading": "こうぎ",
+    "source": "audio-mp3/(ju)kou(suru)_06_b.mp3"
+  },
+  "211": {
+    "word": "高校生",
+    "reading": "こうこうせい",
+    "source": "audio-mp3/taka(i)_06_a.mp3"
+  },
+  "212": {
+    "word": "工場",
+    "reading": "こうじょう",
+    "source": "audio-mp3/ku(fuu)_06_b.mp3"
+  },
+  "214": {
+    "word": "交通",
+    "reading": "こうつう",
+    "source": "audio-mp3/maji(waru)_06_a.mp3"
+  },
+  "215": {
+    "word": "講堂",
+    "reading": "こうどう",
+    "source": "audio-mp3/(shoku)dou_06_c.mp3"
+  },
+  "217": {
+    "word": "公務員",
+    "reading": "こうむいん",
+    "source": "audio-mp3/(nin)mu_06_i.mp3"
+  },
+  "218": {
+    "word": "国際",
+    "reading": "こくさい",
+    "source": "audio-mp3/kuni_06_a.mp3"
+  },
+  "219": {
+    "word": "心",
+    "reading": "こころ",
+    "source": "audio-mp3/kokoro_06_k.mp3"
+  },
+  "226": {
+    "word": "小鳥",
+    "reading": "ことり",
+    "source": "audio-mp3/chii(sai)_06_g.mp3"
+  },
+  "227": {
+    "word": "この間",
+    "reading": "このあいだ",
+    "source": "audio-mp3/aida_06_e.mp3"
+  },
+  "228": {
+    "word": "この頃",
+    "reading": "このごろ",
+    "source": "audio-mp3/koro_06_d.mp3"
+  },
+  "229": {
+    "word": "細かい",
+    "reading": "こまかい",
+    "source": "audio-mp3/hoso(i)_06_i.mp3"
+  },
+  "232": {
+    "word": "米",
+    "reading": "こめ",
+    "source": "audio-mp3/kome_06_k.mp3"
+  },
+  "233": {
+    "word": "ご覧になる",
+    "reading": "ごらんになる",
+    "source": "audio-mp3/(ten)ran(kai)_06_h.mp3"
+  },
+  "235": {
+    "word": "怖い",
+    "reading": "こわい",
+    "source": "audio-mp3/fu-kowa(i)_06_c.mp3"
+  },
+  "236": {
+    "word": "壊す",
+    "reading": "こわす",
+    "source": "audio-mp3/kai-kowa(su)_06_f.mp3"
+  },
+  "237": {
+    "word": "壊れる",
+    "reading": "こわれる",
+    "source": "audio-mp3/kai-kowa(su)_06_g.mp3"
+  },
+  "239": {
+    "word": "今度",
+    "reading": "こんど",
+    "source": "audio-mp3/do-tabi_06_b.mp3"
+  },
+  "242": {
+    "word": "今夜",
+    "reading": "こんや",
+    "source": "audio-mp3/yoru_06_a.mp3"
+  },
+  "243": {
+    "word": "最近",
+    "reading": "さいきん",
+    "source": "audio-mp3/sai-motto(mo)_06_c.mp3"
+  },
+  "244": {
+    "word": "最後",
+    "reading": "さいご",
+    "source": "audio-mp3/ushi(ro)_06_b.mp3"
+  },
+  "245": {
+    "word": "最初",
+    "reading": "さいしょ",
+    "source": "audio-mp3/sho-haji(me)_06_a.mp3"
+  },
+  "246": {
+    "word": "坂",
+    "reading": "さか",
+    "source": "audio-mp3/saka_06_b.mp3"
+  },
+  "254": {
+    "word": "再来月",
+    "reading": "さらいげつ",
+    "source": "audio-mp3/futata(bi)_06_g.mp3"
+  },
+  "255": {
+    "word": "再来週",
+    "reading": "さらいしゅう",
+    "source": "audio-mp3/futata(bi)_06_h.mp3"
+  },
+  "257": {
+    "word": "騒ぐ",
+    "reading": "さわぐ",
+    "source": "audio-mp3/sawa(gu)_06_f.mp3"
+  },
+  "258": {
+    "word": "触る",
+    "reading": "さわる",
+    "source": "audio-mp3/shoku-sawa(ru)_06_j.mp3"
+  },
+  "259": {
+    "word": "産業",
+    "reading": "さんぎょう",
+    "source": "audio-mp3/san-u(mu)_06_a.mp3"
+  },
+  "264": {
+    "word": "字",
+    "reading": "じ",
+    "source": "audio-mp3/ji-aza_06_a.mp3"
+  },
+  "265": {
+    "word": "試合",
+    "reading": "しあい",
+    "source": "audio-mp3/tame(su)_06_b.mp3"
+  },
+  "266": {
+    "word": "仕方",
+    "reading": "しかた",
+    "source": "audio-mp3/hou-kata_06_f.mp3"
+  },
+  "268": {
+    "word": "試験",
+    "reading": "しけん",
+    "source": "audio-mp3/tame(su)_06_a.mp3"
+  },
+  "269": {
+    "word": "事故",
+    "reading": "じこ",
+    "source": "audio-mp3/ji-koto_06_a.mp3"
+  },
+  "270": {
+    "word": "地震",
+    "reading": "じしん",
+    "source": "audio-mp3/chi(kyuu)_06_j.mp3"
+  },
+  "271": {
+    "word": "時代",
+    "reading": "じだい",
+    "source": "audio-mp3/ji-toki_06_b.mp3"
+  },
+  "276": {
+    "word": "辞典",
+    "reading": "じてん",
+    "source": "audio-mp3/ji-ya(meru)_06_a.mp3"
+  },
+  "277": {
+    "word": "品物",
+    "reading": "しなもの",
+    "source": "audio-mp3/shina_06_k.mp3"
+  },
+  "279": {
+    "word": "島",
+    "reading": "しま",
+    "source": "audio-mp3/tou-shima_06_e.mp3"
+  },
+  "280": {
+    "word": "市民",
+    "reading": "しみん",
+    "source": "audio-mp3/shi-ichi_06_e.mp3"
+  },
+  "282": {
+    "word": "社会",
+    "reading": "しゃかい",
+    "source": "audio-mp3/yashiro_06_a.mp3"
+  },
+  "283": {
+    "word": "社長",
+    "reading": "しゃちょう",
+    "source": "audio-mp3/chou-naga(i)_06_b.mp3"
+  },
+  "286": {
+    "word": "自由",
+    "reading": "じゆう",
+    "source": "audio-mp3/mizuka(ra)_06_d.mp3"
+  },
+  "287": {
+    "word": "習慣",
+    "reading": "しゅうかん",
+    "source": "audio-mp3/shuu-nara(u)_06_e.mp3"
+  },
+  "288": {
+    "word": "住所",
+    "reading": "じゅうしょ",
+    "source": "audio-mp3/(ba)sho_06_b.mp3"
+  },
+  "289": {
+    "word": "柔道",
+    "reading": "じゅうどう",
+    "source": "audio-mp3/juu-yawa(rakai)_06_a.mp3"
+  },
+  "293": {
+    "word": "趣味",
+    "reading": "しゅみ",
+    "source": "audio-mp3/aji(wau)_06_c.mp3"
+  },
+  "294": {
+    "word": "準備",
+    "reading": "じゅんび",
+    "source": "audio-mp3/bi-sona(eru)_06_a.mp3"
+  },
+  "296": {
+    "word": "小学校",
+    "reading": "しょうがっこう",
+    "source": "audio-mp3/(gak)kou_06_c.mp3"
+  },
+  "297": {
+    "word": "小説",
+    "reading": "しょうせつ",
+    "source": "audio-mp3/chii(sai)_06_a.mp3"
+  },
+  "300": {
+    "word": "将来",
+    "reading": "しょうらい",
+    "source": "audio-mp3/shou(gun)_06_a.mp3"
+  },
+  "301": {
+    "word": "食事",
+    "reading": "しょくじ",
+    "source": "audio-mp3/ji-koto_06_b.mp3"
+  },
+  "303": {
+    "word": "女性",
+    "reading": "じょせい",
+    "source": "audio-mp3/onna_06_a.mp3"
+  },
+  "304": {
+    "word": "知らせる",
+    "reading": "しらせる",
+    "source": "audio-mp3/shi(ru)_06_i.mp3"
+  },
+  "306": {
+    "word": "人口",
+    "reading": "じんこう",
+    "source": "audio-mp3/nin-hito_06_c.mp3"
+  },
+  "307": {
+    "word": "神社",
+    "reading": "じんじゃ",
+    "source": "audio-mp3/yashiro_06_g.mp3"
+  },
+  "311": {
+    "word": "水泳",
+    "reading": "すいえい",
+    "source": "audio-mp3/oyo(gu)_06_a.mp3"
+  },
+  "312": {
+    "word": "水道",
+    "reading": "すいどう",
+    "source": "audio-mp3/dou-michi_06_d.mp3"
+  },
+  "314": {
+    "word": "数学",
+    "reading": "すうがく",
+    "source": "audio-mp3/kazo(eru)_06_a.mp3"
+  },
+  "317": {
+    "word": "過ぎる",
+    "reading": "すぎる",
+    "source": "audio-mp3/su(giru)_06_i.mp3"
+  },
+  "320": {
+    "word": "進む",
+    "reading": "すすむ",
+    "source": "audio-mp3/susu(mu)_06_j.mp3"
+  },
+  "324": {
+    "word": "捨てる",
+    "reading": "すてる",
+    "source": "audio-mp3/sha-su(teru)_06_c.mp3"
+  },
+  "326": {
+    "word": "砂",
+    "reading": "すな",
+    "source": "audio-mp3/suna_06_h.mp3"
+  },
+  "327": {
+    "word": "素晴らしい",
+    "reading": "すばらしい",
+    "source": "audio-mp3/sei-ha(reru)_06_e.mp3"
+  },
+  "329": {
+    "word": "隅",
+    "reading": "すみ",
+    "source": "audio-mp3/guu-sumi_06_b.mp3"
+  },
+  "330": {
+    "word": "済む",
+    "reading": "すむ",
+    "source": "audio-mp3/sai-su(mu)_06_e.mp3"
+  },
+  "335": {
+    "word": "政治",
+    "reading": "せいじ",
+    "source": "audio-mp3/ji-nao(ru)_06_b.mp3"
+  },
+  "336": {
+    "word": "西洋",
+    "reading": "せいよう",
+    "source": "audio-mp3/you(fuku)_06_a.mp3"
+  },
+  "337": {
+    "word": "世界",
+    "reading": "せかい",
+    "source": "audio-mp3/sei-yo_06_d.mp3"
+  },
+  "340": {
+    "word": "背中",
+    "reading": "せなか",
+    "source": "audio-mp3/somu(ku)_06_e.mp3"
+  },
+  "342": {
+    "word": "世話",
+    "reading": "せわ",
+    "source": "audio-mp3/sei-yo_06_g.mp3"
+  },
+  "343": {
+    "word": "線",
+    "reading": "せん",
+    "source": "audio-mp3/(suihei)sen_06_a.mp3"
+  },
+  "344": {
+    "word": "全然",
+    "reading": "ぜんぜん",
+    "source": "audio-mp3/matta(ku)_06_a.mp3"
+  },
+  "345": {
+    "word": "戦争",
+    "reading": "せんそう",
+    "source": "audio-mp3/sou-araso(u)_06_b.mp3"
+  },
+  "346": {
+    "word": "先輩",
+    "reading": "せんぱい",
+    "source": "audio-mp3/sen-saki_06_e.mp3"
+  },
+  "349": {
+    "word": "育てる",
+    "reading": "そだてる",
+    "source": "audio-mp3/soda(tsu)_06_e.mp3"
+  },
+  "351": {
+    "word": "祖父",
+    "reading": "そふ",
+    "source": "audio-mp3/fu-chichi_06_b.mp3"
+  },
+  "353": {
+    "word": "祖母",
+    "reading": "そぼ",
+    "source": "audio-mp3/haha_06_d.mp3"
+  },
+  "363": {
+    "word": "大体",
+    "reading": "だいたい",
+    "source": "audio-mp3/karada_06_c.mp3"
+  },
+  "364": {
+    "word": "大抵",
+    "reading": "たいてい",
+    "source": "audio-mp3/tei(kousuru)_06_c.mp3"
+  },
+  "367": {
+    "word": "台風",
+    "reading": "たいふう",
+    "source": "audio-mp3/kaze_06_c.mp3"
+  },
+  "368": {
+    "word": "倒れる",
+    "reading": "たおれる",
+    "source": "audio-mp3/tao(su)_06_h.mp3"
+  },
+  "371": {
+    "word": "足す",
+    "reading": "たす",
+    "source": "audio-mp3/soku-ashi_06_h.mp3"
+  },
+  "372": {
+    "word": "訪ねる",
+    "reading": "たずねる",
+    "source": "audio-mp3/otozu(reru)_06_d.mp3"
+  },
+  "374": {
+    "word": "正しい",
+    "reading": "ただしい",
+    "source": "audio-mp3/tada(shii)_06_h.mp3"
+  },
+  "375": {
+    "word": "畳",
+    "reading": "たたみ",
+    "source": "audio-mp3/tatami_06_d.mp3"
+  },
+  "376": {
+    "word": "立てる",
+    "reading": "たてる",
+    "source": "audio-mp3/ritsu-ta(tsu)_06_l.mp3"
+  },
+  "377": {
+    "word": "建てる",
+    "reading": "たてる",
+    "source": "audio-mp3/ken-ta(teru)_06_f.mp3"
+  },
+  "378": {
+    "word": "例えば",
+    "reading": "たとえば",
+    "source": "audio-mp3/tato(eru)_06_l.mp3"
+  },
+  "380": {
+    "word": "楽しみ",
+    "reading": "たのしみ",
+    "source": "audio-mp3/tano(shii)_06_h.mp3"
+  },
+  "381": {
+    "word": "楽しむ",
+    "reading": "たのしむ",
+    "source": "audio-mp3/tano(shii)_06_i.mp3"
+  },
+  "385": {
+    "word": "足りる",
+    "reading": "たりる",
+    "source": "audio-mp3/soku-ashi_06_g.mp3"
+  },
+  "386": {
+    "word": "男性",
+    "reading": "だんせい",
+    "source": "audio-mp3/otoko_06_b.mp3"
+  },
+  "387": {
+    "word": "暖房",
+    "reading": "だんぼう",
+    "source": "audio-mp3/dan-atata(maru)_06_c.mp3"
+  },
+  "388": {
+    "word": "血",
+    "reading": "ち",
+    "source": "audio-mp3/ketsu-chi_06_i.mp3"
+  },
+  "390": {
+    "word": "力",
+    "reading": "ちから",
+    "source": "audio-mp3/chikara_06_k.mp3"
+  },
+  "394": {
+    "word": "中学校",
+    "reading": "ちゅうがっこう",
+    "source": "audio-mp3/chuu-naka_06_c.mp3"
+  },
+  "395": {
+    "word": "注射",
+    "reading": "ちゅうしゃ",
+    "source": "audio-mp3/chuu-soso(gu)_06_a.mp3"
+  },
+  "396": {
+    "word": "駐車場",
+    "reading": "ちゅうしゃじょう",
+    "source": "audio-mp3/chuu(rinjou)_06_a.mp3"
+  },
+  "398": {
+    "word": "捕まえる",
+    "reading": "つかまえる",
+    "source": "audio-mp3/ho-to(raeru)_06_h.mp3"
+  },
+  "400": {
+    "word": "付く",
+    "reading": "つく",
+    "source": "audio-mp3/fu-tsu(ku)_06_e.mp3"
+  },
+  "402": {
+    "word": "都合",
+    "reading": "つごう",
+    "source": "audio-mp3/gou-a(u)_06_d.mp3"
+  },
+  "406": {
+    "word": "包む",
+    "reading": "つつむ",
+    "source": "audio-mp3/tsutsu(mu)_06_i.mp3"
+  },
+  "407": {
+    "word": "妻",
+    "reading": "つま",
+    "source": "audio-mp3/sai-tsuma_06_h.mp3"
+  },
+  "417": {
+    "word": "手袋",
+    "reading": "てぶくろ",
+    "source": "audio-mp3/fukuro_06_g.mp3"
+  },
+  "418": {
+    "word": "寺",
+    "reading": "てら",
+    "source": "audio-mp3/tera_06_e.mp3"
+  },
+  "419": {
+    "word": "点",
+    "reading": "てん",
+    "source": "audio-mp3/ten(suu)_06_a.mp3"
+  },
+  "420": {
+    "word": "店員",
+    "reading": "てんいん",
+    "source": "audio-mp3/mise_06_g.mp3"
+  },
+  "421": {
+    "word": "天気予報",
+    "reading": "てんきよほう",
+    "source": "audio-mp3/(yo)hou_06_f.mp3"
+  },
+  "422": {
+    "word": "電灯",
+    "reading": "でんとう",
+    "source": "audio-mp3/(keikou)tou_06_d.mp3"
+  },
+  "424": {
+    "word": "展覧会",
+    "reading": "てんらんかい",
+    "source": "audio-mp3/(ten)ran(kai)_06_d.mp3"
+  },
+  "426": {
+    "word": "道具",
+    "reading": "どうぐ",
+    "source": "audio-mp3/(dou)gu_06_b.mp3"
+  },
+  "428": {
+    "word": "動物園",
+    "reading": "どうぶつえん",
+    "source": "audio-mp3/butsu-mono_06_a.mp3"
+  },
+  "429": {
+    "word": "遠く",
+    "reading": "とおく",
+    "source": "audio-mp3/too(i)_06_f.mp3"
+  },
+  "430": {
+    "word": "通る",
+    "reading": "とおる",
+    "source": "audio-mp3/too(ru)_06_g.mp3"
+  },
+  "433": {
+    "word": "床屋",
+    "reading": "とこや",
+    "source": "audio-mp3/yuka_06_f.mp3"
+  },
+  "434": {
+    "word": "途中",
+    "reading": "とちゅう",
+    "source": "audio-mp3/chuu-naka_06_e.mp3"
+  },
+  "435": {
+    "word": "特急",
+    "reading": "とっきゅう",
+    "source": "audio-mp3/toku(betsu)_06_c.mp3"
+  },
+  "437": {
+    "word": "泊まる",
+    "reading": "とまる",
+    "source": "audio-mp3/haku-to(maru)_06_f.mp3"
+  },
+  "439": {
+    "word": "取り替える",
+    "reading": "とりかえる",
+    "source": "audio-mp3/(ryou)gae_06_g.mp3"
+  },
+  "440": {
+    "word": "泥棒",
+    "reading": "どろぼう",
+    "source": "audio-mp3/(ai)bou_06_g.mp3"
+  },
+  "443": {
+    "word": "直る",
+    "reading": "なおる",
+    "source": "audio-mp3/choku-nao(ru)_06_k.mp3"
+  },
+  "444": {
+    "word": "治る",
+    "reading": "なおる",
+    "source": "audio-mp3/ji-nao(ru)_06_h.mp3"
+  },
+  "446": {
+    "word": "泣く",
+    "reading": "なく",
+    "source": "audio-mp3/kyuu-na(ku)_06_b.mp3"
+  },
+  "448": {
+    "word": "亡くなる",
+    "reading": "なくなる",
+    "source": "audio-mp3/bou(mei)_06_j.mp3"
+  },
+  "449": {
+    "word": "投げる",
+    "reading": "なげる",
+    "source": "audio-mp3/tou-na(geru)_06_j.mp3"
+  },
+  "451": {
+    "word": "鳴る",
+    "reading": "なる",
+    "source": "audio-mp3/mei-na(ru)_06_g.mp3"
+  },
+  "456": {
+    "word": "苦い",
+    "reading": "にがい",
+    "source": "audio-mp3/niga(i)_06_h.mp3"
+  },
+  "457": {
+    "word": "二階建て",
+    "reading": "にかいだて",
+    "source": "audio-mp3/ken-ta(teru)_06_i.mp3"
+  },
+  "458": {
+    "word": "逃げる",
+    "reading": "にげる",
+    "source": "audio-mp3/ni(geru)_06_f.mp3"
+  },
+  "459": {
+    "word": "日記",
+    "reading": "にっき",
+    "source": "audio-mp3/ki-shiru(su)_06_e.mp3"
+  },
+  "463": {
+    "word": "人形",
+    "reading": "にんぎょう",
+    "source": "audio-mp3/katachi_06_g.mp3"
+  },
+  "464": {
+    "word": "盗む",
+    "reading": "ぬすむ",
+    "source": "audio-mp3/nusu(mu)_06_e.mp3"
+  },
+  "465": {
+    "word": "塗る",
+    "reading": "ぬる",
+    "source": "audio-mp3/nu(ru)_06_c.mp3"
+  },
+  "467": {
+    "word": "値段",
+    "reading": "ねだん",
+    "source": "audio-mp3/(ne)dan_06_g.mp3"
+  },
+  "468": {
+    "word": "熱",
+    "reading": "ねつ",
+    "source": "audio-mp3/netsu_06_a.mp3"
+  },
+  "471": {
+    "word": "眠い",
+    "reading": "ねむい",
+    "source": "audio-mp3/nemu(i)_06_f.mp3"
+  },
+  "472": {
+    "word": "眠る",
+    "reading": "ねむる",
+    "source": "audio-mp3/nemu(i)_06_h.mp3"
+  },
+  "473": {
+    "word": "残る",
+    "reading": "のこる",
+    "source": "audio-mp3/zan-noko(ru)_06_f.mp3"
+  },
+  "476": {
+    "word": "乗り物",
+    "reading": "のりもの",
+    "source": "audio-mp3/butsu-mono_06_j.mp3"
+  },
+  "477": {
+    "word": "葉",
+    "reading": "は",
+    "source": "audio-mp3/(ochi)ba_06_e.mp3"
+  },
+  "478": {
+    "word": "場合",
+    "reading": "ばあい",
+    "source": "audio-mp3/jou-ba_06_k.mp3"
+  },
+  "482": {
+    "word": "歯医者",
+    "reading": "はいしゃ",
+    "source": "audio-mp3/shi-ha_06_f.mp3"
+  },
+  "485": {
+    "word": "場所",
+    "reading": "ばしょ",
+    "source": "audio-mp3/(ba)sho_06_a.mp3"
+  },
+  "487": {
+    "word": "恥ずかしい",
+    "reading": "はずかしい",
+    "source": "audio-mp3/ha(zukashii)_06_e.mp3"
+  },
+  "491": {
+    "word": "花見",
+    "reading": "はなみ",
+    "source": "audio-mp3/ken-mi(ru)_06_k.mp3"
+  },
+  "492": {
+    "word": "林",
+    "reading": "はやし",
+    "source": "audio-mp3/hayashi_06_e.mp3"
+  },
+  "493": {
+    "word": "払う",
+    "reading": "はらう",
+    "source": "audio-mp3/(shi)hara(u)_06_b.mp3"
+  },
+  "494": {
+    "word": "番組",
+    "reading": "ばんぐみ",
+    "source": "audio-mp3/kumi_06_h.mp3"
+  },
+  "498": {
+    "word": "火",
+    "reading": "ひ",
+    "source": "audio-mp3/ka-hi_06_d.mp3"
+  },
+  "500": {
+    "word": "冷える",
+    "reading": "ひえる",
+    "source": "audio-mp3/tsume(tai)_06_h.mp3"
+  },
+  "501": {
+    "word": "光",
+    "reading": "ひかり",
+    "source": "audio-mp3/hikari_06_j.mp3"
+  },
+  "502": {
+    "word": "光る",
+    "reading": "ひかる",
+    "source": "audio-mp3/hikari_06_i.mp3"
+  },
+  "503": {
+    "word": "引き出し",
+    "reading": "ひきだし",
+    "source": "audio-mp3/de(ru)_06_k.mp3"
+  },
+  "506": {
+    "word": "飛行場",
+    "reading": "ひこうじょう",
+    "source": "audio-mp3/hi-to(bu)_06_b.mp3"
+  },
+  "507": {
+    "word": "久しぶり",
+    "reading": "ひさしぶり",
+    "source": "audio-mp3/hisa(shii)_06_h.mp3"
+  },
+  "508": {
+    "word": "美術館",
+    "reading": "びじゅつかん",
+    "source": "audio-mp3/utsuku(shii)_06_e.mp3"
+  },
+  "509": {
+    "word": "非常に",
+    "reading": "ひじょうに",
+    "source": "audio-mp3/(ze)hi_06_b.mp3"
+  },
+  "511": {
+    "word": "引っ越す",
+    "reading": "ひっこす",
+    "source": "audio-mp3/etsu-ko(su)_06_f.mp3"
+  },
+  "514": {
+    "word": "開く",
+    "reading": "ひらく",
+    "source": "audio-mp3/kai-hira(ku)_06_h.mp3"
+  },
+  "516": {
+    "word": "昼間",
+    "reading": "ひるま",
+    "source": "audio-mp3/aida_06_l.mp3"
+  },
+  "517": {
+    "word": "昼休み",
+    "reading": "ひるやすみ",
+    "source": "audio-mp3/hiru_06_f.mp3"
+  },
+  "518": {
+    "word": "拾う",
+    "reading": "ひろう",
+    "source": "audio-mp3/shuu-hiro(u)_06_d.mp3"
+  },
+  "521": {
+    "word": "深い",
+    "reading": "ふかい",
+    "source": "audio-mp3/fuka(i)_06_e.mp3"
+  },
+  "524": {
+    "word": "部長",
+    "reading": "ぶちょう",
+    "source": "audio-mp3/he(ya)_06_c.mp3"
+  },
+  "525": {
+    "word": "普通",
+    "reading": "ふつう",
+    "source": "audio-mp3/too(ru)_06_b.mp3"
+  },
+  "527": {
+    "word": "太る",
+    "reading": "ふとる",
+    "source": "audio-mp3/futo(i)_06_f.mp3"
+  },
+  "528": {
+    "word": "布団",
+    "reading": "ふとん",
+    "source": "audio-mp3/(shuu)dan_06_g.mp3"
+  },
+  "529": {
+    "word": "船",
+    "reading": "ふね",
+    "source": "audio-mp3/sen-fune_06_f.mp3"
+  },
+  "534": {
+    "word": "文化",
+    "reading": "ぶんか",
+    "source": "audio-mp3/bun-fumi_06_d.mp3"
+  },
+  "535": {
+    "word": "文学",
+    "reading": "ぶんがく",
+    "source": "audio-mp3/bun-fumi_06_c.mp3"
+  },
+  "536": {
+    "word": "文法",
+    "reading": "ぶんぽう",
+    "source": "audio-mp3/bun-fumi_06_a.mp3"
+  },
+  "540": {
+    "word": "返事",
+    "reading": "へんじ",
+    "source": "audio-mp3/ji-koto_06_e.mp3"
+  },
+  "541": {
+    "word": "貿易",
+    "reading": "ぼうえき",
+    "source": "audio-mp3/bou(ekifuu)_06_a.mp3"
+  },
+  "543": {
+    "word": "法律",
+    "reading": "ほうりつ",
+    "source": "audio-mp3/hou-nori_06_b.mp3"
+  },
+  "544": {
+    "word": "僕",
+    "reading": "ぼく",
+    "source": "audio-mp3/boku(ra)_06_a.mp3"
+  },
+  "545": {
+    "word": "星",
+    "reading": "ほし",
+    "source": "audio-mp3/hoshi_06_i.mp3"
+  },
+  "550": {
+    "word": "参る",
+    "reading": "まいる",
+    "source": "audio-mp3/san-mai(ru)_06_h.mp3"
+  },
+  "551": {
+    "word": "負ける",
+    "reading": "まける",
+    "source": "audio-mp3/fu(tan)_06_g.mp3"
+  },
+  "555": {
+    "word": "間違える",
+    "reading": "まちがえる",
+    "source": "audio-mp3/i-chiga(u)_06_j.mp3"
+  },
+  "557": {
+    "word": "周り",
+    "reading": "まわり",
+    "source": "audio-mp3/shuu-mawa(ri)_06_j.mp3"
+  },
+  "558": {
+    "word": "回る",
+    "reading": "まわる",
+    "source": "audio-mp3/kai-mawa(ru)_06_h.mp3"
+  },
+  "559": {
+    "word": "漫画",
+    "reading": "まんが",
+    "source": "audio-mp3/(ei)ga_06_b.mp3"
+  },
+  "560": {
+    "word": "真ん中",
+    "reading": "まんなか",
+    "source": "audio-mp3/(sha)shin_06_h.mp3"
+  },
+  "561": {
+    "word": "見える",
+    "reading": "みえる",
+    "source": "audio-mp3/ken-mi(ru)_06_i.mp3"
+  },
+  "562": {
+    "word": "湖",
+    "reading": "みずうみ",
+    "source": "audio-mp3/mizuumi_06_f.mp3"
+  },
+  "563": {
+    "word": "味噌",
+    "reading": "みそ",
+    "source": "audio-mp3/aji(wau)_06_d.mp3"
+  },
+  "564": {
+    "word": "見つかる",
+    "reading": "みつかる",
+    "source": "audio-mp3/ken-mi(ru)_06_g.mp3"
+  },
+  "567": {
+    "word": "港",
+    "reading": "みなと",
+    "source": "audio-mp3/kou-minato_06_g.mp3"
+  },
+  "568": {
+    "word": "向かう",
+    "reading": "むかう",
+    "source": "audio-mp3/kou-mu(ki)_06_i.mp3"
+  },
+  "569": {
+    "word": "迎える",
+    "reading": "むかえる",
+    "source": "audio-mp3/(kan)gei_06_e.mp3"
+  },
+  "570": {
+    "word": "昔",
+    "reading": "むかし",
+    "source": "audio-mp3/mukashi_06_c.mp3"
+  },
+  "571": {
+    "word": "虫",
+    "reading": "むし",
+    "source": "audio-mp3/mushi_06_g.mp3"
+  },
+  "572": {
+    "word": "息子",
+    "reading": "むすこ",
+    "source": "audio-mp3/shi-ko_06_k.mp3"
+  },
+  "573": {
+    "word": "娘",
+    "reading": "むすめ",
+    "source": "audio-mp3/musume_06_a.mp3"
+  },
+  "575": {
+    "word": "召し上がる",
+    "reading": "めしあがる",
+    "source": "audio-mp3/me(su)_06_f.mp3"
+  },
+  "576": {
+    "word": "珍しい",
+    "reading": "めずらしい",
+    "source": "audio-mp3/mezura(shii)_06_g.mp3"
+  },
+  "578": {
+    "word": "申す",
+    "reading": "もうす",
+    "source": "audio-mp3/mou(su)_06_c.mp3"
+  },
+  "582": {
+    "word": "最も",
+    "reading": "もっとも",
+    "source": "audio-mp3/sai-motto(mo)_06_k.mp3"
+  },
+  "583": {
+    "word": "戻る",
+    "reading": "もどる",
+    "source": "audio-mp3/modo(ru)_06_f.mp3"
+  },
+  "584": {
+    "word": "木綿",
+    "reading": "もめん",
+    "source": "audio-mp3/men-wata_06_e.mp3"
+  },
+  "586": {
+    "word": "森",
+    "reading": "もり",
+    "source": "audio-mp3/shin-mori_06_b.mp3"
+  },
+  "587": {
+    "word": "焼く",
+    "reading": "やく",
+    "source": "audio-mp3/shou-ya(ku)_06_d.mp3"
+  },
+  "589": {
+    "word": "役に立つ",
+    "reading": "やくにたつ",
+    "source": "audio-mp3/yaku(me)_06_f.mp3"
+  },
+  "590": {
+    "word": "焼ける",
+    "reading": "やける",
+    "source": "audio-mp3/shou-ya(ku)_06_i.mp3"
+  },
+  "591": {
+    "word": "優しい",
+    "reading": "やさしい",
+    "source": "audio-mp3/yuu-yasa(shii)_06_k.mp3"
+  },
+  "596": {
+    "word": "止む",
+    "reading": "やむ",
+    "source": "audio-mp3/shi-to(maru)_06_g.mp3"
+  },
+  "598": {
+    "word": "柔らかい",
+    "reading": "やわらかい",
+    "source": "audio-mp3/juu-yawa(rakai)_06_d.mp3"
+  },
+  "599": {
+    "word": "湯",
+    "reading": "ゆ",
+    "source": "audio-mp3/(o)yu_06_e.mp3"
+  },
+  "602": {
+    "word": "指",
+    "reading": "ゆび",
+    "source": "audio-mp3/yubi_06_i.mp3"
+  },
+  "603": {
+    "word": "指輪",
+    "reading": "ゆびわ",
+    "source": "audio-mp3/yubi_06_j.mp3"
+  },
+  "604": {
+    "word": "夢",
+    "reading": "ゆめ",
+    "source": "audio-mp3/yume_06_d.mp3"
+  },
+  "608": {
+    "word": "用事",
+    "reading": "ようじ",
+    "source": "audio-mp3/ji-koto_06_c.mp3"
+  },
+  "609": {
+    "word": "汚れる",
+    "reading": "よごれる",
+    "source": "audio-mp3/yogo(su)_06_k.mp3"
+  },
+  "613": {
+    "word": "寄る",
+    "reading": "よる",
+    "source": "audio-mp3/ki-yo(ru)_06_d.mp3"
+  },
+  "614": {
+    "word": "喜ぶ",
+    "reading": "よろこぶ",
+    "source": "audio-mp3/ki-yoroko(bu)_06_d.mp3"
+  },
+  "616": {
+    "word": "理由",
+    "reading": "りゆう",
+    "source": "audio-mp3/(ji)yuu_06_d.mp3"
+  },
+  "619": {
+    "word": "旅館",
+    "reading": "りょかん",
+    "source": "audio-mp3/kan-tate(mono)_06_h.mp3"
+  },
+  "620": {
+    "word": "留守",
+    "reading": "るす",
+    "source": "audio-mp3/ryuu-to(meru)_06_f.mp3"
+  },
+  "621": {
+    "word": "冷房",
+    "reading": "れいぼう",
+    "source": "audio-mp3/tsume(tai)_06_c.mp3"
+  },
+  "622": {
+    "word": "歴史",
+    "reading": "れきし",
+    "source": "audio-mp3/(sekai)shi_06_e.mp3"
+  },
+  "628": {
+    "word": "沸かす",
+    "reading": "わかす",
+    "source": "audio-mp3/futsu-wa(ku)_06_d.mp3"
+  },
+  "629": {
+    "word": "別れる",
+    "reading": "わかれる",
+    "source": "audio-mp3/betsu-waka(re)_06_k.mp3"
+  },
+  "630": {
+    "word": "沸く",
+    "reading": "わく",
+    "source": "audio-mp3/futsu-wa(ku)_06_f.mp3"
+  },
+  "631": {
+    "word": "訳",
+    "reading": "わけ",
+    "source": "audio-mp3/wake_06_f.mp3"
+  },
+  "632": {
+    "word": "忘れ物",
+    "reading": "わすれもの",
+    "source": "audio-mp3/wasu(reru)_06_d.mp3"
+  },
+  "634": {
+    "word": "割合",
+    "reading": "わりあい",
+    "source": "audio-mp3/wa(ru)_06_h.mp3"
+  },
+  "635": {
+    "word": "割れる",
+    "reading": "われる",
+    "source": "audio-mp3/wa(ru)_06_d.mp3"
+  }
+}

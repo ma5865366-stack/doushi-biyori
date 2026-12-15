@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>N5 长期计划 · 必备库</title><link rel="icon" href="logo.svg"><link rel="stylesheet" href="pass.css?v=13"><link rel="stylesheet" href="n5cards.css?v=44"><link rel="stylesheet" href="daily.css?v=23"><link rel="stylesheet" href="ten.css?v=39"></head>
+<body>
+<header><nav><a href="./"><img src="logo.svg" alt="">必备库</a><strong>N5 长期计划</strong><div class="navTools"><a href="read.html">自由朗读</a><button id="settings" aria-label="学习设置与备份">设置</button></div></nav></header>
+<main><section class="hero"><div class="row"><div><small>JLPT N5　·　共 673 词</small><h1>基础词汇</h1></div><button id="daily" aria-label="修改每日新词目标"><div id="ring"><span id="number">0</span></div><div><b>今日新词</b><div id="today">目标 29 词 ›</div></div></button></div>
+<div class="meter"><i id="bar"></i><b id="orange"></b></div><div id="stats"></div><div style="display:flex;flex-wrap:wrap;gap:8px 18px;margin:12px 0"><a href="bunpo.html">语法地图</a><a href="bunpo.html#four">N4 进阶</a><a href="advanced.html">N3–N2 词库</a><a href="bunpo.html#today">今日任务</a></div><div class="dayStrip">
+<button id="learnDay"><span>今日学习 · <span id="daySteps"></span></span><b id="dayAction">开始今日学习</b></button>
+<button id="reviewDay"><span>间隔复习</span><b id="dueCount">查看日程</b></button>
+</div><div class="dayStrip groupStrip">
+<button id="learnGroup"><span id="groupHint">从 673 词中自选组数</span><b id="learnGroupLabel">选组练习</b></button>
+<button id="openN5Notebook"><span>分组 · 拼写 · 听写</span><b>错题本</b></button></div></section>
+<section class="workspace"><div class="left">
+<div class="row toolbar"><select id="group" aria-label="选择学习分组"></select><div class="tabs" id="modes"><button data-m="0">词卡</button><button data-m="1">拼写</button></div></div>
+<section id="groupDialog" class="sheet" aria-labelledby="groupTitle" hidden><div class="head groupHead"><h2 id="groupTitle">N5 分组学习</h2><div class="row"><button id="changeN5Group" hidden>重选分组</button><button id="closeGroup">返回词库</button></div></div><div id="groupBody"></div><div id="groupTip" role="status"></div></section>
+<section id="stage"></section>
+<p id="tips" role="status"></p><audio id="player" playsinline></audio><div class="row foot"><button id="prev">上一个</button><button id="undo" disabled>撤销上次</button><button id="next">下一个</button></div>
+</div>
+<aside id="aside"><div class="row"><h2>N5 词表</h2><small id="count"></small></div><input type="search" id="search" placeholder="搜索单词、假名或中文" aria-label="搜索词表"><div class="tabs" id="filters"></div><div id="rows"></div></aside>
+</section>
+<details id="foot"><summary>计划说明和素材来源</summary><p>下方 17 组只是浏览词库的入口；点击「选组练习」可从 673 词中选择每组词数。词卡之后依次选释义、选日语、拼写、默写、听写和语境填空，答错排到当前轮队尾。整组都通过才加入间隔复习。今日统计首次筛查的词。点右上角「今日新词」调整目标。达到目标后自动进入假名拼写和语境练习，未完成的词隔天转入间隔复习。看到纠错提示后拼对仍保留在「待复习」，下次独立拼对可移出。可用「待复习」单独练习，随时在设置中备份本项目。只在当前浏览器保存。</p>
+<p>场景图为本项目绘制；其余图标来自 Google Noto Emoji（经 @svgmoji/noto 提取），<a href="n5-license.txt">Apache 2.0 许可及署名</a>。例句为本项目编写的学习示例。下方列出 Tofugu / WaniKani 的原始录音（<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>），其他来源见对应链接。其余读音优先使用设备日语语音，也可选用<a href="read.html">本机合成</a>。</p><div id="credits"></div></details></main>
+<dialog id="prefs"><form method="dialog"><div class="row"><h2>学习设置</h2><button>完成</button></div></form>
+<label>例句标注假名<input type="checkbox" id="ruby"></label><label>默认显示例句翻译<input type="checkbox" id="trans"></label><label>拼对后自动下一题<input type="checkbox" id="auto"></label><label>词卡自动读单词<input type="checkbox" id="autoWord"></label><label>读完单词接着读例句<input type="checkbox" id="autoExample"></label><label>单词语速<select id="rate"><option value="1">正常</option><option value="0.8">慢速 0.8×</option><option value="0.65">慢速 0.65×</option></select></label><label>例句语速<select id="sentenceRate"></select></label>
+<p>词卡默认先读单词，再以 0.9× 朗读例句。听写只读单词。调整例句旁的倍速会重播这句话，语速也会用于语境练习。</p>
+<p>513 个单词保留真人录音。其余单词和例句优先使用设备日语语音；若不可用，可启用本机合成（首次约 59 MB）。</p>
+<h3>N5 独立进度</h3><p>包含 673 词的筛查状态、错词、每日目标、当前分组、错题本、练习结果、复习日期和当前位置。换设备前请先导出。</p><div class="row"><button id="export">导出进度</button><button id="import">恢复进度</button></div><input type="file" accept=".json,application/json" id="file" hidden><p id="status" role="status"></p><button id="confirm" hidden>确认替换 N5 进度</button></dialog>
+
+<dialog id="dayDialog" aria-labelledby="dayTitle"><div class="row"><h2 id="dayTitle">今日计划</h2><button id="pause">关闭</button></div><div id="task"></div><div id="dayTip" role="status"></div></dialog>
+
+<script src="./pages-voice.js"></script>
+<script src="ten.js?v=37"></script><script src="link.js"></script><script src="pass.js?v=63qa"></script><script src="n5data.js?v=16"></script><script src="n5ex.js?v=17"></script><script src="n5.js?v=64"></script><script src="daydata.js?v=19"></script><script src="schedule.js?v=19"></script><script src="daily.js?v=64"></script><script src="n5-notebook.js?v=39"></script><script src="group-picker.js?v=38"></script><script src="n5-groups.js?v=63qa"></script></body></html>

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>N3 · N2 进阶词汇｜动词日和</title>
+<link rel="icon" href="logo.svg"><link rel="stylesheet" href="pass.css?v=13">
+<link rel="stylesheet" href="n5cards.css?v=44"><link rel="stylesheet" href="daily.css?v=23">
+<link rel="stylesheet" href="ten.css?v=39"><link rel="stylesheet" href="advanced.css?v=45">
+<style>#levelNav [aria-current="page"]{font-weight:800;outline:2px solid #75adf6;outline-offset:1px}.levelInfo{font-size:.88rem;margin:.7rem 0;color:inherit;opacity:.85}#levelNav[hidden]{display:none}</style>
+</head>
+<body class="advanced">
+<header><nav><a href="./"><img src="logo.svg" alt="">必备库</a><strong>N3 · N2</strong><div class="navTools"><a id="levelGrammar" href="grammar-n32.html#n3">N3/N2 语法</a><button id="settings" aria-label="学习设置与备份">设置</button></div></nav></header>
+<main>
+<section class="hero">
+<div class="row"><div><small id="total">JLPT N3 · N2 混合词库</small><h1 id="levelTitle">进阶词汇</h1></div>
+<button id="daily" aria-label="调整今日新词目标"><span><b>今日新词</b><span id="today"></span></span></button></div>
+<div class="meter"><i id="bar"></i></div><div id="stats"></div>
+<div id="levelNav" class="row quickLinks" aria-label="进阶词汇分级"><a data-lane="n3" href="advanced.html?level=n3">N3 词汇</a><a data-lane="n2" href="advanced.html?level=n2">N2 词汇</a><a data-lane="other" href="advanced.html?level=other">补充词汇</a><a data-lane="all" href="advanced.html">全部进阶词汇</a></div>
+<p id="levelInfo" class="levelInfo">分级是学习参考，不是官方考试清单。各入口的练习单独继续，已学、复习和错题按原词条保留。</p>
+<div class="row quickLinks"><a href="n5.html">N5 基础</a><a href="bunpo.html#four">N4 进阶</a><a href="bunpo.html#today">今日任务</a></div>
+<div class="dayStrip groupStrip"><button id="learnGroup"><span id="groupHint">选组练习</span><b id="groupAction">开始学习</b></button><button id="openNotebook"><span id="noteCount">错题记录</span><b>错题本</b></button></div>
+<div class="dayStrip"><button id="newDay"><span id="newHint">按目标选取新词</span><b>今日学习</b></button><button id="reviewDay"><span id="dueCount">间隔复习</span><b>复习日程</b></button></div>
+</section>
+<p id="notice" role="alert" hidden></p>
+<section class="workspace" id="workspace">
+<div class="left">
+<div id="toolbar" class="row toolbar"><select id="group" aria-label="浏览范围"></select><div class="tabs" id="modes"><button data-mode="card" aria-pressed="true" class="active">词卡</button><button data-mode="spell" aria-pressed="false">拼写</button></div></div>
+<button id="enableSpeech">开启设备朗读</button>
+<section id="stage" aria-label="学习卡片" tabindex="-1"><p>正在载入进阶词库…</p></section>
+<p id="tips" role="status"></p>
+<div class="row foot" id="footNav"><button id="prev">上一个</button><button id="single">单词练习</button><button id="next">下一个</button></div>
+</div>
+<aside id="aside"><div class="row"><h2 id="levelWordlist">进阶词表</h2><small id="count"></small></div>
+<input type="search" id="search" placeholder="搜索单词、假名或中文" aria-label="搜索词表">
+<div class="tabs" id="filters"></div><div id="rows"></div>
+<div class="row pager"><button id="earlier">上一页</button><small id="pageInfo"></small><button id="later">下一页</button></div>
+</aside>
+</section>
+<details id="foot"><summary>学习说明与资料来源</summary>
+<p>N3 和 N2 分别练习，均沿用原词表顺序及原词编号。其他词保留在补充词汇中。分级参考 Tomoshi 的 <a href="https://github.com/stephenmk/yomitan-jlpt-vocab">Waller／Yomitan 词汇级别数据</a>（CC BY-SA 4.0），并非官方考纲。可选任意组，每组按认读、选词义、选日语、提示拼写、默写、听写、例句选词练习。答错后在本轮末尾再练，整组通过才加入间隔复习。自选单词练习和错题重练独立保存，不顶掉未完成的分组。</p>
+<p>未核定词留在原位置，不参加判分。例句题仅使用有明确填空位置和中文译文的样句。单词和例句优先使用设备日语语音；若不可用，可启用<a href="./read.html">本机合成</a>（首次约 59 MB）。没有可用声音的词不计为听写通过。自由拼写支持题面词形、假名及所列同词写法。</p>
+<p>记录仅保存在当前浏览器，换设备前请用「设置」导出进度。<a href="advanced-credits.html">词典：JMdict（EDRDG）／Tomoshi（Y1Z）及例句授权</a> · <a href="n5-license.txt">图标许可</a></p>
+</details>
+</main>
+<dialog id="prefs" aria-labelledby="prefsTitle">
+<form method="dialog" class="row"><h2 id="prefsTitle">学习设置</h2><button>完成</button></form>
+<label>每日新词目标<input id="goal" type="number" min="1" max="3389" inputmode="numeric" required style="width:6em"></label>
+<label>自动进入下一题<input type="checkbox" id="auto"></label>
+<label>显示例句中文<input type="checkbox" id="trans"></label>
+<label>开启后连读例句<input type="checkbox" id="chain"></label>
+<label>例句语速<select id="speed"><option value="0.7">0.7×</option><option value="0.8">0.8×</option><option value="0.9">0.9×</option><option value="1">1×</option><option value="1.1">1.1×</option></select></label>
+<p id="voiceInfo"></p><h3>进阶词汇独立备份</h3>
+<p>这份备份包含整个进阶词库的学习记录和各级仍在进行的练习。不改动 N4、N5 或语法记录。</p>
+<div class="row"><button id="export">导出进度</button><button id="import">恢复进度</button></div>
+<input id="file" type="file" accept=".json,application/json" hidden><button id="confirm" hidden>确认替换进阶进度</button><p id="importStatus" role="status"></p>
+</dialog>
+<script src="./pages-voice.js"></script>
+<script src="ten.js?v=37"></script><script src="pass.js?v=63qa"></script>
+<script src="advanced-data.js?v=45"></script><script src="./vocab-art-release.js"></script><script src="advanced-media.js?v=58"></script><script src="advanced-levels-data.js?v=1"></script>
+<script src="reading-ruby.js?v=63"></script><script src="advanced.js?v=64"></script>
+</body></html>

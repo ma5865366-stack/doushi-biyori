@@ -1,0 +1,247 @@
+/* Only #studio and its entry links. Palette follows the user's appearance setting. */
+.gs, .gs-launch {
+  --gs-accent: #4844b9;
+  --gs-tint: #f0efff;
+  --gs-stroke: #d8d6f8;
+  --gs-solid: #433eac;
+}
+@media (prefers-color-scheme:dark) {
+  .gs, .gs-launch {
+    --gs-accent: #b8b4ff;
+    --gs-tint: #2a2945;
+    --gs-stroke: #4a4867;
+    --gs-solid: #5953c8;
+  }
+}
+.gs-launch {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  color:var(--gs-accent); background:var(--gs-tint); border:1px solid var(--gs-stroke);
+  padding:13px 18px; border-radius:18px; margin:14px 0;
+}
+.gs-launch small {display:block; margin-top:3px; color:var(--ink)}
+.gs-launch span:first-child {min-width:0}
+.gs-launch span:last-child {font-size:24px; flex:none}
+.gs {max-width:680px; margin:0 auto; color:var(--ink)}
+.gs a {color:var(--gs-accent); min-height:44px; min-width:44px; display:inline-flex; align-items:center}
+.gs .gs-between {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 12px}
+.gs>.gs-between {font-size:14px; color:var(--gray); font-variant-numeric:tabular-nums}
+.gs>.gs-between>span:last-child {color:var(--gs-accent); font-weight:650; white-space:nowrap}
+.gs .gs-track {border-radius:6px; height:8px; background:var(--gs-stroke); overflow:hidden; margin:3px 0 18px}
+.gs .gs-track span {height:100%; display:block; background:var(--gs-accent); border-radius:inherit}
+.gs section {padding:clamp(17px,3vw,32px); border-radius:24px; box-shadow:0 6px 25px #27175206}
+.gs .gs-kicker {color:var(--gs-accent); font-size:14px; font-weight:650; margin-bottom:7px}
+.gs h1 {font-size:clamp(32px,5vw,48px); line-height:1.35; margin-bottom:5px; font-weight:750}
+.gs h2 {font-size:clamp(19px,3vw,23px); line-height:1.48; margin-bottom:15px}
+.gs .gs-rule {display:grid; grid-template-columns:max-content minmax(0,1fr); gap:9px 14px; margin:18px 0 24px}
+.gs .gs-rule b, .gs .gs-why b {color:var(--gs-accent)}
+.gs .gs-rule b:last-of-type {color:var(--orange)}
+.gs .gs-example, .gs .gs-hint {border-radius:16px; background:var(--gs-tint); padding:15px 18px; margin:14px 0}
+.gs .gs-example .gs-between {color:var(--ink); margin-top:8px}
+.gs .gs-ja {line-height:2.1; line-break:strict; margin:8px 0; font-weight:550}
+.gs .gs-ja ruby, .gs .gs-hint ruby {font-size:inherit; font-weight:inherit; color:inherit; overflow-wrap:anywhere; ruby-position:over}
+.gs .gs-ja rt, .gs .gs-hint rt {font-size:max(13px,.58em); line-height:1.12}
+.gs .gs-ja strong {color:var(--gs-accent); text-decoration:underline; text-underline-offset:6px; text-decoration-thickness:2px}
+.gs .gs-ja strong rt {color:var(--gs-accent)}
+.gs .gs-ja .gs-gap {display:inline-block; width:min(3.8em,calc(100% - 10px)); height:1.35em; border-bottom:2px solid var(--gs-accent); background:var(--gs-tint); border-radius:6px 6px 0 0; margin:0 5px; vertical-align:middle}
+.gs button {display:inline-flex; min-width:44px; overflow-wrap:anywhere; white-space:normal; align-items:center; justify-content:center; gap:6px; min-height:46px; line-height:1.42; color:inherit}
+.gs :is(button,input,a) {scroll-margin-block:16px 135px}
+.gs-launch:focus-visible, .gs button:focus-visible, .gs input:focus-visible, .gs a:focus-visible {outline:3px solid var(--gs-accent); outline-offset:2px}
+.gs .gs-audio, .gs .gs-tools, .gs .gs-actions, .gs .gs-bank, .gs .gs-slots {display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+.gs .gs-audio {gap:8px}
+.gs .gs-audio button, .gs .gs-tools button, .gs .gs-skip {background:transparent; color:var(--gs-accent); border:0; padding:8px; font-size:15px}
+.gs .gs-actions {margin-top:24px; gap:12px}
+.gs .gs-actions .gs-primary {flex:1 1 9em; text-align:center; min-height:50px; background:var(--gs-solid); border:0; color:white; font-weight:650; border-radius:30px; padding:12px 16px; justify-content:center}
+.gs button:disabled {cursor:default; opacity:.42}
+.gs .gs-options {display:grid; grid-template-columns:minmax(0,1fr); gap:11px; margin-top:22px}
+.gs .gs-options button {border:1.5px solid var(--gs-stroke); min-height:56px; text-align:left; justify-content:flex-start; gap:12px; padding:12px 16px; border-radius:16px; font-weight:550}
+.gs .gs-options span {background:var(--gs-tint); color:var(--gs-accent); font-size:14px; border-radius:50%; flex:0 0 28px; line-height:28px; text-align:center}
+.gs .gs-forms {grid-template-columns:repeat(2,minmax(0,1fr))}
+.gs .gs-forms button {font-family:"Hiragino Sans","Yu Gothic",sans-serif; font-size:19px; padding:12px; gap:8px}
+.gs .gs-zh {font-size:clamp(21px,3vw,26px); font-weight:600; margin-top:19px}
+.gs .gs-slots {min-height:86px; background:var(--soft); border-radius:16px; padding:14px; margin-top:12px}
+.gs .gs-slots button, .gs .gs-bank button {font-family:"Hiragino Sans","Yu Gothic",sans-serif; font-size:20px; font-weight:550; min-width:48px; padding:9px 14px; border-radius:15px}
+.gs .gs-slots .gs-picked {color:var(--gs-accent); border-bottom:2px solid var(--gs-accent)}
+.gs .gs-bank button:disabled {background:var(--soft); border-style:dashed}
+.gs .gs-tools {justify-content:flex-end; gap:6px; margin-bottom:6px}
+.gs #gs-input {display:inline-block; width:clamp(7em,40vw,13em); line-height:1.5; margin:0 4px 5px; max-width:calc(100% - 8px); font-size:clamp(20px,3vw,25px); padding:8px; border:0; border-bottom:2px solid var(--gs-accent); border-radius:7px 7px 0 0; color:var(--gs-accent); background:var(--gs-tint)}
+.gs .gs-hint {font-size:17px; line-height:2}
+.gs .gs-hint b {font-size:14px; color:var(--gs-accent); margin-right:6px}
+.gs .gs-wrong, .gs .gs-answer, .gs .gs-why {overflow-wrap:anywhere; white-space:normal; min-width:0}
+.gs .gs-wrong {color:var(--red); margin-bottom:4px}
+.gs .gs-answer {font-size:20px; color:var(--green); font-weight:650}
+.gs .gs-why p {color:var(--orange); margin:7px 0 0}
+@media (hover:hover){.gs .gs-options button:hover,.gs .gs-bank button:enabled:hover {background:var(--gs-tint);border-color:var(--gs-accent)}}
+@media (max-width:510px) {
+  .gs .gs-forms {grid-template-columns:minmax(0,1fr)}
+  .gs .gs-bank, .gs .gs-slots {gap:6px}
+  .gs .gs-slots {padding:10px}
+  .gs .gs-bank button, .gs .gs-slots button {padding:8px 10px}
+  .gs .gs-options button {padding:10px 13px; min-height:51px}
+  .gs .gs-example {padding:12px 14px}
+  .gs .gs-actions {margin-top:16px}
+  .gs .gs-options {margin-top:16px; gap:9px}
+}
+@media (max-width:350px) {
+  .gs section {padding:14px}
+  .gs .gs-example, .gs .gs-hint {padding:12px 10px}
+  .gs .gs-between {column-gap:8px}
+}
+@media (prefers-reduced-motion:no-preference){
+  .gs button {transition:background-color .14s, transform .14s}
+  .gs .gs-picked, .gs [role=status]:not(:empty) {animation:pop .19s ease-out}
+}
+
+/* The level selector is independent of the point list. */
+.gs-paths {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0;}
+.gs-paths .gs-line-link {display:grid;gap:3px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-height:52px;overflow-wrap:anywhere;background:var(--panel);text-decoration:none;}
+.gs-paths .gs-line-link b {color:var(--blue);line-height:1.35;}
+.gs-paths .gs-line-link small {line-height:1.35;}
+.gs-paths .gs-line-link:focus-visible {outline:2px solid var(--blue);outline-offset:3px;}
+
+/* 文法ノート · warm paper, ink and one vermilion editorial accent. */
+:where(.gn-map,.gn-lesson,.gs) {
+  --n-paper:#fffdf7; --n-note:#f6efe3; --n-ink:#262a28; --n-muted:#625e54;
+  --n-stroke:#dfd5c5; --n-indigo:#373e68; --n-inkblue:#343d68; --n-ox:#9a362e;
+  --n-shadow:0 8px 25px #493d2220; color:var(--n-ink);
+}
+@media(prefers-color-scheme:dark) {
+  :where(.gn-map,.gn-lesson,.gs) {
+    --n-paper:#202223; --n-note:#2d2c2a; --n-ink:#f7efe3; --n-muted:#c4b9a7;
+    --n-stroke:#494641; --n-indigo:#464e7d; --n-inkblue:#c0c8fa; --n-ox:#faa89b;
+    --n-shadow:0 10px 28px #0004;
+  }
+}
+.gn-map .gn-cover {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;justify-content:space-between;gap:20px;
+  position:relative;isolation:isolate;overflow:hidden;min-height:194px;margin:0 0 18px;padding:clamp(20px,5vw,42px);
+  border:1px solid var(--n-stroke);border-radius:25px;background:var(--n-paper);box-shadow:var(--n-shadow);
+}
+.gn-map .gn-cover::after {
+  content:"";position:absolute;z-index:-1;inset:0 0 0 auto;width:min(52%,290px);opacity:.7;
+  background-image:linear-gradient(90deg,var(--n-paper),transparent 50%),
+   repeating-linear-gradient(0deg,transparent 0 23px,var(--n-stroke) 23px 24px),
+   repeating-linear-gradient(90deg,transparent 0 23px,var(--n-stroke) 23px 24px);
+}
+.gn-map .gn-cover h1 {
+  margin:12px 0 7px;font-size:clamp(35px,6vw,56px);font-weight:780;letter-spacing:-.055em;
+}
+.gn-map .gn-cover p {font-size:17px;margin:0 0 15px;color:var(--n-muted)}
+.gn-edition,.gn-catalog-total {font-size:13px;font-weight:700;letter-spacing:.07em;color:var(--n-muted)}
+.gn-edition i {display:inline-block;width:18px;height:1px;margin:0 7px 4px;background:var(--n-ox)}
+.gn-map .gn-stamp {
+  display:grid;place-items:center;writing-mode:vertical-rl;min-width:51px;padding:7px 5px;
+  justify-self:end;color:var(--n-ox);border:2px solid var(--n-ox);outline:1px solid var(--n-ox);outline-offset:3px;
+  font:600 clamp(22px,4vw,37px)/1.35 "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif;
+  letter-spacing:.10em;transform:rotate(-5deg);border-radius:3px;
+}
+.gn-map h2 {font-size:21px;letter-spacing:-.03em}
+.gn-map .gs-paths {margin:0;gap:10px}
+.gn-map .gs-line-link {
+  min-height:74px;padding:13px clamp(12px,2.5vw,18px);border:1px solid var(--n-stroke);border-radius:17px;
+  background:var(--n-paper);color:var(--n-inkblue);box-shadow:0 2px 3px #322c200b;
+}
+.gn-map .gs-line-link b {font-size:clamp(15px,3vw,18px);color:inherit}
+.gn-map .gs-line-link small {color:var(--n-muted); font-size:13px}
+.gn-map .gs-line-link:first-child {background:var(--n-indigo);color:#fffdf7;border-color:transparent;}
+.gn-map .gs-line-link:first-child small {color:#eeebfd}
+.gn-map .gs-launch,.gn-lesson .gs-launch {margin:10px 0 24px;border-color:var(--n-stroke);color:var(--n-inkblue);background:var(--n-note);border-radius:15px;}
+.gn-map .gs-launch small,.gn-lesson .gs-launch small {color:var(--n-muted)}
+.gn-map .gn-mapline {display:flex;gap:8px 21px;align-items:baseline;flex-wrap:wrap;margin:19px 0;}
+.gn-mapline h2 {margin:0}
+.gn-shortcuts {display:flex;flex-wrap:wrap;gap:6px}
+.gn-shortcuts .btn {display:flex;align-items:center;min-height:44px;padding:6px 11px;border-radius:11px;border-color:var(--n-stroke);color:var(--n-inkblue);background:var(--n-paper);font-size:14px;}
+.gn-map .gn-priority {margin:19px 0;padding:17px 20px;border:1px solid var(--n-stroke);border-radius:18px;background:var(--n-paper);}
+.gn-map .gn-priority .block,.gn-map #results .block {padding:10px 12px;background:var(--n-note);color:var(--n-ink);border-radius:10px;}
+.gn-map #results details {background:var(--n-paper);border-color:var(--n-stroke);border-radius:13px}
+.gn-map .gn-catalog {margin-top:25px}
+.gn-map .gn-search {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+.gn-search :is(input,select){min-width:0;background:var(--n-paper);color:var(--n-ink);border-color:var(--n-stroke)}
+.gn-map .gn-sources {display:block;margin-top:20px;color:var(--n-muted)}
+.gn-map :is(a,button,select,input):focus-visible,.gn-lesson a:focus-visible {outline:2px solid var(--n-inkblue);outline-offset:2px}
+.gn-lesson section {background:var(--n-paper);border-color:var(--n-stroke);}
+.gn-lesson .gn-back {min-height:44px;display:inline-flex;align-items:center;color:var(--n-inkblue)}
+
+.gs {
+  --gs-accent:var(--n-inkblue);--gs-tint:var(--n-note);--gs-stroke:var(--n-stroke);--gs-solid:var(--n-indigo);
+  max-width:718px;color:var(--n-ink);
+}
+.gs .gs-mast {margin:0 0 12px;padding:0 4px}
+.gs-mast .gs-between {flex-wrap:nowrap;gap:6px;font-size:14px}
+.gs .gs-folio {font-size:14px;letter-spacing:.13em;text-align:center;color:var(--n-ox);font-family:"Hiragino Mincho ProN","Yu Mincho",serif;}
+.gs .gs-level {min-width:36px;padding:1px 7px;text-align:center;color:var(--n-inkblue);border:1px solid var(--n-stroke);border-radius:5px;background:var(--n-paper);font-weight:700;}
+.gs .gs-statusline {display:flex;gap:8px;justify-content:space-between;align-items:center;color:var(--n-muted);font-size:13px;font-variant-numeric:tabular-nums;}
+.gs .gs-track {height:3px;margin:6px 0 0}
+.gs section {
+  background:var(--n-paper);border:1px solid var(--n-stroke);border-radius:19px;
+  padding:clamp(19px,4.5vw,40px);box-shadow:var(--n-shadow);margin-top:14px;
+}
+.gs[data-view=intro] h1[lang=ja] {
+  font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif;color:var(--n-ink);
+  margin:1px 0 7px;line-height:1.45;font-size:clamp(32px,6.5vw,58px);letter-spacing:-.045em;
+}
+.gs .gs-kicker {color:var(--n-ox);letter-spacing:.045em;line-height:1.55;margin-bottom:9px}
+.gs h2 {letter-spacing:-.025em;margin-bottom:12px}
+.gs .gs-example {border-left:3px solid var(--n-ox);border-radius:2px 12px 12px 2px;background:var(--n-note);padding:13px clamp(13px,3vw,21px);}
+.gs .gs-example-tag {color:var(--n-ox);font-size:13px;font-weight:700;line-height:1.3;letter-spacing:.10em;}
+.gs .gs-example .gs-between {color:var(--n-muted);margin-top:7px;line-height:1.5}
+.gs .gs-ja {font-size:clamp(24px,4vw,33px);line-height:2.02;letter-spacing:.014em;}
+.gs .gs-ja rt {color:var(--n-muted)}
+.gs .gs-ja strong {color:var(--n-inkblue);text-underline-offset:5px}
+.gs .gs-rule {margin:14px 0 18px;padding:12px 0;border-top:1px solid var(--n-stroke);border-bottom:1px solid var(--n-stroke);font-size:15px}
+.gs .gs-actions {border-top:1px solid var(--n-stroke);padding-top:14px;margin-top:22px;}
+.gs .gs-actions .gs-primary {border-radius:12px;min-height:50px;}
+.gs .gs-options button,.gs .gs-bank button,.gs .gs-slots button {border-radius:11px;background:var(--n-paper);color:var(--n-ink);border-color:var(--n-stroke)}
+.gs .gs-options button {min-height:54px}
+.gs .gs-options span {border-radius:5px;color:var(--n-inkblue);background:var(--n-note)}
+.gs .gs-slots {background:var(--n-note);border-radius:11px;border:1px dashed var(--n-stroke)}
+.gs .gs-bank button:disabled {background:var(--n-note)}
+.gs .gs-why {font-size:16px;border-top:1px solid var(--n-stroke);padding-top:14px}
+@media(max-width:510px) {
+  .gn-map .gn-cover {min-height:161px;gap:14px;border-radius:19px;padding:18px;}
+  .gn-map .gn-cover h1 {font-size:36px}
+  .gn-map .gn-cover p {font-size:15px}
+  .gn-map .gn-stamp {min-width:31px;}
+  .gn-map .gn-search {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .gn-map .gn-search input {grid-column:1/-1}
+  .gn-map .gn-priority {padding:12px}
+  .gn-map .gn-shortcuts {gap:5px}
+  .gs .gs-actions {margin-top:15px}
+  .gs section {border-radius:15px;padding:16px}
+}
+
+/* Three self-paced pages share the same example and stay in the notebook. */
+.gs .gs-stages {
+  list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0;gap:8px;margin:0 0 20px;
+}
+.gs .gs-stages li {
+  padding:0 0 8px;border-bottom:2px solid var(--n-stroke);font-size:14px;
+  color:var(--n-muted);display:flex;align-items:center;gap:6px;line-height:1.5;
+}
+.gs .gs-stages li[aria-current] {color:var(--n-ox);border-color:currentColor;font-weight:700}
+.gs .gs-stages li span {font-size:12px;font-variant-numeric:tabular-nums}
+.gs[data-view=intro] :is(p,h2,.gs-steps,.gs-parts,.gs-rule,.gs-more) {overflow-wrap:anywhere}
+.gs[data-view=intro] p {font-size:17px;line-height:1.8;margin:.45em 0;}
+.gs[data-view=intro] h2 {font-size:clamp(18px,3vw,23px);line-height:1.57;}
+.gs[data-view=intro] .gs-listen {color:var(--n-inkblue);font-weight:600}
+.gs .gs-steps {color:var(--n-inkblue);font-weight:700;font-size:clamp(20px,4vw,28px);line-height:1.7;margin:18px 0 8px;text-wrap:balance;}
+.gs[data-view=intro] .gs-rule b {color:var(--n-inkblue)}
+.gs .gs-parts {display:flex;gap:7px;flex-wrap:wrap;align-items:stretch;margin-block:16px;}
+.gs .gs-parts>div {max-width:100%;display:grid;align-content:space-between;text-align:center;padding:9px 11px;border:1px solid var(--n-stroke);border-radius:11px;gap:3px;}
+.gs .gs-parts .gs-keypart {background:var(--n-note);color:var(--n-inkblue);border-color:currentColor;}
+.gs .gs-parts b {align-self:end;font-size:clamp(19px,3.6vw,24px);line-height:1.95;}
+.gs .gs-parts rt {font-size:.56em}
+.gs .gs-parts small {color:var(--n-muted);line-height:1.45;font-size:13px}
+.gs .gs-parts .gs-keypart small {color:inherit}
+.gs .gs-trap {margin-top:20px}
+.gs .gs-trap>b {font-size:15px;color:var(--n-ox)}
+.gs .gs-more {margin:12px 0 0;color:var(--n-ink);background:none;border:0;border-top:1px solid var(--n-stroke);padding:0;}
+.gs .gs-more summary {cursor:pointer;color:var(--n-inkblue);padding:13px 0;min-height:46px;font-weight:650;}
+.gs .gs-more [lang=ja] {color:var(--n-inkblue);font-size:19px;}
+.gs .gs-more summary:focus-visible {outline:2px solid var(--n-inkblue);outline-offset:2px}
+.gs .gs-more + .gs-actions {margin-top:6px}
+@media(max-width:420px){
+  .gs .gs-stages {gap:4px;margin-bottom:14px}
+  .gs .gs-stages li {font-size:13px;gap:3px}
+  .gs[data-view=intro] p {font-size:16px}
+}
+@media(max-width:365px){.gs .gs-stages li span {display:none}}
