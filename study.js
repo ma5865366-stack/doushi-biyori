@@ -56,7 +56,7 @@ function createStudio(halt){
  }
  function msg(t){get('.stMsg').textContent=t}
  const player=makeRecordingPlayer(media,(state,label)=>{
-  msg((last>=0?'第 '+(last+1)+' 段 · ':'')+label)
+  msg((last>=0?'第 '+(last+1)+' 段 · ':'')+'Kokoro 合成录音 · '+label)
   if(active)active.classList.toggle('now',state==='playing')
   if(state==='error'){playlist=false;media.hidden=false}
   if(state==='done'&&playlist&&label.includes('已播完')){
@@ -92,7 +92,7 @@ function createStudio(halt){
   const control=(a,t)=>'<button type="button" data-st="'+a+'">'+t+'</button>'
   const tabs='<div class="stTabs">'+control('read','分段精读')+control('write',status())+'</div>'
   const tools='<div class="stTools">'+control('full','▶ 听整句')+control('chain','分段连读')+control('speed',speed+'×')+control('stop','停止')+'</div>'
-  const audioBar='<div class="stAudio"><span class="stMsg" role="status">AI 女声</span>'+control('swap','切换播放器')+'</div>'
+  const audioBar='<div class="stAudio"><span class="stMsg" role="status">日语朗读</span>'+control('swap','切换播放器')+'</div>'
   const units=parts.map(([t,r,zh],i)=>{
    let jpText=jp(t),tag=labels[r][0],note=r==='谓'?explain[1]:noteFor(r,plain(t))
    const tone=r==='谓'?'predicate':['题','主','宾'].includes(r)?'subject':'context'

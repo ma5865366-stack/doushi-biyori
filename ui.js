@@ -51,8 +51,8 @@ function newSession(key=state.pack){
 }
 function progress(n,total){return '<div class="pro"><div class="track"><i style="width:'+100*n/total+'%"></i></div><span class="count"><b>'+n+'</b> / '+total+'</span></div>'}
 const star=(i,cl='fav')=>btn('star',icon('star'),cl+(state.stars.includes(i)?' starred':''),i,state.stars.includes(i)?'取消收藏':'收藏动词')
-const example=o=>'<div><div class="caption">'+icon('bubble')+'例句 · AI 女声</div><div class="sentence" lang="ja"><span>'+o.ex.split('/').map(s=>(s[0]==='*'?'<span class="blue">':'')+(state.ruby?jp(s):plain(s))+(s[0]==='*'?'</span>':'')).join('')+'</span>'+audio(plain(o.ex),'例句')+'</div><p class="trans">'+o.zh+'</p>'+btn('studio','分段精读 · 听写','studyEntry',o.i)+'</div>'
-const chips=o=>'<div class="chips"><span class="chip">N'+o.level+'</span><span class="chip">'+classNames[o.c]+'</span><span class="chip">'+o.v+'</span><span class="chip">'+(useHuman(o.w)?'真人':'AI 女声')+'</span></div>'
+const example=o=>'<div><div class="caption">'+icon('bubble')+'例句 · 日语朗读</div><div class="sentence" lang="ja"><span>'+o.ex.split('/').map(s=>(s[0]==='*'?'<span class="blue">':'')+(state.ruby?jp(s):plain(s))+(s[0]==='*'?'</span>':'')).join('')+'</span>'+audio(plain(o.ex),'例句')+'</div><p class="trans">'+o.zh+'</p>'+btn('studio','分段精读 · 听写','studyEntry',o.i)+'</div>'
+const chips=o=>'<div class="chips"><span class="chip">N'+o.level+'</span><span class="chip">'+classNames[o.c]+'</span><span class="chip">'+o.v+'</span><span class="chip">'+(useHuman(o.w)?'真人录音':'Kokoro 合成录音')+'</span></div>'
 const titleword=o=>'<div lang="ja"><div class="kana">'+o.k+'</div><div class="meaning '+(o.w.length>4?'long extra':o.w.length===4?'long':'')+'"><strong>'+o.w+'</strong>'+audio(o.w)+'</div></div>'
 function empty(h,p,b){return '<section class="panel empty"><img src="logo.svg" alt=""><h2>'+h+'</h2><p class="muted">'+p+'</p>'+b+'</section>'}
 function learn(){
@@ -89,12 +89,12 @@ function showPacks(){modal('选择学习词组','<a class="nycourse" href="newye
 function showRules(i,active=1,detail=false){
  modalId=i;let o=words[i],a=forms(o),k=forms(o,true),all=allowed(o)
  const details=detail?'<div class="illustrated"><img alt="'+o.m+'" src="'+picture(i)+'"></div><div class="spacer">'+chips(o)+'</div><div class="row"><strong>'+o.k+'　'+o.m+'</strong>'+audio(o.w)+star(i,'icon')+'</div>'+example(o):''
- modal(o.w+' · '+(detail?'词条':'动词变形'),details+'<div class="tabs">'+all.map(j=>opt('rule',j,formNames[j],active===j)).join('')+'</div><div class="rule"><div class="row">'+formNames[active]+' · '+uses[active]+'</div><strong lang="ja">'+o.w+'　→　'+highlight(o,a[active])+'</strong><div class="blue" lang="ja">'+k[active]+' '+audio(a[active])+'</div>'+rule(o,active)+'</div><h3>常用变形 · AI 女声</h3>'+all.map(j=>'<div class="line">'+btn('rule',formNames[j],j===active?'blue':'',j)+'<div lang="ja"><strong>'+a[j]+'</strong><div class="sub">'+k[j]+'</div></div>'+audio(a[j])+'</div>').join('')+'<p class="sub spacer">按词义选取常用形式，点击名称查看变形过程。</p>',detail?'detail':'forms')
+ modal(o.w+' · '+(detail?'词条':'动词变形'),details+'<div class="tabs">'+all.map(j=>opt('rule',j,formNames[j],active===j)).join('')+'</div><div class="rule"><div class="row">'+formNames[active]+' · '+uses[active]+'</div><strong lang="ja">'+o.w+'　→　'+highlight(o,a[active])+'</strong><div class="blue" lang="ja">'+k[active]+' '+audio(a[active])+'</div>'+rule(o,active)+'</div><h3>常用变形 · 日语朗读</h3>'+all.map(j=>'<div class="line">'+btn('rule',formNames[j],j===active?'blue':'',j)+'<div lang="ja"><strong>'+a[j]+'</strong><div class="sub">'+k[j]+'</div></div>'+audio(a[j])+'</div>').join('')+'<p class="sub spacer">按词义选取常用形式，点击名称查看变形过程。</p>',detail?'detail':'forms')
 }
 function highlight(o,w){let n=o.c===3?o.w.length-2:o.w.length-1;if(o.w==='ある'&&w[0]!=='あ')n=0;return w.slice(0,n)+'<em>'+w.slice(n)+'</em>'}
 function settings(){
  const choice=(id,name,options,cur)=>'<label class="option">'+name+'<select id="'+id+'">'+options.map(([v,t])=>'<option value="'+clean(v)+'" '+(v===cur?'selected':'')+'>'+clean(t)+'</option>').join('')+'</select></label>'
- modal('学习设置',choice('voiceChoice','发音来源',[[0,'真人优先 · AI 补齐'],[1,'全部用 AI 女声']],+allAI())+choice('speed','朗读速度',[.65,.8,.9,1,1.1].map(v=>[v,v+' 倍']),state.rate)+choice('repeats','每次朗读',[1,2,3].map(v=>[v,v+' 遍']),state.repeats||1)+[['auto','翻到下一张时自动读单词'],['ruby','显示例句上方的假名']].map(([v,t])=>'<label class="option">'+t+'<input type="checkbox" id="'+v+'" '+(state[v]?'checked':'')+'></label>').join('')+'<div class="flex spacer">'+btn('speak',icon('audio')+'试听单词','opt','食べる')+btn('speak',icon('audio')+'试听例句','opt',plain(words[0].ex))+'</div><p class="sub" >100 个动词原形都有真人录音。例句和变形使用 Kokoro 日语女声，语音偏好与正月词组共用。</p><details><summary class="sub">录音来源</summary><p class="sub"><a href="credits.html">真人录音与 AI 语音来源</a> · Tofugu、WaniKani、Kanji alive、Fukujinzuke。</p></details><h3 class="spacer">学习记录</h3><p class="muted">已记住 '+state.known.length+' / 100　待复习 '+state.again.length+'　收藏 '+state.stars.length+'</p><p class="sub spacer">进度保存在当前浏览器。清理缓存或换设备前，可以导出备份。</p><div class="flex">'+btn('export','导出进度','btn')+btn('import','导入进度','btn')+'</div>','settings')
+ modal('学习设置',choice('voiceChoice','发音来源',[[0,'真人优先 · 合成补齐'],[1,'仅用 Kokoro 合成录音']],+allAI())+choice('speed','朗读速度',[.65,.8,.9,1,1.1].map(v=>[v,v+' 倍']),state.rate)+choice('repeats','每次朗读',[1,2,3].map(v=>[v,v+' 遍']),state.repeats||1)+[['auto','翻到下一张时自动读单词'],['ruby','显示例句上方的假名']].map(([v,t])=>'<label class="option">'+t+'<input type="checkbox" id="'+v+'" '+(state[v]?'checked':'')+'></label>').join('')+'<div class="flex spacer">'+btn('speak',icon('audio')+'试听单词','opt','食べる')+btn('speak',icon('audio')+'试听例句','opt',plain(words[0].ex))+'</div><p class="sub" >100 个动词原形都有真人录音。例句和变形使用 Kokoro 合成录音，语音偏好与正月词组共用。</p><details><summary class="sub">录音来源</summary><p class="sub"><a href="credits.html">真人录音与 AI 语音来源</a> · Tofugu、WaniKani、Kanji alive、Fukujinzuke。</p></details><h3 class="spacer">学习记录</h3><p class="muted">已记住 '+state.known.length+' / 100　待复习 '+state.again.length+'　收藏 '+state.stars.length+'</p><p class="sub spacer">进度保存在当前浏览器。清理缓存或换设备前，可以导出备份。</p><div class="flex">'+btn('export','导出进度','btn')+btn('import','导入进度','btn')+'</div>','settings')
 }
 const player=document.createElement('audio')
 player.setAttribute('playsinline','');player.controls=true;player.preload='auto'
@@ -107,7 +107,7 @@ function clearPlaying(){
  currentButton?.classList.remove('playing');currentButton=null
 }
 const verbAudioPlayer=makeRecordingPlayer(player,(state,label)=>{
- dock.querySelector('span').textContent=(useHuman(activeWord)?'真人录音':'AI 女声')+' · '+label
+ dock.querySelector('span').textContent=(useHuman(activeWord)?'真人录音':'Kokoro 合成录音')+' · '+label
  if(state==='done'||state==='error')clearPlaying()
  if(state==='error'){player.hidden=false;toast('未能播放，请点播放器上的 ▶ 再试。')}
 })
@@ -123,7 +123,7 @@ function armReading(text){
  verbAudioPlayer.select({key:url,url,data},state.rate)
  activeWord=text
  player.hidden=verbAudioPlayer.mode()!=='播放器二'
- dock.querySelector('span').textContent=(native?'真人录音':'AI 女声')+' · '+verbAudioPlayer.mode()
+ dock.querySelector('span').textContent=(native?'真人录音':'Kokoro 合成录音')+' · 待播放'
  const parent=dialog.open?dialog.querySelector('.modal'):main
  if(dock.parentNode!==parent)parent.append(dock)
  return true
@@ -149,14 +149,19 @@ function spellingPanel(o,b,done){
   const typed=normalize(b.answer.val),target=/[一-龯々]/.test(typed)?o.w:o.k
   return markup+'<div class="spelled" lang="ja">'+[...typed].map((k,i)=>'<span class="'+(b.answer.ok||k===target[i]?'good':'bad')+'">'+clean(k)+'</span>').join('')+'</div>'
  }
- return markup+'<form id="typed" class="spellform"><div class="row"><input type="text" lang="ja" id="answer" aria-label="拼写答案" value="'+clean(b.draft||'')+'" spellcheck="false" autocapitalize="off" autocomplete="off" inputmode="text" enterkeyhint="done" autocorrect="off" placeholder="输入日语汉字或假名"></div><div id="missLive" role="status" style="color:#c33"></div><button type="submit" class="primary full">检查拼写</button></form>'
+ const miss=b.singleSpell&&b.singleMiss&&normalize(b.draft||'')===normalize(b.singleMiss)
+ return markup+'<form id="typed" class="spellform"><div class="row"><input type="text" lang="ja" id="answer" aria-label="拼写答案" value="'+clean(b.draft||'')+'" aria-describedby="missLive"'+(miss?' aria-invalid="true"':'')+' spellcheck="false" autocapitalize="off" autocomplete="off" inputmode="text" enterkeyhint="done" autocorrect="off" placeholder="输入日语汉字或假名"></div><div id="missLive" role="status" style="color:#c33">'+(miss?retryMessage(o,b.singleMiss):'')+'</div><button type="submit" class="primary full">检查拼写</button></form>'
 }
-function firstDifference(o,b){
- let user=normalize(b.answer.val),i=0
+function firstDifference(o,value){
+ let user=normalize(value),i=0
  if(/[一-龯々]/.test(user))return '请核对汉字和送假名。你写的是「'+clean(user)+'」，正确写法是「'+o.w+'」。'
  while(i<o.k.length&&user[i]===o.k[i])i++
  if(i===o.k.length)return '词尾多写了「'+clean(user.slice(i))+'」。'
  return '第 '+(i+1)+' 个假名'+(i===user.length?'漏写了「'+o.k[i]+'」。':'应为「'+o.k[i]+'」，你写的是「'+clean(user[i])+'」。')
+}
+function retryMessage(o,value){
+ const hint=Spelling.matches(o.w,o.k,normalize(value))?'请只输入单词，不用加标点。':firstDifference(o,value)
+ return '还差一点，再试一次。已记入错题本。'+hint
 }
 const modes=['假名识义','动词变形','组句练习','动词分类','单词拼写']
 const descriptions=['看假名，选出中文意思','输入日语，独立完成变形','按中文提示排列日语词块','判断五段、一段或不规则','看中文或听读音，拼对自动通过']
@@ -166,13 +171,13 @@ function practice(){
  main.innerHTML='<div class="head"><h1>专项练习</h1>'+btn('nav',icon('errors')+'错题本 · '+state.mistakes.length,'select',3)+'</div><section class="panel"><a class="nycourse" href="listen.html#challenge"><b>进阶拼写</b><span>40 个新动词 · 可跳过熟词</span></a><h3>练习方式</h3><div class="grid">'+modes.map((m,i)=>btn('mode',icon(['book','swap','bubble','library','pen'][i])+'<span>'+m+'<span class="sub">'+descriptions[i]+'</span></span>','choice '+(p.mode===i?'on':''),i)).join('')+'</div><h3>练习范围</h3><div class="tabs">'+['5','4','3','mix','star','again','known'].map((k,i)=>opt('range',k,['N5','N4','N3','全部','我的收藏','待复习','已记住'][i],p.range===k)).join('')+'</div>'+(p.mode===1?'<h3>目标变形</h3><div class="tabs">'+opt('form','mix','混合',p.form==='mix')+formNames.map((f,i)=>opt('form',i,f,p.form==i)).join('')+'</div>':'')+'<h3>每组题数</h3><div class="tabs">'+[3,5,10].map(n=>opt('amount',n,n+' 题',p.amount===n)).join('')+'</div><p class="sub spacer">每次一题，答错自动收录。可用动词少于题数时，以实际数量为准。</p>'+btn('start','开始练习','primary full')+'</section>'
 }
 const key=q=>[q.id,q.mode,q.f].join('_')
-function start(arr=null,mode=state.practice.mode,retry=false){
+function start(arr=null,mode=state.practice.mode,retry=false,singleSpell=false){
  let p=state.practice,items=retry?arr:shuffle(arr||pool(p.range)).filter(o=>mode!==1||p.form==='mix'||allowed(o).includes(+p.form)).slice(0,arr?arr.length:p.amount).map(o=>({id:o.i,mode,f:mode===1?(p.form==='mix'?shuffle(allowed(o))[0]:+p.form):-1}))
  if(!items.length)return toast('当前范围没有可用词条，试试其他范围或变形。')
- state.quiz={items,idx:0,score:0,retry,wrong:[]};prepare();go(1)
+ state.quiz={items,idx:0,score:0,retry,wrong:[],...(singleSpell?{singleSpell:true}:{})};prepare();go(1)
 }
 function prepare(){
- let b=state.quiz,q=b.items[b.idx];b.answer=null;b.picked=[];b.draft=""
+ let b=state.quiz,q=b.items[b.idx];b.answer=null;b.picked=[];b.draft="";delete b.singleMiss
  if(!q)return
  const o=words[q.id]
 
@@ -185,7 +190,7 @@ function prepare(){
 function promptName(q){let o=words[q.id];return q.mode===1?o.w+' · '+formNames[q.f]:o.w+' · '+modes[q.mode]}
 function quiz(){
  let b=state.quiz,q=b.items[b.idx]
- if(!q){main.innerHTML=empty('练习完成','共 '+b.items.length+' 题，答对 '+b.score+' 题，正确率 '+Math.round(100*b.score/b.items.length)+'%。','<div class="flex" style="justify-content:center">'+btn('finish','返回练习','btn')+(b.wrong.length?btn('retake','重练本组错题','primary'):btn('nav','继续学习','primary',0))+'</div>');return}
+ if(!q){const summary=b.singleSpell&&b.wrong.length?'已订正通过，仍保留在错题本，下次独立拼对后移出。':'共 '+b.items.length+' 题，答对 '+b.score+' 题，正确率 '+Math.round(100*b.score/b.items.length)+'%。';main.innerHTML=empty('练习完成',summary,'<div class="flex" style="justify-content:center">'+btn('finish','返回练习','btn')+(b.wrong.length?btn('retake','重练本组错题','primary'):btn('nav','继续学习','primary',0))+'</div>');return}
  let o=words[q.id],done=!!b.answer,mode=q.mode
  let title=[o.k,o.w,o.zh,o.w,o.m][mode],hint=['选择对应的中文意思','写出这个动词的「'+formNames[q.f]+'」','按原句语序组合词块，点击已选词块可以撤回','这个动词属于哪一类？','用汉字或假名拼出原形，拼对自动通过'][mode]
  let body=''
@@ -203,8 +208,8 @@ function quiz(){
 function feedback(q,ok){
  let o=words[q.id],m=q.mode
  let line=m===1?forms(o)[q.f]+'（'+forms(o,true)[q.f]+'）':m===2?jp(o.ex):o.w+'（'+o.k+'） · '+(m===0||m===4?o.m:classNames[o.c])
- let note=m===4?(ok?jp(o.ex)+' '+o.zh:firstDifference(o,state.quiz)):m===1?rule(o,q.f):m===3?(o.c===1?(o.k.endsWith('る')?'虽然以「る」结尾，它仍是五段动词。':'词尾在不同假名段间变化。'):'')+'ます形是「'+forms(o)[0]+'」，て形是「'+forms(o)[1]+'」。':m===2?'参考语序以谓语「'+plain(o.ex.split('*')[1]).replace('。','')+'」收尾。'+(ok?'':'其他语序也可能成立，本题按词卡原句核对。'):jp(o.ex)+' '+o.zh
- return '<div class="feedback '+(ok?'good':'bad')+'"><strong>'+(ok?(m===4?Spelling.badge():'回答正确'):m===2?'和原句语序不同':'再看一下正确答案')+'</strong><p lang="ja">'+line+' '+audio(m===1?forms(o)[q.f]:m===2?plain(o.ex):o.w)+'</p><p>'+note+((m===0||(m===4&&ok))?audio(plain(o.ex),'例句'):'')+'</p>'+btn('detail','查看词条与变形','link',o.i)+'</div>'
+ let note=m===4?(ok?jp(o.ex)+' '+o.zh:firstDifference(o,state.quiz.answer.val)):m===1?rule(o,q.f):m===3?(o.c===1?(o.k.endsWith('る')?'虽然以「る」结尾，它仍是五段动词。':'词尾在不同假名段间变化。'):'')+'ます形是「'+forms(o)[0]+'」，て形是「'+forms(o)[1]+'」。':m===2?'参考语序以谓语「'+plain(o.ex.split('*')[1]).replace('。','')+'」收尾。'+(ok?'':'其他语序也可能成立，本题按词卡原句核对。'):jp(o.ex)+' '+o.zh
+ return '<div class="feedback '+(ok?'good':'bad')+'"><strong>'+(ok?(m===4?Spelling.badge(state.quiz.singleSpell&&state.quiz.wrong.some(x=>key(x)===key(q))?'订正正确':'拼写通过'):'回答正确'):m===2?'和原句语序不同':'再看一下正确答案')+'</strong><p lang="ja">'+line+' '+audio(m===1?forms(o)[q.f]:m===2?plain(o.ex):o.w)+'</p><p>'+note+((m===0||(m===4&&ok))?audio(plain(o.ex),'例句'):'')+'</p>'+btn('detail','查看词条与变形','link',o.i)+'</div>'
 }
 function check(val){
  let b=state.quiz,q=b?.items[b.idx];if(!q||b.answer)return
@@ -213,6 +218,24 @@ function check(val){
  val=val.trim()
  if(!normalize(val))return toast('请先拼写单词')
  ok=Spelling.matches(o.w,o.k,val)
+ if(b.singleSpell&&!ok){
+  // Keep the same form live: do not create a final answer or move the quiz.
+  // An unchanged resubmission does not count as another study attempt.
+  if(!b.singleMiss||normalize(val)!==normalize(b.singleMiss))mark()
+  if(!b.wrong.some(x=>key(x)===key(q)))b.wrong.push(q)
+  if(!state.mistakes.some(x=>key(x)===key(q)))state.mistakes.push(q)
+  b.singleMiss=val;b.draft=val;save()
+  stopReading()
+  const input=$('#answer')
+  if(input){
+   input.setAttribute('aria-invalid','true')
+   // Keep keyboard focus, but let the learner replace the entire spelling.
+   input.focus({preventScroll:true});input.select()
+  }
+  const status=$('#missLive')
+  if(status)status.innerHTML=retryMessage(o,val)
+  return
+ }
  }
  if(q.mode===0)ok=val===o.i
  if(q.mode===3)ok=val===o.c
@@ -222,7 +245,11 @@ function check(val){
  let chunks=ordered(o).map(x=>x.replace(/[。、？]/g,''))
  ok=b.picked.map(i=>chunks[i]).join('')===chunks.join('')}
  stopReading();b.answer={val,ok};mark()
- if(ok){b.score++;state.mistakes=state.mistakes.filter(a=>key(a)!==key(q))}
+ if(ok){
+  b.score++
+  // A retry with a hint is not the same as independently recalling the word.
+  if(!b.singleSpell||!b.wrong.some(a=>key(a)===key(q)))state.mistakes=state.mistakes.filter(a=>key(a)!==key(q))
+ }
  else{b.wrong.push(q);if(!state.mistakes.some(a=>key(a)===key(q)))state.mistakes.push(q)}
  render()
 }
@@ -261,7 +288,7 @@ function action(a,v,el){
  case 'nextPack':if(!newSession())newSession('mix');return go(0)
  case 'spellOne':case 'spellHere':
  if(b&&b.idx<b.items.length)return modal('开始拼写？','<p class="spacer">当前练习会结束，已有错题保留。</p>'+btn('doSpell','开始拼写','primary',v),'confirm')
- case 'doSpell':return start(v===''?s.list.map(i=>words[i]):[words[n]],4)
+ case 'doSpell':return start(v===''?s.list.map(i=>words[i]):[words[n]],4,false,v!=='')
  case 'practiceHere':if(b&&b.idx<b.items.length)return modal('切换到本组练习？','<p class="spacer">当前练习会结束，已有错题保留。</p>'+btn('here','开始本组练习','primary'),'confirm')
  case 'here':return start(s.list.map(i=>words[i]),0)
  case 'scope':scope=v;return library()
@@ -273,7 +300,7 @@ function action(a,v,el){
  case 'remove':b.picked=b.picked.filter(i=>i!==n);save();return quiz()
  case 'pick':return check(n)
  case 'check':return check('')
- case 'advance':stopReading();b.idx++;prepare();render();return scrollTo(0,0)
+ case 'advance':if(b.singleSpell&&!b.answer?.ok)return;stopReading();b.idx++;prepare();render();return scrollTo(0,0)
  case 'quit':return modal('结束本次练习？','<p class="spacer">本组尚未完成，答错的题目会保留在错题本。</p><div class="flex">'+btn('close','继续练习','btn')+btn('finish','结束练习','primary')+'</div>','confirm')
  case 'finish':state.quiz=null;return go(1)
  case 'retake':return start([...b.wrong],0,true)
@@ -290,23 +317,39 @@ let pending
 function valid(d){
  const id=i=>Number.isInteger(i)&&!!words[i],ids=a=>Array.isArray(a)&&a.every(id),q=x=>id(x.id)&&[0,1,2,3,4].includes(x.mode)&&(x.mode===1?allowed(words[x.id]).includes(x.f):x.f===-1)
  let s=d.session,b=d.quiz,p=d.practice
- return d.version===1&&['5','4','3','mix','again','star'].includes(d.pack)&&ids(d.again)&&ids(d.known)&&ids(d.stars)&&d.mistakes.every(q)&&Number.isFinite(d.rate)&&(!d.repeats||[1,2,3].includes(d.repeats))&&Object.values(d.days).every(Number.isInteger)&&[0,1,2,3,4].includes(p.mode)&&[3,5,10].includes(p.amount)&&typeof p.range==='string'&&typeof p.form==='string'&&s&&ids(s.list)&&Number.isInteger(s.idx)&&id(s.list[s.idx])&&s.answers&&(!b||(b.items.every(q)&&b.wrong.every(q)&&Number.isInteger(b.score)&&Number.isInteger(b.idx)&&b.idx>=0&&b.idx<=b.items.length&&(!b.answer||['string','number'].includes(typeof b.answer.val))&&(b.idx===b.items.length||(b.items[b.idx].mode!==0||ids(b.choices))&&(b.items[b.idx].mode!==2||ids(b.picked)&&ids(b.order)))))
+ return d.version===1&&['5','4','3','mix','again','star'].includes(d.pack)&&ids(d.again)&&ids(d.known)&&ids(d.stars)&&d.mistakes.every(q)&&Number.isFinite(d.rate)&&(!d.repeats||[1,2,3].includes(d.repeats))&&Object.values(d.days).every(Number.isInteger)&&[0,1,2,3,4].includes(p.mode)&&[3,5,10].includes(p.amount)&&typeof p.range==='string'&&typeof p.form==='string'&&s&&ids(s.list)&&Number.isInteger(s.idx)&&id(s.list[s.idx])&&s.answers&&(!b||(b.items.every(q)&&b.wrong.every(q)&&(!b.singleSpell||(b.singleSpell===true&&b.items.length===1&&b.items[0].mode===4&&!b.retry))&&(!b.singleMiss||(b.singleSpell&&typeof b.singleMiss==='string'))&&Number.isInteger(b.score)&&Number.isInteger(b.idx)&&b.idx>=0&&b.idx<=b.items.length&&(!b.answer||['string','number'].includes(typeof b.answer.val))&&(b.idx===b.items.length||(b.items[b.idx].mode!==0||ids(b.choices))&&(b.items[b.idx].mode!==2||ids(b.picked)&&ids(b.order)))))
 }
 $('#upload').onchange=async e=>{
  let file=e.target.files[0];if(!file)return;e.target.value=''
  try{if(file.size>1000000)throw Error();let d=JSON.parse(await file.text());if(!valid(d))throw Error();pending=d;modal('导入学习记录？','<p class="spacer">备份中有 '+d.known.length+' 个已记住的动词。导入会替换此浏览器中的现有进度。</p><div class="flex">'+btn('close','取消','btn')+btn('accept','确认导入','primary')+'</div>','confirm')}catch{toast('无法读取，请选择由动词日和导出的 JSON 文件。')}
 }
-document.addEventListener('input',e=>{if(e.target.id==='answer'&&state.quiz?.items[state.quiz.idx]?.mode===4){state.quiz.draft=e.target.value;if($('#missLive'))$('#missLive').textContent='';save()}if(e.target.id==='search'){search=e.target.value;list()}})
+document.addEventListener('input',e=>{if(e.target.id==='answer'&&state.quiz?.items[state.quiz.idx]?.mode===4){state.quiz.draft=e.target.value;if($('#missLive'))$('#missLive').textContent='';if(state.quiz.singleSpell)e.target.removeAttribute('aria-invalid');save()}if(e.target.id==='search'){search=e.target.value;list()}})
 document.addEventListener('change',e=>{let x=e.target;if(x.id==='voiceChoice'){stopReading();setAI(+x.value);if(page===0)learn();armReading('食べる');return}if(x.id==='speed'||x.id==='repeats'){stopReading();state[x.id==='speed'?'rate':'repeats']=+x.value;}else if(['auto','ruby'].includes(x.id))state[x.id]=x.checked;else return;save();if(dialog.open&&modalType==='settings')armReading('食べる');else if(page===0)learn()})
 document.addEventListener('click',e=>{let el=e.target.closest('[data-a]');if(el&&!el.disabled)action(el.dataset.a,el.dataset.v,el)})
-Spelling.watch(document,'#answer',el=>{
+function submitSpelling(input,auto=false){
  const b=state.quiz,q=b?.items[b.idx]
- if(page===1&&!dialog.open&&q?.mode===4&&!b.answer&&Spelling.matches(words[q.id].w,words[q.id].k,el.value)){
-  check(el.value)
-  if(b.answer?.ok)Spelling.proceed(main.querySelector('[data-a="advance"]'),()=>!dialog.open&&state.quiz===b&&b.items[b.idx]===q)
+ if(input!==$('#answer')||page!==1||dialog.open||q?.mode!==4||b.answer||Spelling.busy(input))return
+ if(auto&&!Spelling.matches(words[q.id].w,words[q.id].k,input.value))return
+ Spelling.cancel(input)
+ check(input.value)
+ if(b.answer?.ok&&(auto||b.singleSpell)){
+  Spelling.proceed(main.querySelector('[data-a="advance"]'),()=>page===1&&!dialog.open&&state.quiz===b&&b.items[b.idx]===q)
  }
+}
+Spelling.watch(document,'#answer',el=>submitSpelling(el,true))
+document.addEventListener('submit',e=>{
+ if(e.target.id!=='typed')return
+ e.preventDefault()
+ const input=$('#answer'),b=state.quiz,q=b?.items[b.idx]
+ if(!input||!q)return
+ if(q.mode===4&&b.singleSpell){
+  Spelling.submit(input,()=>submitSpelling(input),()=>{
+   const status=$('#missLive')
+   if(status)status.textContent='请先确认日语输入法的候选词。'
+  })
+ }else if(q.mode===4)submitSpelling(input)
+ else if(!Spelling.busy(input))check(input.value)
 })
-document.addEventListener('submit',e=>{if(e.target.id==='typed'){e.preventDefault();const a=$('#answer');if(a&&!Spelling.busy(a))check(a.value)}})
 document.addEventListener('keydown',e=>{
  if(dialog.open||e.metaKey||e.altKey||e.ctrlKey||e.isComposing||e.repeat||page!==0||state.session.done)return
  if(e.key===' '){e.preventDefault();$('.meaning .audio').click()}

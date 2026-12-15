@@ -16,7 +16,7 @@ window.PagesVoice=(()=>{
   const local=()=>typeof Worker==='function' && typeof WebAssembly==='object' &&
     typeof DecompressionStream==='function' && typeof Audio==='function';
   const available=()=>!!device()||local();
-  const label=()=>device()?'设备日语朗读':local()?'本机合成 · Piper Plus':'未检测到可用的日语语音';
+  const label=()=>device()?'可用设备日语语音':local()?'可启用本机朗读':'未检测到可用的日语语音';
   const reading=s=>String(s).replace(/<ruby>[^<]*<rt>([^<]+)<\/rt><\/ruby>/gi,'$1').replace(/<[^>]+>/g,'');
   function closeNote(){
     if(note)note.remove();
@@ -26,7 +26,7 @@ window.PagesVoice=(()=>{
     ++serial;
     clearTimeout(timer);closeNote();
     if(utter){
-      utter.onend=utter.onerror=null;utter=null;
+      utter.onstart=utter.onend=utter.onerror=null;utter=null;
       try{window.speechSynthesis.cancel()}catch{}
     }
     if(engine){
@@ -34,7 +34,7 @@ window.PagesVoice=(()=>{
       if(pending){engine.terminate();engine=null;pending=false}
     }
     if(audio){
-      audio.onended=audio.onerror=null;
+      audio.onplaying=audio.onended=audio.onerror=null;
       audio.pause();audio.removeAttribute('src');audio=null;
     }
     if(objectURL){URL.revokeObjectURL(objectURL);objectURL=''}
@@ -90,6 +90,7 @@ window.PagesVoice=(()=>{
             audio=new Audio(objectURL);audio.playsInline=true;
             audio.defaultPlaybackRate=audio.playbackRate=rate;audio.preservesPitch=true;
             audio.onended=done;
+            audio.onplaying=()=>{if(active())message('本机合成 · Piper Plus')};
             audio.onerror=()=>fail('本机语音播放失败，请重试。');
             const attempt=()=>{
               if(!active())return;
@@ -111,7 +112,7 @@ window.PagesVoice=(()=>{
       if(!active())return false;
       clearTimeout(timer);
       if(utter){
-        utter.onend=utter.onerror=null;utter=null;
+        utter.onstart=utter.onend=utter.onerror=null;utter=null;
         try{window.speechSynthesis.cancel()}catch{}
       }
       if(!local())return fail('请在设备中安装日语语音后再试。');
@@ -126,6 +127,7 @@ window.PagesVoice=(()=>{
     try {
       utter=new window.SpeechSynthesisUtterance(text);
       utter.lang='ja-JP';utter.voice=v;utter.rate=rate;
+      utter.onstart=()=>{if(active())message('设备日语朗读')};
       utter.onend=done;
       utter.onerror=e=>{
         if(!active())return;
