@@ -43,3 +43,8 @@ dialog{width:min(430px,92%);color:inherit;padding:22px;max-height:86dvh;overflow
 .art.n5ArtFallback em{right:8%;bottom:11%;padding:4% 7%;font-size:clamp(13px,2vw,21px);background:#fffdf8}
 .art.n5ArtFallback .calendar{height:66%;width:62%;border-radius:11px;border-top:solid 10px #ed8f79;font-size:clamp(15px,3vw,32px)}
 @media(max-width:780px){.art.n5ArtScene,.art.n5ArtFallback{border-radius:13px}}
+
+/* Playback choices stay directly beside the source control. */
+.n5VoiceTip{font-size:14px;color:var(--sub);line-height:1.5}
+.n5VoiceTip:not(:empty){margin:6px 0 8px}
+#importResult{scroll-margin-block:8px}

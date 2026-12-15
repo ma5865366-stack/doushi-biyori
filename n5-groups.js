@@ -186,7 +186,10 @@ globalThis.N5Groups=(()=>{
   // Notebook practice never consumes a word or schedules a review in a live group.
   function record(ok,val){
    if(!retryOnly&&(a!==data.active||a.phase!==phase||a.queue[0]!==i||!sameSave()||!grade(a,ok)))return false
-   if(ok)globalThis.N5Notebook?.pass(i,phase);
+   if(ok){
+    globalThis.N5Notebook?.pass(i,phase)
+    if(retryOnly)syncNotebookSpelling(i,phase,val)
+   }
    else globalThis.N5Notebook?.wrong(i,val,phase);
    return true
   }

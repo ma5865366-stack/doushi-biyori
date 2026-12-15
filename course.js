@@ -93,9 +93,13 @@ function contexts(a){
  return box('关联词卡 · 搭配填空',samples.map(r=>row(link(wordBank[r.id][0]+' · '+tags[bucket(r.id)],'word/'+r.id)+btn(r.s.slice(0,r.p)+'【　】'+r.s.slice(r.p+1),'local '+a.id+' '+r.id))).join(''))
 }
 function localTask(id,wordId){
- let r=refs[id].find(r=>r.id===wordId),p=r.s.slice(0,r.p)+'【　】'+r.s.slice(r.p+1)
+ const r=refs[id]?.find(r=>r.id===wordId)
+ if(!r)return
+ round=null
+ const p=r.s.slice(0,r.p)+'【　】'+r.s.slice(r.p+1)
  q={id,i:0,mode:'搭配',raw:p,ans:r.s[r.p],reading:r.s[r.p],e:by[id].examples[0],step:r.s,wordId}
- app.innerHTML=box('补全原词卡 · '+by[id].mean,'<div lang="ja">'+p+'</div>'+wordBank[wordId][2]+input())+'<div id="feedback"></div>';hook();scrollTo(0,0)
+ app.innerHTML=box('补全原词卡 · '+by[id].mean,'<div lang="ja">'+p+'</div>'+wordBank[wordId][2]+input())+
+ '<div id="feedback" aria-live="polite"></div>';hook();scrollTo(0,0)
 }
 function learn(a){
  // Merely opening a lesson in an older tab must never replace another
@@ -194,7 +198,7 @@ function submit(val,automatic=false){
  if(!q||q.done)return
  if(!val.trim()){$('feedback').textContent='请先输入答案。';return}
  if(!currentUnion()){$('feedback').textContent=staleUnion;return}
- if(q.word)return scoreV(val);delete db.resume
+ if(q.word)return scoreV(val);if(!q.wordId)delete db.resume
  let {e,mode,ans,reading,id,i,kind,choices}=q,a=by[id],d=today(),free=['造句','排序'].includes(mode)
  let res=free?assess(e,val):{ok:q.drill?q.drill.accepts(val):[ans,reading].some(x=>norm(x)===norm(val))}
  if(!free&&!res.ok){
@@ -224,7 +228,10 @@ function submit(val,automatic=false){
  let html=box(score,`<div class="${ok?'green success':'orange'}">${esc(why||'回答正确')}</div>`+(ok===false&&!choices&&!free?diff(val,/[一-龥]/.test(val)?ans:reading):'')+'<p class="green jp">'+esc(ans)+'</p><b>核心 · '+a.name+'</b>　'+a.mean+
  (free?row(['核心语法','旧知识','助词','变形','信息还原','词汇'].map((k,j)=>'<small>'+k+' '+(ok===null?'待核':ok?'✓':(type==='词汇'?j===5:type==='助词'?j===2:type==='语义'?j===4:j===3)?'需订正':foreign&&j===0?'未扣分':'—')+'</small>').join('')):'')+
  (choices?choices.map(([c,r])=>'<div class="'+(c===ans?'green':'gray')+'">'+c+' · '+r+'</div>').join(''):'')+
- row(btn('复制题目和答案','copy')+link('查看精讲','learn/'+id)+btn(round?.done?'本轮完成':'下一题','next','main'))+'<div id="copytext"></div>')
+ row(btn('复制题目和答案','copy')+link('查看精讲','learn/'+id)+(q.wordId?
+  (ok===false?btn('再练这一题','local '+id+' '+q.wordId,'main'):'')+
+  link('返回词卡','word/'+q.wordId,ok===false?'btn':'btn main'):
+  btn(round?.done?'本轮完成':'下一题','next','main')))+'<div id="copytext"></div>')
  if(ok===false&&type!=='词汇')html+=box('修复这一步',esc(val)+' → '+esc(ans)+'<br>'+esc(q.step))+rules(by[err],by[err].examples)
  if(!q.wordId&&(free||!ok||kind==='mix'))html+=analysis(e)
  for(let el of app.querySelectorAll('button,textarea'))el.disabled=true
@@ -238,7 +245,7 @@ function next(){
  if(round.retry&&n>=3){let r=round.retry;round.retry=null;return quiz(round.id,testModes.indexOf(r.mode),r.idx??r.i,'',!r.focusAligned)}
  return quiz(round.id,[1,2,4,3,4,2,1,4,3,4][n])
  }
- if(q.wordId)return learn(by[q.id]);if(q.word)return dailyWord(q.kind)?nextV(q.kind):word(q.word)
+ if(q.word)return dailyWord(q.kind)?nextV(q.kind):word(q.word)
  if(q.kind==='mix')return mixedQuiz()
  if(q.kind==='compose')return compose()
  if(q.id==='u7916'&&['接续','拼写'].includes(q.mode))return quiz(q.id,testModes.indexOf(q.mode),((q.idx??(q.mode==='接续'?0:1))+1)%shi.length)
@@ -388,68 +395,190 @@ function mistakes(n4Only=false){
  }).join(''):box('尚无错题','完成练习后在这里查看错因。'))+'<div id="copytext"></div>'
 }
 const fields={newV:'N4 每日新词',newG:'每日新语法',minutes:'每日分钟',cap:'每日复习上限',known:'熟词偏好 %',review:'近期与复习 %'}
-const keys=[key,n5,'biyori.n5.v1','n5.plan.v2','doushi-biyori-v1','shogatsu-40-v1','sentence-hearing-v1','biyori-spelling-13','biyori.minutes.1','biyori-auto-next','doushi-voice-setting','doushi-audio-path-1']
-function snapshot(){return {version:1,app:'biyori',data:Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)]))}}
+// Read only explicitly named study roots. Missing/empty modules in old or
+// new backups never erase progress already on this browser.
+const legacyBackupKeys=[key,n5,'biyori.n5.v1','n5.plan.v2','doushi-biyori-v1','shogatsu-40-v1','sentence-hearing-v1','biyori-spelling-13','biyori.minutes.1','biyori-auto-next','doushi-voice-setting','doushi-audio-path-1']
+const advancedBackup='biyori.advanced.v1',n32Backup='doushi-biyori:grammar-n32:standalone:1',groupBackup='doushi.grammarGroup.v1',groupLevelBackup=groupBackup+'.level'
+const keys=[...legacyBackupKeys,advancedBackup,n32Backup,groupBackup,groupLevelBackup]
+function snapshot(){return {version:2,app:'biyori',data:Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)]))}}
 function check(x){if(!x)throw Error('数据格式不符')}
 const dateOK=x=>typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x)&&Study.plus(x,0)===x
 function validSettings(s){
  check(Object.keys(fields).every(k=>Number.isInteger(s[k])&&s[k]>=(['known','review'].includes(k)?0:1)&&s[k]<=2000)&&s.known+s.review<=100&&s.newV<=637&&s.newG<=list.length&&/^N[2345]$/.test(s.goal)&&dateOK(s.date)&&s.gap.length===5&&s.gap.every((v,i)=>Number.isInteger(v)&&v>(s.gap[i-1]||0)&&v<=365))
 }
-function validate(p){
- check(p?.version===1&&p.app==='biyori'&&Object.keys(p.data).length===keys.length)
- for(let [i,k] of keys.entries()){
- let raw=p.data[k];check(raw===null||typeof raw==='string');if(raw===null)continue
- if(i>=9){check(/^[a-zA-Z0-9._-]{0,40}$/.test(raw));continue}
- let t=JSON.parse(raw,(k,v)=>{check(!['__proto__','constructor','prototype'].includes(k));return v});check(t&&typeof t==='object'&&!Array.isArray(t))
- if(i===0){
- N4Groups.validate(t);validSettings(t.s);if(t.resume){let r=t.resume;check(Object.hasOwn(by,r.id)&&Number.isInteger(r.i)&&r.i>=0&&r.i<=7&&Number.isInteger(r.idx)&&by[r.id].examples[r.idx]&&(!r.round||(Array.isArray(r.round.h)&&r.round.h.length<10&&r.round.id===r.id)))};for(let [id,x] of [...Object.entries(t.g),...Object.entries(t.v)])check((Object.hasOwn(by,id)||Object.hasOwn(wordBank,id))&&x&&(!x.due||dateOK(x.due))&&(!x.born||dateOK(x.born))&&(!x.n||Number.isFinite(x.n)))
- check(Array.isArray(t.log)&&t.log.every(l=>dateOK(l.d)&&Number.isSafeInteger(l.time)&&[null,true,false].includes(l.ok)&&typeof l.val==='string'&&typeof l.ans==='string'&&(!l.err||Object.hasOwn(by,l.err)||Object.hasOwn(wordBank,l.err))&&(!l.fixed||dateOK(l.fixed))&&(!l.type||/^[一-龥]+$/.test(l.type))&&(((testModes.includes(l.mode)||l.mode==='搭配'&&refs[l.id]?.some(r=>r.id===l.wordId))&&by[l.id]?.examples[l.i])||(l.mode==='词汇'&&Object.hasOwn(wordBank,l.id)))))
- }else{
- check(!/[<>]/.test(raw))
- if(i===1)Study.load(t)
- if(i===2)check(Object.entries(t).every(([id,v])=>bank[id]&&[1,2].includes(v.s)&&dateOK(v.date)))
- if(i===3)check(t.prefs&&t.pos&&Array.isArray(t.pos.round)&&t.pos.round.every(j=>bank[j])&&Number.isInteger(t.pos.id))
- if(i===4)check(t.version===1&&t.session&&words[t.session.list[t.session.idx]]&&[t.known,t.again,t.stars,t.session.list].every(a=>a.every(j=>words[j]))&&Array.isArray(t.mistakes)&&t.practice)
- if(i===5)check([t.known,t.star,t.again,t.miss].every(Array.isArray)&&Number.isInteger(t.i))
- if(i===8)check(Object.entries(t).every(([d,v])=>dateOK(d)&&Number.isFinite(v)))
+const backupLevels=['N5','N4','N3','N2']
+const backupObject=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)
+const backupInteger=(v,max,min=0)=>Number.isSafeInteger(v)&&v>=min&&v<=max
+const safeBackupParse=raw=>JSON.parse(raw,(k,v)=>{check(!['__proto__','constructor','prototype'].includes(k));return v})
+const backupMap=(x,n,test)=>backupObject(x)&&Object.keys(x).length<=n&&Object.entries(x).every(([id,v])=>test(id,v))
+const backupArray=(x,n,test)=>Array.isArray(x)&&x.length<=n&&x.every(test)&&new Set(x).size===x.length
+// Match the pinned N3/N2 catalog chapter lengths; reject IDs the player
+// would reject, rather than writing a file that freezes that section.
+const sharedConceptRows=['N2-03-03','N2-04-04','N2-08-08','N2-10-06']
+const backupGrammarWidths={N3:[17,12,14,11,14,13,18,14,21,14],N2:[17,15,14,15,15,12,15,18,12,16,14,13,22]}
+function backupGrammarId(id,level){
+ if(typeof id!=='string')return false
+ const m=/^(N[23])-(\d\d)-(\d\d)$/.exec(id)
+ return !!m&&(!level||m[1]===level)&&backupInteger(+m[3],backupGrammarWidths[m[1]][+m[2]-1],1)
+}
+function validN32Backup(t){
+ const stamp=x=>backupInteger(x,99999999999999)
+ return t.schema===1&&t.library==='biyori-n32'&&
+  backupMap(t.marks,346,(id,v)=>backupGrammarId(id)&&!sharedConceptRows.includes(id)&&backupObject(v)&&backupInteger(v.s,4)&&stamp(v.at)&&stamp(v.due))&&
+  backupMap(t.last,2,(id,v)=>backupLevels.slice(2).includes(id)&&backupObject(v)&&backupGrammarId(v.id,id)&&stamp(v.at))&&
+  backupMap(t.drills,29,(id,v)=>/^mix-(?:0[1-9]|1\d|2\d)$/.test(id)&&backupObject(v)&&backupInteger(v.n,99999999)&&backupInteger(v.bad,v.n)&&typeof v.ok==='boolean'&&stamp(v.at))
+}
+function validGroupBackup(t){
+ const stages=['learn','fill','compose','exam','review','done'],graded=['ok','wrong','skipped','self-ok','self-wrong'];
+ const row=(id,level)=>level==='N3'||level==='N2'?backupGrammarId(id,level):Object.hasOwn(by,id)&&by[id].ch[0]===level[1];
+ const short=s=>typeof s==='string'&&s.length<=256;
+ const task=(id,n)=>typeof id==='string'&&/^(?:fill|compose|exam):\d$/.test(id)&&+id.at(-1)<(id.startsWith('exam')?3:n);
+ return t.v===1&&(t.last===undefined||backupLevels.includes(t.last))&&
+  backupMap(t.levels,4,(level,v)=>backupLevels.includes(level)&&backupObject(v)&&row(v.selected,level)&&typeof v.active==='boolean'&&
+   backupMap(v.runs,25,(id,r)=>backupObject(r)&&backupArray(r.ids,10,x=>row(x,level))&&r.ids[0]===id&&
+    stages.includes(r.stage)&&backupInteger(r.i,r.stage==='exam'?2:r.ids.length-1)&&
+    backupMap(r.wrong,23,(qid,count)=>task(qid,r.ids.length)&&backupInteger(count,99999999,1))&&
+    backupMap(r.first,23,(qid,value)=>task(qid,r.ids.length)&&graded.includes(value))&&
+    backupArray(r.queue,23,qid=>task(qid,r.ids.length))&&short(r.draft)&&(r.pick===null||backupInteger(r.pick,24))&&
+    backupArray(r.order,25,i=>backupInteger(i,24))&&(r.result===null||backupObject(r.result)&&[...graded,'self'].includes(r.result.verdict))&&
+    backupInteger(r.reviewTotal,23)&&(r.stage!=='review'||r.queue.length>0)))
+}
+const advancedDeckSize=3389
+function validAdvancedBackup(t){
+ const validId=i=>backupInteger(i,advancedDeckSize-1)
+ const readyId=i=>validId(i)&&i!==1209&&i!==2706
+ const idMap=(x,fn)=>backupMap(x,advancedDeckSize,(k,v)=>String(+k)===k&&readyId(+k)&&fn(v))
+ const stages=['study','meaning','reverse','spelling','recall','dictation','context'],slots={active:['group','daily'],drill:['single','errors'],review:['review']}
+ function round(r,slot){
+  if(r===null)return true;
+  if(!backupObject(r)||!slots[slot].includes(r.kind)||!stages.includes(r.phase)||
+    !['ids','queue','audio','examples','missed'].every(k=>backupArray(r[k],advancedDeckSize,readyId))||!r.queue.length)return false;
+  const all=new Set(r.ids)
+  return ['queue','audio','examples','missed'].every(k=>r[k].every(i=>all.has(i)))
  }
+ const lane=v=>backupObject(v)&&backupInteger(v.size,100,1)&&backupInteger(v.goal,advancedDeckSize,1)&&validId(v.last)&&
+  (v.scope===null||backupInteger(v.scope,advancedDeckSize))&&Object.keys(slots).every(k=>round(v[k],k));
+ return t.ver===1&&lane(t)&&[.7,.8,.9,1,1.1].includes(t.speed)&&['auto','trans','chain'].every(k=>typeof t[k]==='boolean')&&
+  idMap(t.seen,dateOK)&&idMap(t.cards,x=>backupObject(x)&&dateOK(x.due)&&dateOK(x.last)&&backupInteger(x.streak,5))&&
+  idMap(t.notes,x=>backupMap(x,7,(k,v)=>stages.includes(k)&&backupObject(v)&&backupInteger(v.count,Number.MAX_SAFE_INTEGER,1)&&typeof v.last==='string'&&v.last.length<=180&&typeof v.corrected==='boolean'&&dateOK(v.date)))&&
+  (t.lanes===undefined||backupMap(t.lanes,3,(k,v)=>['n3','n2','other'].includes(k)&&lane(v)))
+}
+function validate(p){
+ check(backupObject(p)&&[1,2].includes(p.version)&&p.app==='biyori'&&backupObject(p.data))
+ const allowed=p.version===1?legacyBackupKeys:keys, entries=Object.keys(p.data)
+ check(entries.length>0&&entries.every(k=>allowed.includes(k)))
+ for(let k of entries){
+  const raw=p.data[k],i=legacyBackupKeys.indexOf(k)
+  check(raw===null||typeof raw==='string');if(raw===null)continue
+  if(k===groupLevelBackup){check(backupLevels.includes(raw));continue}
+  if(i>=9){check(/^[a-zA-Z0-9._-]{0,40}$/.test(raw));continue}
+  const t=safeBackupParse(raw);check(backupObject(t))
+  if(k===n32Backup){check(validN32Backup(t));continue}
+  if(k===groupBackup){check(validGroupBackup(t));continue}
+  if(k===advancedBackup){check(validAdvancedBackup(t));continue}
+  if(i===0){
+   N4Groups.validate(t);validSettings(t.s);if(t.resume){let r=t.resume;check(Object.hasOwn(by,r.id)&&Number.isInteger(r.i)&&r.i>=0&&r.i<=7&&Number.isInteger(r.idx)&&by[r.id].examples[r.idx]&&(!r.round||(Array.isArray(r.round.h)&&r.round.h.length<10&&r.round.id===r.id)))};for(let [id,x] of [...Object.entries(t.g),...Object.entries(t.v)])check((Object.hasOwn(by,id)||Object.hasOwn(wordBank,id))&&x&&(!x.due||dateOK(x.due))&&(!x.born||dateOK(x.born))&&(!x.n||Number.isFinite(x.n)))
+   check(Array.isArray(t.log)&&t.log.every(l=>dateOK(l.d)&&Number.isSafeInteger(l.time)&&[null,true,false].includes(l.ok)&&typeof l.val==='string'&&typeof l.ans==='string'&&(!l.err||Object.hasOwn(by,l.err)||Object.hasOwn(wordBank,l.err))&&(!l.fixed||dateOK(l.fixed))&&(!l.type||/^[一-龥]+$/.test(l.type))&&(((testModes.includes(l.mode)||l.mode==='搭配'&&refs[l.id]?.some(r=>r.id===l.wordId))&&by[l.id]?.examples[l.i])||(l.mode==='词汇'&&Object.hasOwn(wordBank,l.id)))))
+  }else{
+   check(!/[<>]/.test(raw))
+   if(i===1)Study.load(t)
+   if(i===2)check(Object.entries(t).every(([id,v])=>bank[id]&&[1,2].includes(v.s)&&dateOK(v.date)))
+   if(i===3)check(t.prefs&&t.pos&&Array.isArray(t.pos.round)&&t.pos.round.every(j=>bank[j])&&Number.isInteger(t.pos.id))
+   if(i===4)check(t.version===1&&t.session&&words[t.session.list[t.session.idx]]&&[t.known,t.again,t.stars,t.session.list].every(a=>Array.isArray(a)&&a.every(j=>Number.isInteger(j)&&words[j]))&&Array.isArray(t.mistakes)&&t.practice)
+   if(i===5)check([t.known,t.star,t.again,t.miss].every(Array.isArray)&&Number.isInteger(t.i))
+   if(i===8)check(Object.entries(t).every(([d,v])=>dateOK(d)&&Number.isFinite(v)))
+  }
  }
  return p
 }
-function combine(p){
- let out=snapshot()
- keys.forEach((k,i)=>{
- if(!p.data[k])return
- if(!out.data[k]){out.data[k]=p.data[k];return}
- if(i>=9)return
- let a=JSON.parse(out.data[k]),b=JSON.parse(p.data[k]),join=(a,b)=>[...new Set([...a,...b])]
- if(i===0){
- a.n4Size??=b.n4Size
- a.n4Done=join(a.n4Done||[],b.n4Done||[]).filter(i=>a.n4Group?.pick||!a.n4Group?.ids.includes(i))
- if(!a.n4Group&&b.n4Group&&(b.n4Group.pick||!b.n4Group.ids.some(id=>a.n4Done.includes(id)))){
-  a.n4Group=b.n4Group
-  a.n4Size=b.n4Size??a.n4Size
+function backupRatings(a,b){
+ const graded=new Map()
+ // When old files already contain duplicates, prefer the saved answer from
+ // that tab’s current session, otherwise the explicitly mastered state.
+ function use(o){
+  const known=new Set(o.known),again=new Set(o.again)
+  for(const id of [...known,...again])if(!graded.has(id)){
+   const answer=o.session?.answers?.[id]
+   graded.set(id,known.has(id)&&(!again.has(id)||answer!==0)?1:0)
+  }
  }
- for(let f of ['g','v'])for(let [id,v] of Object.entries(b[f]))if(!a[f][id]||(v.last||'')>(a[f][id].last||''))a[f][id]=v
- a.log=[...new Map([...b.log,...a.log].map(l=>[[l.id,l.time,l.mode].join(),l])).values()].sort((a,b)=>a.time-b.time)
- }else if(i===1){for(let j of b.order)if(!a.cards[j]){a.order.push(j);a.cards[j]=b.cards[j]}}
- else if(i===4||i===5){for(let f of i===4?['known','again','stars']:['known','again','star','miss'])a[f]=join(a[f],b[f]);if(i===4)a.mistakes=Array.from(new Map([...a.mistakes,...b.mistakes].map(m=>[JSON.stringify(m),m])).values())}
- else if(i!==3)a={...b,...a}
- out.data[k]=JSON.stringify(a)
+ use(a);use(b)
+ a.known=[];a.again=[]
+ for(const [id,grade] of graded)(grade?a.known:a.again).push(id)
+}
+function combine(p,old){
+ const out={version:2,app:'biyori',data:{}}
+ keys.forEach(k=>{
+  if(p.data[k]===null||p.data[k]===undefined)return
+  const i=legacyBackupKeys.indexOf(k)
+  if(!old.data[k]){out.data[k]=p.data[k];return}
+  if(i>=9||k===groupLevelBackup)return
+  let a=safeBackupParse(old.data[k]),b=safeBackupParse(p.data[k]),join=(a,b)=>[...new Set([...a,...b])]
+  if(i===0){
+   a.n4Size??=b.n4Size
+   a.n4Done=join(a.n4Done||[],b.n4Done||[]).filter(i=>a.n4Group?.pick||!a.n4Group?.ids.includes(i))
+   if(!a.n4Group&&b.n4Group&&(b.n4Group.pick||!b.n4Group.ids.some(id=>a.n4Done.includes(id)))){
+    a.n4Group=b.n4Group
+    a.n4Size=b.n4Size??a.n4Size
+   }
+   for(let f of ['g','v'])for(let [id,v] of Object.entries(b[f]))if(!a[f][id]||(v.last||'')>(a[f][id].last||''))a[f][id]=v
+   a.log=[...new Map([...b.log,...a.log].map(l=>[[l.id,l.time,l.mode].join(),l])).values()].sort((a,b)=>a.time-b.time)
+  }else if(i===1){for(let j of b.order)if(!a.cards[j]){a.order.push(j);a.cards[j]=b.cards[j]}}
+  else if(i===4||i===5){
+   backupRatings(a,b)
+   for(let f of i===4?['stars']:['star','miss'])a[f]=join(a[f],b[f])
+   if(i===4)a.mistakes=Array.from(new Map([...a.mistakes,...b.mistakes].map(m=>[JSON.stringify(m),m])).values())
+  }else if(k===n32Backup){
+   for(const field of ['marks','last','drills'])for(const [id,entry] of Object.entries(b[field])){
+    if(!Object.hasOwn(a[field],id)||a[field][id].at<entry.at)a[field][id]=entry
+   }
+  }else if(k===groupBackup){
+   for(const [level,entry] of Object.entries(b.levels)){
+    if(!Object.hasOwn(a.levels,level))a.levels[level]=entry
+    else a.levels[level].runs={...entry.runs,...a.levels[level].runs}
+   }
+  }else if(k===advancedBackup){
+   for(const field of ['seen','cards','lanes'])a[field]={...b[field],...a[field]}
+   for(const [id,entry] of Object.entries(b.notes))a.notes[id]={...entry,...a.notes[id]}
+  }else if(i!==3)a={...b,...a}
+  out.data[k]=JSON.stringify(a)
  })
- return validate(out)
+ return Object.keys(out.data).length?validate(out):out
 }
 let pending
 function restore(merge){
- let p=merge?combine(pending):validate(pending),old=snapshot()
- function apply(t){for(let k of keys)if(t.data[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,t.data[k])}
- if(!confirm(merge?'合并记录？冲突时优先本机，语法按最近学习日。':'用备份数据替换本备份涵盖的记录？'))return
- try{apply(p)}catch{apply(old);return alert('空间不足，已尝试恢复原记录')}
+ if(!pending)return
+ let p,old,changes
+ try{
+  old=snapshot();p=merge?combine(pending,old):pending
+  changes=keys.filter(k=>typeof p.data[k]==='string'&&p.data[k]!==old.data[k])
+ }catch{return alert('备份无法恢复。原来的学习记录没有更改。')}
+ if(!changes.length){$('preview').textContent='没有需要更新的学习记录。';return}
+ if(!confirm(merge?'合并学习记录？冲突优先本机，语法掌握状态优先最近一次。建议先关闭其他学习标签页。':'用备份替换其中有数据的模块？备份没有数据的模块不变。建议先关闭其他学习标签页。'))return
+ const applied=[]
+ try{
+  // Detect changes even if another tab saved while confirmation was open.
+  if(changes.some(k=>localStorage.getItem(k)!==old.data[k]))return alert('另一个页面刚更新了学习记录。没有覆盖，请刷新后重试。')
+  // Shrink first; if a later write hits quota, rollback in reverse order.
+  changes.sort((a,b)=>(p.data[a].length-(old.data[a]?.length||0))-(p.data[b].length-(old.data[b]?.length||0)))
+  for(const k of changes){
+   if(localStorage.getItem(k)!==old.data[k])throw Error('stale')
+   localStorage.setItem(k,p.data[k]);applied.push(k)
+  }
+ }catch{
+  let rolledBack=true
+  for(const k of applied.reverse())try{
+   if(localStorage.getItem(k)!==p.data[k]){rolledBack=false;continue}
+   if(old.data[k]===null)localStorage.removeItem(k)
+   else localStorage.setItem(k,old.data[k])
+  }catch{rolledBack=false}
+  return alert(rolledBack?'没有完成恢复，先前进度仍保留。请检查存储空间、关闭其他学习标签页后重试。':'恢复未完成，部分记录可能已改变。请保留原备份，关闭其他学习标签页后再试。')
+ }
  location.reload()
 }
 function plan(){
  let s=db.s
- app.innerHTML='<h1>计划与备份</h1>'+box('备考安排',grid(Object.entries({...fields,nfive:'N5 每日新词'}).map(([k,title])=>`<label>${title}<input type="number" id="${k}" value="${s[k]??stats().goal}"></label>`).join('')+`<label>目标等级<select id="goal">${['N5','N4','N3','N2'].map(n=>'<option '+(n===s.goal?'selected':'')+'>'+n+'</option>').join('')}</select></label><label>计划日期<input type="date" id="exam" value="${s.date}"></label>`)+'<small>日期可调整。剩余比例留给新词与拓展词。选句时还会根据错题与阶段调整。</small><p>语法与 N4 复习间隔（天）<input id="gap" value="'+s.gap.join(',')+'"></p><small>分档间隔复习，独立输入权重更高。N5 保持原有改编 SM-2。</small>'+row(btn('保存计划','save','main')+btn('N4 自动朗读 · '+(s.auto===false?'关':'开'),'auto')))+box('本机数据','仅保存在当前浏览器，不跨设备同步。本页备份包含语法答题记录、N4 词汇与分组进度、部分 N5 记录和学习计划。<p>不含语法精练的当前练习位置、N5 分组进度和 N5 错题本。请另到 <a href="n5.html">N5 长期计划</a> 点「设置 → 导出进度」。建议恢复前先备份。</p>'+row(btn('导出 JSON','export'))+'<input type="file" id="file" accept=".json"><div id="preview"></div>')+progress()
+ app.innerHTML='<h1>计划与备份</h1>'+box('备考安排',grid(Object.entries({...fields,nfive:'N5 每日新词'}).map(([k,title])=>`<label>${title}<input type="number" id="${k}" value="${s[k]??stats().goal}"></label>`).join('')+`<label>目标等级<select id="goal">${['N5','N4','N3','N2'].map(n=>'<option '+(n===s.goal?'selected':'')+'>'+n+'</option>').join('')}</select></label><label>计划日期<input type="date" id="exam" value="${s.date}"></label>`)+'<small>日期可调整。剩余比例留给新词与拓展词。选句时还会根据错题与阶段调整。</small><p>语法与 N4 复习间隔（天）<input id="gap" value="'+s.gap.join(',')+'"></p><small>分档间隔复习，独立输入权重更高。N5 保持原有改编 SM-2。</small>'+row(btn('保存计划','save','main')+btn('N4 自动朗读 · '+(s.auto===false?'关':'开'),'auto')))+box('本机数据','记录只存在当前浏览器，不会跨设备同步。这里可以一起备份动词、N4 词汇、N3/N2 进阶词汇、N5–N2 的 10 点分组练习、N3/N2 语法库的掌握标记与辨析成绩，以及学习计划。<p>支持恢复旧版 JSON；旧备份不包含的模块会保留本机进度。本页不含语法精练的题内位置。N5 词汇分组和错题本请另到 <a href="n5.html">N5 长期计划</a> → 设置 → 导出进度。建议恢复前先备份并关闭其他学习标签页。</p>'+row(btn('导出 JSON','export'))+'<input type="file" id="file" accept=".json"><div id="preview" role="status"></div>')+progress()
  $('file').onchange=async ev=>{pending=null;try{let file=ev.target.files[0];check(file.size<16000000);pending=validate(JSON.parse(await file.text()));$('preview').innerHTML='校验通过 · '+row(btn('合并','merge')+btn('恢复','restore'))}catch{$('preview').textContent='备份无效，原数据未变动。'}}
 }
 const pairs=['wa ga','place action path','auto trans','past vx','ipast ix','da nam owner','kara node','sorekara それで それに','result intent','u4664 u4779 てくれる','つもりだ ことにする ことになる','looks hear you rash mitai','u5733 ば なら と·条件','ために·目的 ように·目的','no koto','kIV uIV','cGV forced','only shika bakari','just recent','u4205 ようになる']

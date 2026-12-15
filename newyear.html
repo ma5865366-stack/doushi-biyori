@@ -862,33 +862,40 @@ function setup(){
 function review(){
  return head('复习','<small>已记住 '+S.known.length+' / 40</small>')+panel('<div class="row"><b>错题本 · '+S.miss.length+' 题</b>'+(S.miss.length?b('retry','重练错题','primary'):'')+'</div>'+(S.miss.length?S.miss.map(k=>'<div class="line"><span>'+items[+k.slice(1)].m+' · '+(k[0]==='s'?'拼写':'识义')+'</span>'+b('one','重练','pale',k)+'</div>').join(''):'<p class="sub">暂无错题。重练答对后，错题会自动移出。</p>')+'<div class="row sp"><b>再学一次 · '+S.again.length+' 项</b>'+(S.again.length?b('revisit','练习拼写','pale'):'')+'</div>'+S.again.map(entry).join('')+b('study','返回学习','full'))
 }
-function start(keys,one=false){run={keys,index:0,score:0,one};tab=1;prepare();paint()}
+function start(keys,one=false){run={keys,index:0,score:0,corrected:0,one};tab=1;prepare();paint()}
 function prepare(){
- let r=run,k=r.keys[r.index];r.graded=false;r.value='';if(!k)return
+ let r=run,k=r.keys[r.index];r.graded=false;r.assisted=false;r.value='';if(!k)return
  r.o=items[Number(k.slice(1))];r.kind=k[0]
  r.options=shuffle([r.o,...shuffle(items.filter(o=>o.i!==r.o.i)).slice(0,3)])
 }
 function quiz(){
  let r=run,o=r.o,sp=r.kind==='s'
- if(r.index>=r.keys.length)return panel('<div class="center"><div class="title">练习完成</div><div class="ok">答对 '+r.score+' / '+r.keys.length+' 题</div></div>'+b('study','继续学习','primary full')+b('nav','查看复习记录','full',3))
+ if(r.index>=r.keys.length)return panel('<div class="center"><div class="title">练习完成</div><div class="ok">答对 '+r.score+' / '+r.keys.length+' 题</div>'+(r.corrected?'<p class="sub">另订正 '+r.corrected+' 题，已保留在错题本。</p>':'')+'</div>'+b('study','继续学习','primary full')+b('nav','查看复习记录','full',3))
  let content='<div class="center"><div class="title" lang="'+(sp?'zh':'ja')+'">'+(sp?o.m:o.k)+'</div>'+listen(o.i*2,'听读音')+'</div>'
  if(!r.graded)content+=sp?'<div class="answer"><input aria-label="拼写答案" lang="ja" autocomplete="off" autocapitalize="off" inputmode="text" enterkeyhint="done" spellcheck="false" autocorrect="off" placeholder="输入假名，拼对自动通过" id="spell" value="'+esc(r.value)+'">'+'</div><div id="alert" class="warn" role="alert"></div>'+b('check','检查拼写','primary full'):'<div class="grid">'+r.options.map(x=>b('pick',x.m,'',x.i)).join('')+'</div>'
  else{
  let note=''
  if(!r.ok&&sp){let k=0;while(k<o.k.length&&o.k[k]===r.value[k])k++;note='你写的是「'+esc(r.value)+'」。'+(k===o.k.length?'末尾多写了假名。':'第 '+(k+1)+' 个假名应为「'+o.k[k]+'」。')}
+ if(r.ok&&sp&&r.assisted)note='看过纠错提示，已保留在错题本，下次独立拼对后移出。'
  if(!r.ok&&!sp)note='你选的「'+items[r.value].m+'」读作「'+items[r.value].k+'」。'
- content+='<div class="feed"><b class="'+(r.ok?'ok':'warn')+'">'+(r.ok?(sp?Spelling.badge():'回答正确'):'已加入错题本')+'</b><div>'+note+'</div><b lang="ja">'+o.w+'（'+o.k+'）</b> · '+o.m+(o.i===19?' · 也读まいねん':'')+ex(o)+'</div>'+b('advance',r.one?'返回词卡':r.index+1<r.keys.length?'下一题':'查看结果','primary full')
+ content+='<div class="feed"><b class="'+(r.ok?'ok':'warn')+'">'+(r.ok?(sp?Spelling.badge(r.assisted?'订正正确':'拼写通过'):'回答正确'):'已加入错题本')+'</b><div>'+note+'</div><b lang="ja">'+o.w+'（'+o.k+'）</b> · '+o.m+(o.i===19?' · 也读まいねん':'')+ex(o)+'</div>'+b('advance',r.one?'返回词卡':r.index+1<r.keys.length?'下一题':'查看结果','primary full')
  }
  return head((sp?'假名拼写':'假名识义')+' <small>'+(r.index+1)+' / '+r.keys.length+'</small>',b('quit','结束'))+panel(content)
 }
 function toggle(a,k,on){if(a.includes(k)!==on){if(on)a.push(k);else a.splice(a.indexOf(k),1)}}
+function flagSpellHint(){
+ if(!run||run.assisted)return
+ run.assisted=true
+ toggle(S.miss,run.keys[run.index],true);save()
+}
 function grade(v){
  if(!run||run.graded||run.index>=run.keys.length)return
  let o=run.o,sp=run.kind==='s'
  if(sp&&!/^[ぁ-んー]+$/.test(v))return $('#alert').textContent='请用日语键盘输入假名。'
  run.value=v;run.ok=sp?Spelling.matches(o.w,o.k,v):v===o.i
- run.graded=true;if(run.ok)run.score++
- toggle(S.miss,run.keys[run.index],!run.ok);paint()
+ run.graded=true
+ if(run.ok){if(sp&&run.assisted)run.corrected++;else run.score++}
+ toggle(S.miss,run.keys[run.index],!run.ok||sp&&run.assisted);paint()
 }
 function settings(){
  return head('学习设置')+panel('<label class="line">发音来源'+select('ai','发音来源',[[0,'真人优先 · AI 补齐'],[1,'全部用 AI 女声']],+allAI())+'</label><label class="line">朗读速度'+select('rate','朗读速度',[.75,.85,.95,1,1.1].map(n=>[n,n+' 倍']),S.rate)+'</label><label class="line">重复朗读'+select('repeat','重复朗读',[1,2,3].map(n=>[n,n+' 遍']),S.repeat)+'</label>'+[['auto','翻页时自动朗读'],['ruby','例句标注假名']].map(([k,l])=>'<label class="line">'+l+'<input type="checkbox" data-set="'+k+'" '+(S[k]?'checked':'')+'></label>').join('')+'<div class="flex sp">'+listen(S.i*2,'试听单词')+listen(S.i*2+1,'试听例句')+'</div><p class="sub">'+(temp?'刷新前请复制进度码。':'进度已保存在本机浏览器。')+' 已记住 '+S.known.length+' 项，错题 '+S.miss.length+' 道。</p><div class="flex sp">'+b('export','导出进度码')+b('import','导入进度码')+'</div><div id="backup"></div><details class="sub sp"><summary>语音说明</summary><a href="credits.html">逐词署名与许可</a>　真人音频经裁剪、调音量与转码，按 CC BY-SA 4.0 分享。日本人、正月来自 Kanji alive（CC BY 4.0），其他 32 项来自 Tofugu 与 WaniKani（CC BY-SA 4.0）。另外 6 项、所有例句和变形使用 Kokoro-82M 的 jf_gongitsune 日语女声。选择「全部用 AI 女声」后，单词也使用合成音频。<p><a href="https://github.com/tofugu/japanese-vocabulary-pronunciation-audio">Tofugu / WaniKani</a> · <a href="https://github.com/kanjialive/kanji-data-media">Kanji alive</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p></details>')
@@ -925,12 +932,13 @@ Spelling.watch(root,'#spell',el=>{
  if(Spelling.matches(o.w,o.k,t))return grade(t)
  if(t&&!o.k.startsWith(t)&&!(o.w==='毎年'&&'まいねん'.startsWith(t))&&!(o.w==='日本人'&&'にっぽんじん'.startsWith(t))&&/^[ぁ-ゖー]+$/.test(t)){
  let j=0;while(j<o.k.length&&o.k[j]===t[j])j++
+ flagSpellHint()
  $('#alert').textContent='拼错了 · '+(j===o.k.length?'末尾多写了假名':'第 '+(j+1)+' 个假名应为「'+o.k[j]+'」')
  }
  }
 })
 root.addEventListener('input',e=>{if(e.target.id==='spell'){run.value=e.target.value;$('#alert').textContent=''}})
-root.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&e.target.id==='spell'){e.preventDefault();grade(norm(e.target.value))}})
+root.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&e.target.id==='spell'&&!Spelling.busy(e.target)){e.preventDefault();grade(norm(e.target.value))}})
 root.addEventListener('click',e=>{
  const el=e.target.closest('[data-a]');if(!el||el.disabled)return
  let {a,v}=el.dataset,n=+v,i=S.i,inp=$('#spell')

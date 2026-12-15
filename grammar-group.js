@@ -29,7 +29,7 @@ function per(){
 }
 function selection(){return groups.find(g=>g.id===per().selected)||groups[0]}
 function makeRun(g,stage){
- const run={ids:g.rows.map(r=>r.id),stage,i:0,wrong:{},queue:[],first:{},draft:'',pick:null,order:[],result:null,reviewTotal:0};
+ const run={ids:g.rows.map(r=>r.id),stage,i:0,wrong:{},queue:[],first:{},reading:stage==='learn'?'reading':'skipped',draft:'',pick:null,order:[],result:null,reviewTotal:0};
  try{const picked=window.BiyoriCompose?.freezeRows(g.rows,level,localStorage);if(picked)run.composeScenes=picked;}catch{/* Existing practice remains available if browser storage is blocked. */}
  return run;
 }
@@ -106,18 +106,25 @@ function overview(g,run){
   (run&&run.stage!=='done'?'<p class="muted">上次停在：'+labels[run.stage]+(run.stage==='review'?'':' · 第 '+(run.i+1)+' 题')+'。</p>':'')+
   nav(button+(p.previousRuns?.[g.id]?btn('restore-prior','恢复上一次练习','ghost'):''))+(p.previousRuns?.[g.id]?'<p class="muted">重新练习时，可找回最近的一轮。</p>':'')+'<details><summary>这组学什么</summary><ol class="list" start="'+g.start+'">'+g.rows.map(r=>'<li>'+ja(r.pattern)+tier(r.id)+' <small>'+esc(r.meaning)+'</small></li>').join('')+'</ol></details></div></section>';
 }
-function steps(mode){
+function steps(mode,reading){
  const stages=modes.slice(0,-1),at=mode==='done'?stages.length:stages.indexOf(mode);
- return '<ol class="steps" aria-label="本组流程">'+stages.map((p,i)=>'<li'+(p===mode?' aria-current="step"':i<at?' class="passed"':'')+'><span class="step-index" aria-hidden="true">'+(i<at?'✓':i+1)+'</span><span>'+labels[p]+'</span>'+(i<at?'<span class="visually-hidden">阶段已结束</span>':'')+'</li>').join('')+'</ol>';
+ return '<ol class="steps" aria-label="本组流程">'+stages.map((p,i)=>{
+  const earlier=i<at,read=p==='learn'&&earlier;
+  const status=read&&reading!=='done'?(reading==='skipped'?'已跳过':'未记录是否看完'):'';
+  const passed=earlier&&!status;
+  return '<li'+(p===mode?' aria-current="step"':passed?' class="passed"':status?' data-reading-status="'+(reading==='skipped'?'skipped':'unknown')+'"':'')+'>'+
+   '<span class="step-index" aria-hidden="true">'+(passed?'✓':status?'–':i+1)+'</span><span>'+labels[p]+(status?' · '+status:'')+'</span>'+
+   (passed?'<span class="visually-hidden">阶段已结束</span>':'')+'</li>';
+ }).join('')+'</ol>';
 }
 function heading(run,n){
  const active=run.stage,cap=active==='exam'?'题型练习':active==='review'?'错题回练':labels[active];
  const count=active==='review'?run.reviewTotal-run.queue.length+1:active==='done'?n:run.i+1;
- return '<div class="kicker">'+esc(level)+' · 第 '+selection().number+' 组</div><h1 id="stage-title">'+cap+'</h1>'+steps(active)+phaseProgress(cap,count,n);
+ return '<div class="kicker">'+esc(level)+' · 第 '+selection().number+' 组</div><h1 id="stage-title">'+cap+'</h1>'+steps(active,run.reading)+phaseProgress(cap,count,n);
 }
 // Only the study example is annotated. The answer field and cloze stay plain.
 function exampleRuby(r){
- const annotated=globalThis.BiyoriRuby?.grammar(r.id,r.ja);if(annotated!=null)return annotated;
+ const annotated=globalThis.BiyoriN2GrammarRuby?.(r.id,r.ja)??globalThis.BiyoriRuby?.grammar(r.id,r.ja);if(annotated!=null)return annotated;
  const tokens=r.first?.ts;
  if(!tokens||tokens.map(t=>t.x+t.p).join('')+r.ja.slice(-1)!==r.ja)return esc(r.ja);
  function token(x,y){
@@ -268,7 +275,7 @@ function advance(run,g){
  }else{
   run.i++;
   const limit=run.stage==='exam'?examTasks(g).length:g.rows.length;
-  if(run.i>=limit)nextStage(run,g);
+  if(run.i>=limit){if(run.stage==='learn')run.reading='done';nextStage(run,g)}
  }
  clearEntry(run);
 }
@@ -298,7 +305,7 @@ function mainAction(act,b){
   const next=groups[g.number]||(!p.active&&groups[0]);p.active=false;if(next){p.selected=next.id}
  }else if(!run||!p.active){return}
  else if(act==='learn-next'&&run.stage==='learn')advance(run,g);
- else if(act==='skip-reading'&&run.stage==='learn'){nextStage(run,g);clearEntry(run)}
+ else if(act==='skip-reading'&&run.stage==='learn'){run.reading='skipped';nextStage(run,g);clearEntry(run)}
  else if(!task){return}
  else if(act==='pick'){
   if(run.result||!task.choices)return;
@@ -322,7 +329,9 @@ function mainAction(act,b){
    if(task.kind==='order'&&run.order?.length!==task.choices.length)return flash('请先把所有词块排列完。');
    if(!['choice','order'].includes(task.kind)&&!GroupData.normal(run.draft||''))return flash('请先写下你的答案。');
    if(task.kind==='guided'||task.kind==='open'){
-    if(!/[ぁ-ヶ一-龥々]/.test(run.draft))return flash('请用日语写一句完整的话，再对照参考。');
+    const message=window.BiyoriGrammarEntry?.message(run.draft,task.prompt)
+     ?? (/[ぁ-ヶ一-龥々]/.test(run.draft)?'':'请用日语写一句完整的话，再对照参考。');
+    if(message)return flash(message);
     run.result={verdict:'self'};
    }else{
     const ok=task.kind==='choice'?run.pick===task.answer:task.kind==='order'?run.order.every((v,i)=>v===task.answer[i]):task.answers.some(a=>GroupData.normal(a)===GroupData.normal(run.draft));

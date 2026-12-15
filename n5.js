@@ -82,7 +82,7 @@ const finishedArtCaptions=new Map([[366,"照片右边的人是谁？"],[367,"有
  // Counts, dates and units retain their human-readable quantities; the fallback icon is decorative.
  return '<div class="art n5ArtFallback'+(pair?' n5ArtPair':'')+'" aria-hidden="true" style="--wash:'+washes[n%washes.length]+'">'+(stamp&&calendar?'<div class="calendar">'+accent.slice(1)+'</div>':pic('n5art/'+main+'.svg')+(stamp?'<em>'+accent.slice(1)+'</em>':pair?pic('n5art/'+accent+'.svg','accent'):''))+'</div>'
 }
-let waitingWord=null
+let waitingWord=null, voiceNotice=null
 function queueWord(){
  if(id<0||mode||!prefs.autoWord)return
  const el=$('audio')
@@ -105,7 +105,9 @@ function syncRate(){
  for(const el of document.querySelectorAll('.sentenceSpeed'))el.value=String(prefs.sentenceRate)
 }
 function stop(){
+ voiceNotice?.disconnect();voiceNotice=null
  PagesVoice.stop()
+ for(const host of document.querySelectorAll('.n5VoiceTip'))host.textContent=''
  playSerial++;clearTimeout(timer);clearTimeout(errTimer)
  const player=$('player');player.onloadedmetadata=player.onended=player.onerror=null;player.pause()
  $('player').controls=false
@@ -129,10 +131,10 @@ function readStudyCard(n,wordButton,sentenceButton,group=false){
   if(!prefs.autoWord||!prefs.autoExample||document.hidden||$('prefs').open||$('dayDialog').open)return
   if(!sentenceButton?.isConnected||sentenceButton!==$(group?'tenExample':'sentence'))return
   if(group?$('groupDialog').hidden:mode||id!==n||$('groupDialog')?.hidden===false)return
-  play(sentenceButton,clip(n,true),'sentence')
+  play(sentenceButton,clip(n,true),'sentence',undefined,false)
  })
 }
-function play(el,src,kind='word',after){
+function play(el,src,kind='word',after,reveal=!kind.startsWith('auto')){
  stop()
  if(!$('dayDialog').open)waitingWord=null
  $('dayTip').textContent=''
@@ -164,7 +166,18 @@ function play(el,src,kind='word',after){
   }else if(after)after();else planNext()
  }
  if(typeof src==='object'){
-  const host=$('dayDialog').open?$('dayTip'):$('groupDialog')?.hidden===false?$('groupTip'):$('tips')
+  const host=$('dayDialog').open?$('dayTip'):$('groupDialog')?.hidden===false?$('groupTip'):
+   el===$('sentence')?$('sentenceVoiceTip'):el===$('audio')?$('wordVoiceTip'):$('tips')
+  // Manual play may need a decision. Put it beside the card control and
+  // reveal it without auto-enabling speech or moving passive auto-play.
+  if(reveal){
+   voiceNotice=new MutationObserver(()=>{
+    if(serial!==playSerial||document.hidden||!el.isConnected||!host.isConnected)return
+    const choice=host.querySelector('#enableLocalVoice, #resumeLocalVoice'),r=el.getBoundingClientRect()
+    if(choice&&r.bottom>0&&r.top<innerHeight)host.scrollIntoView({block:'nearest',inline:'nearest'})
+   })
+   voiceNotice.observe(host,{childList:true,subtree:true})
+  }
   return PagesVoice.play(src.say,{rate,host,onEnd:()=>finish(false),onError:message=>{
     if(serial!==playSerial||done)return
     done=true;el.classList.remove('speaking');host.textContent=message
@@ -205,7 +218,7 @@ function setExampleTranslation(show){
 }
 function example(n){
  const jp=sentenceMarkup(n),cn=scenes[n][4]
- return '<div class="row"><small>例句</small><div><button class="mini" id="tr" aria-controls="cn" aria-expanded="'+prefs.trans+'">'+(prefs.trans?'隐藏中文':'显示中文')+'</button><button class="mini" id="sentence">'+soundIcon+' 朗读</button>'+sentenceSpeed()+'</div></div><div class="jp" lang="ja">'+jp+'</div><p id="cn" '+(prefs.trans?'':'hidden')+'>'+cn+'</p>'
+ return '<div class="row"><small>例句</small><div><button class="mini" id="tr" aria-controls="cn" aria-expanded="'+prefs.trans+'">'+(prefs.trans?'隐藏中文':'显示中文')+'</button><button class="mini" id="sentence">'+soundIcon+' 朗读</button>'+sentenceSpeed()+'</div></div><div id="sentenceVoiceTip" class="n5VoiceTip" role="status"></div><div class="jp" lang="ja">'+jp+'</div><p id="cn" '+(prefs.trans?'':'hidden')+'>'+cn+'</p>'
 }
 function bindRecognition(groups=globalThis.N5Groups){
  const known=$('known'),single=$('singleKnown')
@@ -232,7 +245,7 @@ function show(n){
  }
  const [w,k,z,a,u]=bank[n]
  const word=mode?z:w
- $('stage').innerHTML='<div class="sheet"><div class="head"><span>第 '+groupOf(n)+' 组　·　'+(n+1)+' / 673</span><span>'+labels[state(n)]+'</span></div><div class="entry"><div class="term">'+(mode?'<small>看中文，写日语</small>':'<div class="kana" lang="ja">'+k+'</div>')+'<h2 class="'+(word.length>4?'long':'')+'" lang="'+(mode?'zh':'ja')+'">'+word+'</h2>'+(mode?'':'<p>'+z+'</p>'+(a?'<small>也读 '+a+'</small>':''))+'<button class="speak" id="audio">'+soundIcon+(u?'真人读音':'日语朗读')+'</button></div>'+(mode?'':art(n))+'</div>'+(mode?'':artCaption(n))+(mode?'<form id="spell"><input id="answer" lang="ja" placeholder="输入假名或日语写法" aria-label="拼写答案" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off"><button id="check">检查</button></form><div id="feedback" role="status"></div>':'')+'<div id="example" class="example" '+(mode?'hidden':'')+'>'+example(n)+'</div></div><div class="actions"><button class="againBtn" id="again">待复习</button><button class="main" id="known">'+(mode?'已会，跳过':'认识，下一词')+'</button></div>'+(mode?'':'<button id="singleKnown" hidden>用这个词开始 10 词练习</button>')
+ $('stage').innerHTML='<div class="sheet"><div class="head"><span>第 '+groupOf(n)+' 组　·　'+(n+1)+' / 673</span><span>'+labels[state(n)]+'</span></div><div class="entry"><div class="term">'+(mode?'<small>看中文，写日语</small>':'<div class="kana" lang="ja">'+k+'</div>')+'<h2 class="'+(word.length>4?'long':'')+'" lang="'+(mode?'zh':'ja')+'">'+word+'</h2>'+(mode?'':'<p>'+z+'</p>'+(a?'<small>也读 '+a+'</small>':''))+'<button class="speak" id="audio">'+soundIcon+(u?'真人读音':'日语朗读')+'</button><div id="wordVoiceTip" class="n5VoiceTip" role="status"></div></div>'+(mode?'':art(n))+'</div>'+(mode?'':artCaption(n))+(mode?'<form id="spell"><input id="answer" lang="ja" placeholder="输入假名或日语写法" aria-label="拼写答案" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off"><button id="check">检查</button></form><div id="feedback" role="status"></div>':'')+'<div id="example" class="example" '+(mode?'hidden':'')+'>'+example(n)+'</div></div><div class="actions"><button class="againBtn" id="again">待复习</button><button class="main" id="known">'+(mode?'已会，跳过':'认识，下一词')+'</button></div>'+(mode?'':'<button id="singleKnown" hidden>用这个词开始 10 词练习</button>')
  $('audio').onclick=e=>play(e.currentTarget,clip(n))
  $('sentence').onclick=e=>play(e.currentTarget,clip(n,true),'sentence')
  $('tr').onclick=()=>setExampleTranslation(!prefs.trans)
@@ -262,6 +275,26 @@ function errorHint(t,k){
  return '拼错了 · '+msg+'<p lang="ja">'+t.slice(0,i)+'<mark>'+(miss?'＿':x)+'</mark>'+t.slice(miss?i:i+1)+'</p>'
 }
 function n5Accepts(w,val,k,alt){return Spelling.acceptsN5(w,val,k,alt)}
+function renderSpellingPass(el,reading,source){
+ const title=source==='notebook'?'已在错题本订正':source==='assisted'?'订正正确':'拼写通过'
+ el.readOnly=true;el.className='ok'
+ $('feedback').innerHTML=Ten.feedback(true,title)+'<p class="passText" lang="ja">'+bank[id][0]+'（'+reading+'）</p>'+
+  (source!=='independent'?'<p class="keep">已保留在待复习，下次独立拼对后移出。</p>':'')
+ $('example').hidden=false
+ const entry=$('stage').querySelector('.entry')
+ if(entry&&!entry.querySelector('.art'))entry.insertAdjacentHTML('beforeend',art(id))
+ $('check').textContent='下一词';$('known').textContent='下一词';stats()
+}
+function syncNotebookSpelling(n,phase,val){
+ const el=$('answer')
+ // A different card, a completed card or a newer draft must stay untouched.
+ if(phase!=='spelling'||n!==id||!mode||locked||!assisted||!el?.classList.contains('wrong')||
+  !/^[ぁ-ゖー一-龯々]+$/.test(Spelling.kana(el.value)))return
+ const [w,k,,alt]=bank[n]
+ if(!n5Accepts(w,val,k,alt))return
+ locked=true;el.value=val
+ renderSpellingPass(el,alt&&Spelling.kana(val)===Spelling.kana(alt)?alt:k,'notebook')
+}
 function grade(manual){
  clearTimeout(errTimer)
  const el=$('answer');if(!el||locked||Spelling.busy(el))return
@@ -273,12 +306,8 @@ function grade(manual){
   globalThis.N5Notebook?.pass(id,'spelling')
   locked=true
   mark(assisted?2:1)
-  el.readOnly=true;el.className='ok'
   const accepted=a&&targets[1]===t?a:k
-  fb.innerHTML=Ten.feedback(true,assisted?'订正正确':'拼写通过')+'<p class="passText">'+w+'（'+accepted+'）</p>'+(assisted?'<p class="keep">已保留在待复习，下次独立拼对后移出。</p>':'')
-  $('example').hidden=false
-  const entry=$('stage').querySelector?.('.entry');if(entry&&!entry.querySelector('.art'))entry.insertAdjacentHTML('beforeend',art(id))
-  $('check').textContent='下一词';$('known').textContent='下一词';stats()
+  renderSpellingPass(el,accepted,assisted?'assisted':'independent')
   if(!manual&&prefs.auto)Spelling.proceed($('check'),()=>prefs.auto&&!$('dayDialog').open&&$('groupDialog')?.hidden!==false&&!$('prefs').open&&!document.querySelector('.speaking'))
   else if(!document.querySelector('.speaking'))planNext()
   return
@@ -311,8 +340,9 @@ for(const [key,delta] of [['prev',-1],['next',1]])$(key).onclick=()=>{
  const a=pool();if(!a.length)return
  round=[];show(a[(a.indexOf(id)+delta+a.length)%a.length])
 }
-$('settings').onclick=()=>{stop();$('status').textContent='';$('confirm').hidden=true;for(const k of ['ruby','trans','auto','autoWord','autoExample'])$(k).checked=!!prefs[k];$('rate').value=prefs.rate;$('sentenceRate').innerHTML=rateOptions();$('prefs').showModal()}
-$('prefs').onclose=()=>{const startWord=!prefs.autoWord&&$('autoWord').checked;const changeTrans=prefs.trans!==$('trans').checked;for(const k of ['ruby','trans','auto','autoWord','autoExample'])prefs[k]=$(k).checked;prefs.rate=+$('rate').value;prefs.sentenceRate=+$('sentenceRate').value;syncRate();remember();globalThis.N5Groups?.syncStudy(changeTrans);if(id<0)return;planNext()
+let importAttempt=0
+$('settings').onclick=()=>{stop();importAttempt++;pending=null;$('status').textContent='';$('confirm').hidden=true;for(const k of ['ruby','trans','auto','autoWord','autoExample'])$(k).checked=!!prefs[k];$('rate').value=prefs.rate;$('sentenceRate').innerHTML=rateOptions();$('prefs').showModal();$('prefs').scrollTop=0}
+$('prefs').onclose=()=>{importAttempt++;pending=null;const startWord=!prefs.autoWord&&$('autoWord').checked;const changeTrans=prefs.trans!==$('trans').checked;for(const k of ['ruby','trans','auto','autoWord','autoExample'])prefs[k]=$(k).checked;prefs.rate=+$('rate').value;prefs.sentenceRate=+$('sentenceRate').value;syncRate();remember();globalThis.N5Groups?.syncStudy(changeTrans);if(id<0)return;planNext()
  if(changeTrans)syncExampleTranslation()
  const exampleLine=document.querySelector('#stage .jp');if(exampleLine)exampleLine.innerHTML=sentenceMarkup(id)
  if(!prefs.autoWord)$('enableSpeech')?.remove()
@@ -324,9 +354,18 @@ $('export').onclick=()=>{
  a.href=URL.createObjectURL(new Blob([JSON.stringify({project:'N5-673',record,pos:position(),daily:globalThis.N5Daily?.backup(),groups:globalThis.N5Groups?.snapshot(),notebook:globalThis.N5Notebook?.snapshot()})],{type:'application/json'}))
  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),8000)
 }
+function importResult(message,ready){
+ $('status').textContent=message;$('confirm').hidden=!ready
+ const attempt=importAttempt
+ requestAnimationFrame(()=>{
+  if(attempt===importAttempt&&$('prefs').open)$('importResult').scrollIntoView({block:'nearest',inline:'nearest'})
+ })
+}
 $('import').onclick=()=>{$('file').click()}
 $('file').onchange=async e=>{
- const file=e.target.files[0];if(!file)return;pending=null;e.target.value='';$('confirm').hidden=true
+ const file=e.target.files[0];if(!file)return
+ const attempt=++importAttempt, current=()=>attempt===importAttempt&&$('prefs').open
+ pending=null;e.target.value='';$('confirm').hidden=true;$('status').textContent=''
  try{
  if(file.size>2000000)throw Error()
  const x=JSON.parse(await file.text())
@@ -338,12 +377,14 @@ $('file').onchange=async e=>{
  if(x.daily)globalThis.N5Daily?.validate(x.daily)
  if(x.groups)globalThis.N5Groups?.validate(x.groups)
  if(x.notebook)globalThis.N5Notebook?.validate(x.notebook)
- pending=x;$('status').textContent='备份包含 '+Object.keys(x.record).length+' 条记录，恢复将替换当前 N5 进度。';$('confirm').hidden=false
- }catch{$('status').textContent='请选择本项目导出的 N5 备份。'}
+ if(current()){
+  pending=x;importResult('备份包含 '+Object.keys(x.record).length+' 条记录，恢复将替换当前 N5 进度。',true)
+ }
+ }catch{if(current())importResult('请选择本项目导出的 N5 备份。',false)}
 }
 $('confirm').onclick=()=>{
  if(!pending)return
- const failed=()=>{$('status').textContent='未能完整保存备份，请勿关闭页面。请检查浏览器可用空间后重试。'}
+ const failed=()=>importResult('未能完整保存备份，请勿关闭页面。请检查浏览器可用空间后重试。',true)
  if(pending.groups&&!globalThis.N5Groups.restore(pending.groups))return failed()
  if(pending.notebook&&!globalThis.N5Notebook.replace(pending.notebook))return failed()
  record=pending.record;volatile=false
