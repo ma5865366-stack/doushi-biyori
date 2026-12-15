@@ -426,6 +426,7 @@ function card(w){
     (ready(w)?'<p>'+escape(w.z)+'</p><small>'+escape(w.pos)+(alts.length?' · 亦作 '+alts.map(escape).join('、'):'')+'</small>'+
       btn('readWord','听单词','speak')+'<small id="speakStatus"></small>':'<p class="pending">读音或释义待核定</p><small>保留原词，暂不判分。</small>'+(w.note?'<small>'+escape(w.note)+'</small>':''))+
     '</div>'+(media?.art(w)||'')+'</div>'+
+    (media?.sceneDetails?.(w)||'')+
     (ready(w)&&text(w.ex)&&text(w.exZh)?'<div class="example"><div class="row"><small>例句</small><div>'+btn('toggleZh',p.trans?'隐藏中文':'显示中文','mini')+btn('readSentence','听例句 '+p.speed+'×','mini')+'</div></div><div class="jp" lang="ja">'+example+'</div><p id="translation"'+(p.trans?'':' hidden')+'>'+escape(w.exZh)+'</p></div>':
       ready(w)?'<div class="example"><small>暂无核定双语例句，不出例句题。</small></div>':'')+
     (ready(w)&&(w.collocation||w.note)?'<details class="example"><summary>搭配与辨析</summary>'+
