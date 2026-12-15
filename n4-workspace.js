@@ -136,19 +136,19 @@ const N4View=(()=>{
   const offer=!db.n4Group&&!db.n4Done?.includes(id)
   const join='<button class="main" id="n4Join">认识，10 词练</button>'
   keepList=true
-  frame('<strong>'+(study?'每日自由学习':'词库浏览')+'</strong>',switches(id,'card'),
+  frame('<strong>'+(study?'每日自由学习':'词库浏览')+'</strong>',study?link('返回词库','four'):switches(id,'card'),
    card(id,'data-act="n4card '+id+'"','<span>第 '+(Math.floor(i/step)+1)+' 组　·　'+(i+1)+' / '+four.length+'</span><span>'+tags[bucket(id)]+'</span>',
    study?btn('需加强','weak '+id,'n4Again')+(offer?join:btn('认识，拼写确认','confirm '+id,'main'))+btn('换一个','skip '+id):
     btn('打字拼写','spell '+id,'n4Again')+btn('听写练习','dictate '+id,offer?'':'main')+(offer?join:''))+
     (study&&offer?'<button id="n4Single" data-act="confirm '+id+'">只练这个词的拼写</button>':'')+
-    '<div class="row n4Foot">'+btn('上一个','n4prev')+(x?.due?'<small>下次复习 '+esc(x.due)+'</small>':'')+btn('下一个','n4next')+'</div>'+
+    (study?'':'<div class="row n4Foot">'+btn('上一个','n4prev')+(x?.due?'<small>下次复习 '+esc(x.due)+'</small>':'')+btn('下一个','n4next')+'</div>')+
     fold('搭配与语法',related(id)),id)
   if(offer)$('n4Join').onclick=()=>N4Groups.recognize(id)
   if(db.s.auto!==false)playN4Card(id)
  }
- function practice(id,hear,body){
+ function practice(id,hear,body,study=false){
   if(!hear&&N4Groups.clue(id)!==wordBank[id][2])body=body.replace('<h2>'+wordBank[id][2]+'</h2>','<h2>'+esc(N4Groups.clue(id))+'</h2>')
-  frame('<strong>词库练习</strong>',switches(id,hear?'hear':'spell'),'<div class="n4Sheet n4Test">'+body+'</div>',null,hear?'hear':'spell')
+  frame('<strong>'+(study?'每日自由学习 · 拼写':'词库练习')+'</strong>',study?link('返回本词','four-study/'+id)+link('返回词库','four'):switches(id,hear?'hear':'spell'),'<div class="n4Sheet n4Test">'+body+'</div>',null,hear?'hear':'spell')
  }
  function group(g,id,cardHtml,retryOnly=false){
   const inside=Ten.choice(g.phase)?cardHtml:cardHtml.replace('class="n4Sheet">','class="n4Sheet">'+Ten.track(g.phase)).replace('class="n4Sheet n4Test">','class="n4Sheet n4Test">'+Ten.track(g.phase))

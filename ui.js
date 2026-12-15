@@ -23,12 +23,13 @@ const opt=(a,v,t,on)=>btn(a,t,'opt'+(on?' on':''),v)
 const clean=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
 let state={version:1,stars:[],known:[],again:[],pack:'3',session:null,days:{},mistakes:[],rate:1,repeats:1,auto:true,ruby:true,quiz:null,practice:{mode:4,range:'3',form:'mix',amount:10}}
 const KEY='doushi-biyori-v1'
-try{const data=JSON.parse(localStorage.getItem(KEY));if(data?.version===1)Object.assign(state,data)}catch{}
+const progressStore=HomeProgress.open(KEY)
+const initialProgress=progressStore.read();if(initialProgress?.version===1)Object.assign(state,initialProgress)
 delete state.voice
-let page=0,modalId,modalType='',search='',scope='all',group=0,timer,fail=false
+let page=0,modalId,modalType='',search='',scope='all',group=0,timer
 const day=(offset=0)=>{const d=new Date();d.setDate(d.getDate()-offset);return [d.getFullYear(),d.getMonth()+1,d.getDate()].join('-')}
 function toast(t){let el=$('#toast');(dialog.open?dialog:document.body).append(el);el.textContent=t;el.className='show';clearTimeout(timer);timer=setTimeout(()=>el.className='',2400)}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{if(!fail){fail=true;toast('当前浏览器无法保存，请在设置中导出进度。')}}}
+function save(){return progressStore.write(state)}
 const mark=()=>{state.days[day()]=(state.days[day()]||0)+1}
 const toggle=(arr,id,yes)=>{if(yes&&!arr.includes(id))arr.push(id);else if(!yes&&arr.includes(id))arr.splice(arr.indexOf(id),1)}
 function header(){
@@ -51,7 +52,8 @@ function newSession(key=state.pack){
 }
 function progress(n,total){return '<div class="pro"><div class="track"><i style="width:'+100*n/total+'%"></i></div><span class="count"><b>'+n+'</b> / '+total+'</span></div>'}
 const star=(i,cl='fav')=>btn('star',icon('star'),cl+(state.stars.includes(i)?' starred':''),i,state.stars.includes(i)?'取消收藏':'收藏动词')
-const example=o=>'<div><div class="caption">'+icon('bubble')+'例句 · 日语朗读</div><div class="sentence" lang="ja"><span>'+o.ex.split('/').map(s=>(s[0]==='*'?'<span class="blue">':'')+(state.ruby?jp(s):plain(s))+(s[0]==='*'?'</span>':'')).join('')+'</span>'+audio(plain(o.ex),'例句')+'</div><p class="trans">'+o.zh+'</p>'+btn('studio','分段精读 · 听写','studyEntry',o.i)+'</div>'
+const exampleJapanese=o=>o.ex.split('/').map(s=>(s[0]==='*'?'<span class="blue">':'')+(state.ruby?jp(s):plain(s))+(s[0]==='*'?'</span>':'')).join('')
+const example=o=>'<div><div class="caption">'+icon('bubble')+'例句 · 日语朗读</div><div class="sentence" lang="ja"><span>'+exampleJapanese(o)+'</span>'+audio(plain(o.ex),'例句')+'</div><p class="trans">'+o.zh+'</p>'+btn('studio','分段精读 · 听写','studyEntry',o.i)+'</div>'
 const chips=o=>'<div class="chips"><span class="chip">N'+o.level+'</span><span class="chip">'+classNames[o.c]+'</span><span class="chip">'+o.v+'</span><span class="chip">'+(useHuman(o.w)?'真人录音':'Kokoro 合成录音')+'</span></div>'
 const titleword=o=>'<div lang="ja"><div class="kana">'+o.k+'</div><div class="meaning '+(o.w.length>4?'long extra':o.w.length===4?'long':'')+'"><strong>'+o.w+'</strong>'+audio(o.w)+'</div></div>'
 function empty(h,p,b){return '<section class="panel empty"><img src="logo.svg" alt=""><h2>'+h+'</h2><p class="muted">'+p+'</p>'+b+'</section>'}
@@ -82,8 +84,21 @@ function modal(t,body,type){
  if(!dialog.open)dialog.showModal();dialog.scrollTop=0
  if(type==='settings')armReading('食べる')
 }
-function closeBox(){if(dialog.open)stopReading();if(dialog.open){document.body.append($('#toast'));dialog.close()}modalType='';if(page===0&&state.session&&!state.session.done)armReading(words[state.session.list[state.session.idx]].w)}
-dialog.addEventListener('cancel',()=>{stopReading();document.body.append($('#toast'));modalType='';if(page===0&&state.session&&!state.session.done)armReading(words[state.session.list[state.session.idx]].w)})
+function closeBox(){
+ if(!dialog.open)return
+ const type=modalType
+ stopReading();document.body.append($('#toast'));dialog.close();modalType=''
+ if(page!==0||!state.session||state.session.done)return
+ const o=words[state.session.list[state.session.idx]]
+ if(type==='settings'){
+  // Keep the current card, scroll position and focused control; update only its content.
+  const line=$('main .sentence > span'),badge=$('main .chips .chip:last-child')
+  if(line)line.innerHTML=exampleJapanese(o)
+  if(badge)badge.textContent=useHuman(o.w)?'真人录音':'Kokoro 合成录音'
+ }
+ armReading(o.w)
+}
+dialog.addEventListener('cancel',e=>{e.preventDefault();closeBox()})
 dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeBox()}})
 function showPacks(){modal('选择学习词组','<a class="nycourse" href="newyear.html?v=16"><b>正月</b><span>4 组 · 40 项</span></a><p class="sub spacer">每组最多 10 个。切换词组后保留已学记录，重新安排本组。</p>'+['mix',5,4,3,'again','star'].map(k=>{let a=pool(k);return btn('pack','<span>'+packs[k]+'<span class="sub">'+(k==='mix'?'从 N5 到 N3，优先学习新词':k==='star'||k==='again'?'共 '+a.length+' 个动词':'已记住 '+a.filter(o=>state.known.includes(o.i)).length+' / '+a.length)+'</span></span>'+(k==state.pack?icon('check'):icon('right')),'pick '+(k==state.pack?'blue':''),k)}).join('')+'<p class="sub spacer">N5～N3 为建议学习阶段。可在词库浏览全部 100 个动词。</p>','packs')}
 function showRules(i,active=1,detail=false){
@@ -149,7 +164,7 @@ function spellingPanel(o,b,done){
   const typed=normalize(b.answer.val),target=/[一-龯々]/.test(typed)?o.w:o.k
   return markup+'<div class="spelled" lang="ja">'+[...typed].map((k,i)=>'<span class="'+(b.answer.ok||k===target[i]?'good':'bad')+'">'+clean(k)+'</span>').join('')+'</div>'
  }
- const miss=b.singleSpell&&b.singleMiss&&normalize(b.draft||'')===normalize(b.singleMiss)
+ const miss=b.singleMiss&&normalize(b.draft||'')===normalize(b.singleMiss)
  return markup+'<form id="typed" class="spellform"><div class="row"><input type="text" lang="ja" id="answer" aria-label="拼写答案" value="'+clean(b.draft||'')+'" aria-describedby="missLive"'+(miss?' aria-invalid="true"':'')+' spellcheck="false" autocapitalize="off" autocomplete="off" inputmode="text" enterkeyhint="done" autocorrect="off" placeholder="输入日语汉字或假名"></div><div id="missLive" role="status" style="color:#c33">'+(miss?retryMessage(o,b.singleMiss):'')+'</div><button type="submit" class="primary full">检查拼写</button></form>'
 }
 function firstDifference(o,value){
@@ -171,10 +186,18 @@ function practice(){
  main.innerHTML='<div class="head"><h1>专项练习</h1>'+btn('nav',icon('errors')+'错题本 · '+state.mistakes.length,'select',3)+'</div><section class="panel"><a class="nycourse" href="listen.html#challenge"><b>进阶拼写</b><span>40 个新动词 · 可跳过熟词</span></a><h3>练习方式</h3><div class="grid">'+modes.map((m,i)=>btn('mode',icon(['book','swap','bubble','library','pen'][i])+'<span>'+m+'<span class="sub">'+descriptions[i]+'</span></span>','choice '+(p.mode===i?'on':''),i)).join('')+'</div><h3>练习范围</h3><div class="tabs">'+['5','4','3','mix','star','again','known'].map((k,i)=>opt('range',k,['N5','N4','N3','全部','我的收藏','待复习','已记住'][i],p.range===k)).join('')+'</div>'+(p.mode===1?'<h3>目标变形</h3><div class="tabs">'+opt('form','mix','混合',p.form==='mix')+formNames.map((f,i)=>opt('form',i,f,p.form==i)).join('')+'</div>':'')+'<h3>每组题数</h3><div class="tabs">'+[3,5,10].map(n=>opt('amount',n,n+' 题',p.amount===n)).join('')+'</div><p class="sub spacer">每次一题，答错自动收录。可用动词少于题数时，以实际数量为准。</p>'+btn('start','开始练习','primary full')+'</section>'
 }
 const key=q=>[q.id,q.mode,q.f].join('_')
+const spellCorrection=(b,q)=>q?.mode===4&&b.wrong.some(a=>key(a)===key(q))
 function start(arr=null,mode=state.practice.mode,retry=false,singleSpell=false){
  let p=state.practice,items=retry?arr:shuffle(arr||pool(p.range)).filter(o=>mode!==1||p.form==='mix'||allowed(o).includes(+p.form)).slice(0,arr?arr.length:p.amount).map(o=>({id:o.i,mode,f:mode===1?(p.form==='mix'?shuffle(allowed(o))[0]:+p.form):-1}))
  if(!items.length)return toast('当前范围没有可用词条，试试其他范围或变形。')
  state.quiz={items,idx:0,score:0,retry,wrong:[],...(singleSpell?{singleSpell:true}:{})};prepare();go(1)
+}
+function upgradeQuiz(s){
+ const b=s.quiz,q=b?.items[b.idx]
+ // A pre-update spelling error might have been saved as final; reopen it for correction.
+ if(q?.mode===4&&b.answer?.ok===false){
+  b.singleMiss=b.draft=String(b.answer.val??'');b.answer=null
+ }
 }
 function prepare(){
  let b=state.quiz,q=b.items[b.idx];b.answer=null;b.picked=[];b.draft="";delete b.singleMiss
@@ -190,7 +213,7 @@ function prepare(){
 function promptName(q){let o=words[q.id];return q.mode===1?o.w+' · '+formNames[q.f]:o.w+' · '+modes[q.mode]}
 function quiz(){
  let b=state.quiz,q=b.items[b.idx]
- if(!q){const summary=b.singleSpell&&b.wrong.length?'已订正通过，仍保留在错题本，下次独立拼对后移出。':'共 '+b.items.length+' 题，答对 '+b.score+' 题，正确率 '+Math.round(100*b.score/b.items.length)+'%。';main.innerHTML=empty('练习完成',summary,'<div class="flex" style="justify-content:center">'+btn('finish','返回练习','btn')+(b.wrong.length?btn('retake','重练本组错题','primary'):btn('nav','继续学习','primary',0))+'</div>');return}
+ if(!q){const summary=b.singleSpell&&b.corrected?'已订正通过，仍保留在错题本，下次独立拼对后移出。':b.corrected?'共 '+b.items.length+' 题，独立答对 '+b.score+' 题，订正通过 '+b.corrected+' 题。订正词保留在错题本。':'共 '+b.items.length+' 题，答对 '+b.score+' 题，正确率 '+Math.round(100*b.score/b.items.length)+'%。';main.innerHTML=empty('练习完成',summary,'<div class="flex" style="justify-content:center">'+btn('finish','返回练习','btn')+(b.wrong.length?btn('retake','重练本组错题','primary'):btn('nav','继续学习','primary',0))+'</div>');return}
  let o=words[q.id],done=!!b.answer,mode=q.mode
  let title=[o.k,o.w,o.zh,o.w,o.m][mode],hint=['选择对应的中文意思','写出这个动词的「'+formNames[q.f]+'」','按原句语序组合词块，点击已选词块可以撤回','这个动词属于哪一类？','用汉字或假名拼出原形，拼对自动通过'][mode]
  let body=''
@@ -209,16 +232,17 @@ function feedback(q,ok){
  let o=words[q.id],m=q.mode
  let line=m===1?forms(o)[q.f]+'（'+forms(o,true)[q.f]+'）':m===2?jp(o.ex):o.w+'（'+o.k+'） · '+(m===0||m===4?o.m:classNames[o.c])
  let note=m===4?(ok?jp(o.ex)+' '+o.zh:firstDifference(o,state.quiz.answer.val)):m===1?rule(o,q.f):m===3?(o.c===1?(o.k.endsWith('る')?'虽然以「る」结尾，它仍是五段动词。':'词尾在不同假名段间变化。'):'')+'ます形是「'+forms(o)[0]+'」，て形是「'+forms(o)[1]+'」。':m===2?'参考语序以谓语「'+plain(o.ex.split('*')[1]).replace('。','')+'」收尾。'+(ok?'':'其他语序也可能成立，本题按词卡原句核对。'):jp(o.ex)+' '+o.zh
- return '<div class="feedback '+(ok?'good':'bad')+'"><strong>'+(ok?(m===4?Spelling.badge(state.quiz.singleSpell&&state.quiz.wrong.some(x=>key(x)===key(q))?'订正正确':'拼写通过'):'回答正确'):m===2?'和原句语序不同':'再看一下正确答案')+'</strong><p lang="ja">'+line+' '+audio(m===1?forms(o)[q.f]:m===2?plain(o.ex):o.w)+'</p><p>'+note+((m===0||(m===4&&ok))?audio(plain(o.ex),'例句'):'')+'</p>'+btn('detail','查看词条与变形','link',o.i)+'</div>'
+ return '<div class="feedback '+(ok?'good':'bad')+'"><strong>'+(ok?(m===4?Spelling.badge(spellCorrection(state.quiz,q)?'订正正确':'拼写通过'):'回答正确'):m===2?'和原句语序不同':'再看一下正确答案')+'</strong><p lang="ja">'+line+' '+audio(m===1?forms(o)[q.f]:m===2?plain(o.ex):o.w)+'</p><p>'+note+((m===0||(m===4&&ok))?audio(plain(o.ex),'例句'):'')+'</p>'+btn('detail','查看词条与变形','link',o.i)+'</div>'
 }
 function check(val){
+ if(!progressStore.canWrite())return
  let b=state.quiz,q=b?.items[b.idx];if(!q||b.answer)return
  let o=words[q.id],ok
  if(q.mode===4){
  val=val.trim()
  if(!normalize(val))return toast('请先拼写单词')
  ok=Spelling.matches(o.w,o.k,val)
- if(b.singleSpell&&!ok){
+ if(!ok){
   // Keep the same form live: do not create a final answer or move the quiz.
   // An unchanged resubmission does not count as another study attempt.
   if(!b.singleMiss||normalize(val)!==normalize(b.singleMiss))mark()
@@ -246,15 +270,16 @@ function check(val){
  ok=b.picked.map(i=>chunks[i]).join('')===chunks.join('')}
  stopReading();b.answer={val,ok};mark()
  if(ok){
-  b.score++
-  // A retry with a hint is not the same as independently recalling the word.
-  if(!b.singleSpell||!b.wrong.some(a=>key(a)===key(q)))state.mistakes=state.mistakes.filter(a=>key(a)!==key(q))
+  // Assisted corrections pass the current prompt but do not clear the review item.
+  if(spellCorrection(b,q))b.corrected=(b.corrected||0)+1
+  else{b.score++;state.mistakes=state.mistakes.filter(a=>key(a)!==key(q))}
  }
  else{b.wrong.push(q);if(!state.mistakes.some(a=>key(a)===key(q)))state.mistakes.push(q)}
  render()
 }
 function errors(){let a=state.mistakes;main.innerHTML='<div class="head"><h1>错题本</h1><span class="muted">'+a.length+' 道待复习</span></div>'+(a.length?'<section class="panel"><div class="row"><p class="sub">同一道题答对后会自动移出。</p>'+btn('redo','重练错题','primary')+'</div>'+a.map((q,i)=>'<div class="line">'+btn('detail','<span>'+promptName(q)+'<span class="sub" style="display:block">'+words[q.id].m+'</span></span>','',q.id)+btn('single','重练','opt',i)+'</div>').join('')+'</section>':empty('暂时没有错题','练习中答错的题目会自动出现在这里。',btn('nav','去练习','primary',1)))}
 function move(d,rate){
+ if(!progressStore.canWrite())return
  stopReading()
  let s=state.session,id=s.list[s.idx]
  if(rate!==undefined){
@@ -277,7 +302,7 @@ function action(a,v,el){
  case 'settings':return settings()
  case 'packs':return showPacks()
  case 'pack':if((v!==state.pack||v==='star'||v==='again')&&!newSession(v))return toast('这个词组还没有动词');return go(0)
- case 'star':toggle(state.stars,n,!state.stars.includes(n));save();if(page===0)learn();if(page===2)list();if(dialog.open)el.outerHTML=star(n,'icon');return toast(state.stars.includes(n)?'已加入收藏':'已取消收藏')
+ case 'star':{if(!progressStore.canWrite())return;toggle(state.stars,n,!state.stars.includes(n));const saved=save();if(page===0)learn();if(page===2)list();if(dialog.open)el.outerHTML=star(n,'icon');if(saved)toast(state.stars.includes(n)?'已加入收藏':'已取消收藏');return}
  case 'forms':case 'detail':return showRules(n,1,a==='detail')
  case 'rule':return showRules(modalId,n,modalType==='detail')
  case 'close':return closeBox()
@@ -300,7 +325,7 @@ function action(a,v,el){
  case 'remove':b.picked=b.picked.filter(i=>i!==n);save();return quiz()
  case 'pick':return check(n)
  case 'check':return check('')
- case 'advance':if(b.singleSpell&&!b.answer?.ok)return;stopReading();b.idx++;prepare();render();return scrollTo(0,0)
+ case 'advance':if(!b?.answer||b.items[b.idx]?.mode===4&&!b.answer.ok)return;stopReading();b.idx++;prepare();render();return scrollTo(0,0)
  case 'quit':return modal('结束本次练习？','<p class="spacer">本组尚未完成，答错的题目会保留在错题本。</p><div class="flex">'+btn('close','继续练习','btn')+btn('finish','结束练习','primary')+'</div>','confirm')
  case 'finish':state.quiz=null;return go(1)
  case 'retake':return start([...b.wrong],0,true)
@@ -310,21 +335,21 @@ function action(a,v,el){
  case 'export':{
  let url=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download='动词日和-'+day()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);break}
  case 'import':$('#upload').click();break
- case 'accept':if(pending){state=pending;delete state.voice;pending=null;go(0);toast('已导入学习记录')}break
+ case 'accept':if(pending&&progressStore.canWrite()){state=pending;upgradeQuiz(state);delete state.voice;pending=null;const saved=save();go(0);if(saved)toast('已导入学习记录')}break
  }
 }
 let pending
 function valid(d){
  const id=i=>Number.isInteger(i)&&!!words[i],ids=a=>Array.isArray(a)&&a.every(id),q=x=>id(x.id)&&[0,1,2,3,4].includes(x.mode)&&(x.mode===1?allowed(words[x.id]).includes(x.f):x.f===-1)
  let s=d.session,b=d.quiz,p=d.practice
- return d.version===1&&['5','4','3','mix','again','star'].includes(d.pack)&&ids(d.again)&&ids(d.known)&&ids(d.stars)&&d.mistakes.every(q)&&Number.isFinite(d.rate)&&(!d.repeats||[1,2,3].includes(d.repeats))&&Object.values(d.days).every(Number.isInteger)&&[0,1,2,3,4].includes(p.mode)&&[3,5,10].includes(p.amount)&&typeof p.range==='string'&&typeof p.form==='string'&&s&&ids(s.list)&&Number.isInteger(s.idx)&&id(s.list[s.idx])&&s.answers&&(!b||(b.items.every(q)&&b.wrong.every(q)&&(!b.singleSpell||(b.singleSpell===true&&b.items.length===1&&b.items[0].mode===4&&!b.retry))&&(!b.singleMiss||(b.singleSpell&&typeof b.singleMiss==='string'))&&Number.isInteger(b.score)&&Number.isInteger(b.idx)&&b.idx>=0&&b.idx<=b.items.length&&(!b.answer||['string','number'].includes(typeof b.answer.val))&&(b.idx===b.items.length||(b.items[b.idx].mode!==0||ids(b.choices))&&(b.items[b.idx].mode!==2||ids(b.picked)&&ids(b.order)))))
+ return d.version===1&&['5','4','3','mix','again','star'].includes(d.pack)&&ids(d.again)&&ids(d.known)&&ids(d.stars)&&d.mistakes.every(q)&&Number.isFinite(d.rate)&&(!d.repeats||[1,2,3].includes(d.repeats))&&Object.values(d.days).every(Number.isInteger)&&[0,1,2,3,4].includes(p.mode)&&[3,5,10].includes(p.amount)&&typeof p.range==='string'&&typeof p.form==='string'&&s&&ids(s.list)&&Number.isInteger(s.idx)&&id(s.list[s.idx])&&s.answers&&(!b||(b.items.every(q)&&b.wrong.every(q)&&(!b.singleSpell||(b.singleSpell===true&&b.items.length===1&&b.items[0].mode===4&&!b.retry))&&(!b.singleMiss||(b.items[b.idx]?.mode===4&&typeof b.singleMiss==='string'))&&(!Object.hasOwn(b,'corrected')||(Number.isInteger(b.corrected)&&b.corrected>=0&&b.corrected<=b.items.length))&&Number.isInteger(b.score)&&Number.isInteger(b.idx)&&b.idx>=0&&b.idx<=b.items.length&&(!b.answer||['string','number'].includes(typeof b.answer.val))&&(b.idx===b.items.length||(b.items[b.idx].mode!==0||ids(b.choices))&&(b.items[b.idx].mode!==2||ids(b.picked)&&ids(b.order)))))
 }
 $('#upload').onchange=async e=>{
  let file=e.target.files[0];if(!file)return;e.target.value=''
  try{if(file.size>1000000)throw Error();let d=JSON.parse(await file.text());if(!valid(d))throw Error();pending=d;modal('导入学习记录？','<p class="spacer">备份中有 '+d.known.length+' 个已记住的动词。导入会替换此浏览器中的现有进度。</p><div class="flex">'+btn('close','取消','btn')+btn('accept','确认导入','primary')+'</div>','confirm')}catch{toast('无法读取，请选择由动词日和导出的 JSON 文件。')}
 }
-document.addEventListener('input',e=>{if(e.target.id==='answer'&&state.quiz?.items[state.quiz.idx]?.mode===4){state.quiz.draft=e.target.value;if($('#missLive'))$('#missLive').textContent='';if(state.quiz.singleSpell)e.target.removeAttribute('aria-invalid');save()}if(e.target.id==='search'){search=e.target.value;list()}})
-document.addEventListener('change',e=>{let x=e.target;if(x.id==='voiceChoice'){stopReading();setAI(+x.value);if(page===0)learn();armReading('食べる');return}if(x.id==='speed'||x.id==='repeats'){stopReading();state[x.id==='speed'?'rate':'repeats']=+x.value;}else if(['auto','ruby'].includes(x.id))state[x.id]=x.checked;else return;save();if(dialog.open&&modalType==='settings')armReading('食べる');else if(page===0)learn()})
+document.addEventListener('input',e=>{if(e.target.id==='answer'&&state.quiz?.items[state.quiz.idx]?.mode===4){state.quiz.draft=e.target.value;if($('#missLive'))$('#missLive').textContent='';e.target.removeAttribute('aria-invalid');save()}if(e.target.id==='search'){search=e.target.value;list()}})
+document.addEventListener('change',e=>{let x=e.target;if(x.id==='voiceChoice'){stopReading();setAI(+x.value);armReading('食べる');return}if(x.id==='speed'||x.id==='repeats'){stopReading();state[x.id==='speed'?'rate':'repeats']=+x.value;}else if(['auto','ruby'].includes(x.id))state[x.id]=x.checked;else return;save();if(dialog.open&&modalType==='settings')armReading('食べる');else if(page===0)learn()})
 document.addEventListener('click',e=>{let el=e.target.closest('[data-a]');if(el&&!el.disabled)action(el.dataset.a,el.dataset.v,el)})
 function submitSpelling(input,auto=false){
  const b=state.quiz,q=b?.items[b.idx]
@@ -332,7 +357,7 @@ function submitSpelling(input,auto=false){
  if(auto&&!Spelling.matches(words[q.id].w,words[q.id].k,input.value))return
  Spelling.cancel(input)
  check(input.value)
- if(b.answer?.ok&&(auto||b.singleSpell)){
+ if(b.answer?.ok){
   Spelling.proceed(main.querySelector('[data-a="advance"]'),()=>page===1&&!dialog.open&&state.quiz===b&&b.items[b.idx]===q)
  }
 }
@@ -342,18 +367,24 @@ document.addEventListener('submit',e=>{
  e.preventDefault()
  const input=$('#answer'),b=state.quiz,q=b?.items[b.idx]
  if(!input||!q)return
- if(q.mode===4&&b.singleSpell){
+ if(q.mode===4){
   Spelling.submit(input,()=>submitSpelling(input),()=>{
    const status=$('#missLive')
    if(status)status.textContent='请先确认日语输入法的候选词。'
   })
- }else if(q.mode===4)submitSpelling(input)
- else if(!Spelling.busy(input))check(input.value)
+ }else if(!Spelling.busy(input))check(input.value)
 })
 document.addEventListener('keydown',e=>{
- if(dialog.open||e.metaKey||e.altKey||e.ctrlKey||e.isComposing||e.repeat||page!==0||state.session.done)return
- if(e.key===' '){e.preventDefault();$('.meaning .audio').click()}
+ if(e.defaultPrevented||document.querySelector('dialog[open]')||e.metaKey||e.altKey||e.ctrlKey||e.isComposing||e.keyCode===229||e.repeat||page!==0||!state.session||state.session.done)return
+ const target=e.target
+ if(target.isContentEditable||target.closest?.('input,select,textarea,audio,video,[role="textbox"]'))return
+ if(e.key===' '){
+  if(target.closest?.('button,summary,a[href],[role="button"],[role="link"]'))return
+  const play=$('.meaning .audio')
+  if(play){e.preventDefault();play.click()}
+ }
  if(e.key==='1'||e.key==='2')move(1,+e.key-1)
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(e.key==='ArrowLeft'?-1:1)}
 })
+upgradeQuiz(state)
 render()

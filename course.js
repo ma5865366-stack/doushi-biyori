@@ -276,8 +276,9 @@ function related(id){
  (err.length?fold('相关错误 · '+err.length,err.slice().reverse().map(l=>'<p>'+esc(l.val)+'　'+esc(l.why||l.ans)+'</p>').join('')):'')
 }
 function word(id,study=false){
- if(study&&!save({...db,cursor:id}))return
+ if(study&&db.cursor!==id&&!save({...db,cursor:id}))return
  if(id.startsWith('b')){
+  if(study)setN4StudyRoute(id)
   return N4View.browse(id,study)
  }
  let [w,k,m]=wordBank[id],x=db.v[id],c=context[id]
@@ -290,9 +291,21 @@ function vlist(){
  let a=order.filter(id=>db.v[id]?.due<=today()).sort((a,b)=>db.v[a].due.localeCompare(db.v[b].due))
  return {due:a,fresh:order.filter(id=>!db.v[id]?.born),count:order.filter(id=>db.v[id]?.born===today()).length}
 }
+// Restore the card/phase after reload without leaving a history entry per word.
+const n4StudyPath='#four-study/'
+function setN4StudyRoute(id,spelling=false){
+ const path=n4StudyPath+id+(spelling?'/spell':'')
+ if(location.hash===path)return
+ if(location.hash.startsWith(n4StudyPath))window.history.replaceState(null,'',path)
+ else window.history.pushState(null,'',path)
+}
+const canStudyN4=id=>order.includes(id)&&!db.n4Group?.ids.includes(id)&&!db.v[id]?.born
 function nextV(kind,except){
  let {due,fresh,count}=vlist(),arr=(kind==='due'?due:fresh).filter(id=>!db.n4Group?.ids.includes(id))
- if(kind==='due'&&!stats().remain||kind!=='due'&&count>=db.s.newV||!arr.length)return fourPage()
+ if(kind==='due'&&!stats().remain||kind!=='due'&&count>=db.s.newV||!arr.length){
+  if(location.hash.startsWith(n4StudyPath))window.history.replaceState(null,'','#four')
+  return fourPage()
+ }
  let id=arr[(arr.indexOf(except)+1)%arr.length]
  if(kind==='due')spell(id,'due');else word(id,true)
 }
@@ -307,29 +320,42 @@ const dailyWord=kind=>kind==='due'||kind==='new'
 function spell(id,kind){
  stop();let [w,k,m]=wordBank[id],hear=['due','dictate'].includes(kind)
  q={word:id,kind,ans:k,raw:m};const content=box(hear?'听写':'拼写',`<h2>${hear?'听读音，写出假名或日语写法':m}</h2>`+(hear?btn('重听','sound '+id):'')+input())+'<div id="feedback"></div>'
- if(id.startsWith('b'))N4View.practice(id,hear,content)
- else app.innerHTML=content
+ if(id.startsWith('b')){
+  if(kind==='new')setN4StudyRoute(id,true)
+  N4View.practice(id,hear,content,kind==='new')
+ }else app.innerHTML=content
  hook();if(hear)speak(k,id)
  const el=$('answer'),question=q
  Spelling.watch($('form'),'#answer',()=>{
   if(q!==question||question.done||!wordMatches(id,el.value))return
   submit(el.value)
-  if(question.done&&dailyWord(kind))Spelling.proceed($('feedback').querySelector('[data-act="next"]'))
+  if(question.done&&dailyWord(kind)&&!id.startsWith('b'))Spelling.proceed($('feedback').querySelector('[data-act="next"]'))
  })
 }
 function scoreV(val){
  const id=q.word,[w,k,m]=wordBank[id],ok=wordMatches(id,val),hear=['due','dictate'].includes(q.kind)
  const phase=hear?'dictation':'spelling',x={...db.v[id]},d=today()
+ const isN4=id.startsWith('b'),retryN4=isN4&&!ok
  if(!ok)x.miss=true
- if(!db.n4Group?.ids.includes(id))schedule(x,ok,1,d)
+ if(!db.n4Group?.ids.includes(id)){
+  // Track the mistake without graduating a fresh word or clearing a due item.
+  if(retryN4){x.n=0;x.fail=(x.fail||0)+1}
+  else schedule(x,ok,1,d)
+ }
  const log=db.log.map(l=>ok&&l.err===id&&l.type==='词汇'&&!l.fixed&&(!l.phase||l.phase===phase)?{...l,fixed:d}:l)
  log.push({id,phase,mode:'词汇',type:'词汇',err:ok?null:id,raw:m,val,ans:k,d,time:Date.now(),wordId:q.wordId,ok,why:ok?'读音正确':'读音应为 '+k})
  if(!save({...db,v:{...db.v,[id]:x},log}))return
  q.done=true;$('answer').disabled=true;$('form').hidden=true
- if(id.startsWith('b')){N4View.update();N4View.listings()}
- $('feedback').innerHTML=box(Ten.feedback(ok,ok?(hear?'听写通过':'拼写通过'):'拼错了 · 看看对应写法'),(!ok?diff(val,/[一-龯々]/.test(val)?w:k):'')+ruby(w,k,ok?'green success':'red')+'　'+m+row(btn('重练','repeatWord '+id+' '+q.kind)+
+ if(isN4){
+  const keyboard=$('form').nextElementSibling
+  if(keyboard?.matches('details'))keyboard.hidden=true
+  N4View.update();N4View.listings()
+ }
+ $('feedback').innerHTML=box(Ten.feedback(ok,ok?(hear?'听写通过':'拼写通过'):'拼错了 · 看看对应写法'),(!ok?diff(val,/[一-龯々]/.test(val)?w:k)+(retryN4?'<br>':''):'')+ruby(w,k,ok?'green success':'red')+'　'+m+
+   (retryN4?'<p>本题还未通过，改对后再继续。</p>':'')+row(btn(retryN4?'重练这个词':'重练','repeatWord '+id+' '+q.kind,retryN4?'main':'')+
    link(dailyWord(q.kind)?'搭配与语法':'返回词卡','word/'+id,dailyWord(q.kind)?'btn':'btn main')+
-   (dailyWord(q.kind)?btn('下一词','next','main'):id[0]==='a'?'<a class="btn" href="n5.html">回到 N5</a>':'')))
+   (dailyWord(q.kind)&&!retryN4?btn('下一词','next','main'):id[0]==='a'?'<a class="btn" href="n5.html">回到 N5</a>':'')))
+ if(isN4&&ok&&dailyWord(q.kind))Spelling.proceed($('feedback').querySelector('[data-act="next"]'))
 }
 function todayPage(){
  let s=stats(),id=recommended(),due=list.filter(a=>db.g[a.id]?.due<=today()).sort((a,b)=>db.g[a.id].due.localeCompare(db.g[b.id].due)),minutes=Math.floor((read('biyori.minutes.1')[today()]||0)/60)
@@ -452,6 +478,11 @@ function route(){
  else if(tab==='wrong')mistakes()
  else if(tab==='plan')plan()
  else if(tab==='four')fourPage()
+ else if(tab==='four-study'){
+  if(!canStudyN4(id)||vlist().count>=db.s.newV)nextV('new')
+  else if(i==='spell')spell(id,'new')
+  else word(id,true)
+ }
  else if(tab==='four-group')N4Groups.show()
  else if(tab==='four-errors')mistakes(true)
  else if(tab==='compose')compose()
@@ -496,7 +527,7 @@ app.onclick=ev=>{
  case 'n4prev':return N4View.change(-1)
  case 'n4next':return N4View.change(1)
  case 'shuffle':{const next=shuffle(order);if(save({...db,order:next})) {order.splice(0,order.length,...next);N4View.listings(true)}return}
- case 'new':return order.includes(db.cursor)&&!db.n4Group?.ids.includes(db.cursor)&&!db.v[db.cursor]?.born?word(db.cursor,true):nextV('new')
+ case 'new':return canStudyN4(db.cursor)&&vlist().count<db.s.newV?word(db.cursor,true):nextV('new')
  case 'skip':return nextV('new',id)
  case 'due':return nextV('due')
  case 'weak':if(save({...db,v:{...db.v,[id]:{...db.v[id],miss:true}}}))return spell(id,'new');return

@@ -69,8 +69,10 @@ window.PagesVoice=(()=>{
       host.append(note);
     };
     const done=()=>{if(active()){stop();options.onEnd?.()}};
-    const fail=m=>{if(active()){stop();options.onError?.(m)}return false};
-    const cancel=()=>fail('未播放。可以在系统中安装日语语音，或再点朗读。');
+    const fail=(m,reason)=>{if(active()){stop();options.onError?.(m,reason)}return false};
+    const canceled='未播放。可以在系统中安装日语语音，或再点朗读。';
+    const cancel=()=>fail(canceled);
+    const decline=()=>fail(canceled,'local-voice-declined');
     const render=()=>{
       if(!active())return;
       optedIn=true;
@@ -117,7 +119,7 @@ window.PagesVoice=(()=>{
       }
       if(!local())return fail('请在设备中安装日语语音后再试。');
       if(optedIn)render();
-      else message('设备日语语音不可用。',[['启用本机朗读 · 首次约 59 MB',render,'enableLocalVoice'],['暂不启用',cancel]]);
+      else message('设备日语语音不可用。',[['启用本机朗读 · 首次约 59 MB',render,'enableLocalVoice'],['暂不启用',decline]]);
       return active();
     };
     text=String(text||'').trim();

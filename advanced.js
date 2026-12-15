@@ -331,9 +331,11 @@ function audioLabels(){
 function sound(which='card'){
   const w=words[id],token=++soundToken;
   media?.stop();
-  const fail=message=>{
+  const fail=(message,reason)=>{
     if(token!==soundToken)return;
-    playing=false;lastReady=false;say(message||'无法播放，请再试一次。');audioLabels();
+    const declinedAuto=reason==='local-voice-declined'&&play;
+    if(declinedAuto)play=false;
+    playing=false;lastReady=false;say(declinedAuto?'已关闭自动朗读。仍可点「听单词」或「听例句」。':message||'无法播放，请再试一次。');audioLabels();
   };
   if(!audible(which==='sentence'?undefined:w))return fail('暂时没有可用的日语声音，请检查设备语音。');
   const method=which==='sentence'?'speakSentence':which==='card'&&p.chain&&w.ex?'speakCard':'speakWord';
@@ -416,11 +418,15 @@ function panel(title,body,ident='panel'){
 }
 function home(){slot='';view='browse';mode='card';id=p.last;draw();revealStage()}
 function actions(...buttons){return '<div class="actions">'+buttons.join('')+'</div>'}
+function exampleRuby(w, from, to){
+  return window.BiyoriRuby?.word(w.id,w.ex,from,to) ??
+    window.BiyoriN2Ruby?.word(w.id,w.ex,from,to) ?? null;
+}
 function card(w){
   const long=w.w.length>=8?'xlong':w.w.length>=5?'long':'';
   const c=cloze(w),target=c&&c.surface===w.w&&w.k!==w.w&&/\p{Script=Han}/u.test(w.w)?
     '<ruby>'+escape(w.w)+'<rt>'+escape(w.k)+'</rt></ruby>':escape(c?.surface);
-  const example=window.BiyoriRuby?.word(w.id,w.ex,c?.before.length,c?c.before.length+c.surface.length:undefined)??(c?escape(c.before)+'<b>'+target+'</b>'+escape(c.after):escape(w.ex));
+  const example=exampleRuby(w,c?.before.length,c?c.before.length+c.surface.length:undefined)??(c?escape(c.before)+'<b>'+target+'</b>'+escape(c.after):escape(w.ex));
   const alts=(w.alts||[]).filter(x=>x!==w.w&&x!==w.k);
   return '<div class="entry"><div class="term"><div class="kana" lang="ja">'+escape(w.k)+'</div><h2 class="'+long+'" lang="ja">'+escape(w.w)+'</h2>'+
     (ready(w)?'<p>'+escape(w.z)+'</p><small>'+escape(w.pos)+(alts.length?' · 亦作 '+alts.map(escape).join('、'):'')+'</small>'+
@@ -564,7 +570,7 @@ function submit(ok,input,selected){
   result.innerHTML=Ten.feedback(ok,message)+
     '<p class="'+(ok?'passText':'keep')+'"><strong lang="ja">'+escape(w.w)+'</strong>（'+escape(w.k)+'） · '+escape(w.z)+'</p>'+
     (!ok&&input?'<small>你的答案：'+escape(input)+'</small>':'')+
-    (phase==='context'?'<p lang="ja">'+(window.BiyoriRuby?.word(w.id,w.ex)??escape(w.ex))+'</p><p>'+escape(w.exZh)+'</p>'+btn('readSentence','听完整例句','mini'):'')+
+    (phase==='context'?'<p lang="ja">'+(exampleRuby(w)??escape(w.ex))+'</p><p>'+escape(w.exZh)+'</p>'+btn('readSentence','听完整例句','mini'):'')+
     (! $('readWord')?btn('readWord','听单词','mini'):'')+actions(btn('after',label,'main'));
   bindAudio();result.scrollIntoView?.({block:'nearest'});
   const turn=roundToken,generation=pageToken;
