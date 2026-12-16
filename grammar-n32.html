@@ -183,6 +183,7 @@ details{margin-top:18px}
 <input hidden type="file" accept=".json,application/json" id="importFile"><p role="status" id="report"></p>
 </div></dialog>
 <div id="snack" role="status" hidden></div>
+<script src="study-resume.js?v=b23879ee9037"></script>
 <script src="./grammar-feedback.js?v=efaa6dbfbf69"></script><script src="./reading-ruby.js?v=63"></script>
 <script defer src="./grammar-n2-ruby.js?v=5f8905ce4586"></script>
 <script defer src="./grammar-entry-check.js?v=246079173660"></script>
@@ -192,7 +193,7 @@ details{margin-top:18px}
 <link rel="stylesheet" href="./grammar-upper.css?v=ec4b91179246">
 <script defer src="./learning-catalog.js?v=c707dd8bc202"></script>
 <script defer src="./learning-evidence.js?v=f77d79c802ca"></script>
-<script defer src="./grammar-context-engine.js?v=fe89b7fc4072"></script>
+<script defer src="./grammar-context-readings.js?v=c186162e59a1"></script><script defer src="./grammar-order.js?v=11ad9dcc968b"></script><script defer src="./grammar-context-engine.js?v=fe89b7fc4072"></script>
 <script defer src="./pages-voice.js?v=70de4f0fcae0"></script>
 <script defer src="./grammar-learner-fit.js?v=67d04c523a88"></script>
 <script defer src="./grammar-upper-n3-a.js?v=668227feb631"></script>
@@ -232,6 +233,10 @@ function validate(raw){
  for(const [key,val] of Object.entries(raw.drills)){
    if(!Object.hasOwn(byMix,key)||!val||!timestamp(val.at)||!COUNT(val.n)||!COUNT(val.bad)||val.bad>val.n||typeof val.ok!=='boolean')throw Error('辨析成绩格式不符，未导入');
    copy.drills[key]={n:val.n,bad:val.bad,ok:val.ok,at:val.at};
+   if(Array.isArray(val.sceneKeys)&&val.sceneKeys.length>=2&&val.sceneKeys.length<=4&&
+     val.sceneKeys.every(v=>typeof v==='string'&&/^[a-zA-Z0-9_-]+\.[a-z0-9]{1,8}$/.test(v))&&COUNT(val.sceneAnswer)&&val.sceneAnswer<val.sceneKeys.length){
+    copy.drills[key].sceneKeys=val.sceneKeys.slice();copy.drills[key].sceneAnswer=val.sceneAnswer;
+   }
  }
  return copy;
 }
@@ -346,7 +351,7 @@ function layout(){
 function detail(r,answer=false,exercise=null){
  const cross=byId[r.alias||r.related],example=exercise?.refs?.[0]||r.ja;
  const gloss=exercise?.kind==='guided'?exercise.prompt:r.zh;
- const ruby=example===r.ja?(window.BiyoriN2GrammarRuby?.(r.id,example)??window.BiyoriRuby?.grammar(r.id,example)):window.BiyoriRuby?.reference(example);
+ const ruby=exercise?.scene?window.BiyoriGrammarUpper.render(exercise.scene,true):example===r.ja?(window.BiyoriN2GrammarRuby?.(r.id,example)??window.BiyoriRuby?.grammar(r.id,example)):window.BiyoriRuby?.reference(example);
  return '<h2 id="mainTitle" lang="ja" class="title">'+enc(r.pattern)+(focusGrammar.has(r.id)?'<small class="focusLabel">建议先练</small>':'')+'</h2><p class="meaning">'+enc(r.meaning)+'</p>'+
  '<div class="rule"><b>接续</b><span>'+enc(r.connection)+'</span></div>'+
  '<div class="row apart"><span class="meta">'+(answer?(exercise?.kind==='open'?'同句型例句':'参考表达'):'例句')+'</span>'+(answer?'':btn('translation',translated?'隐藏中文':'显示中文','text','aria-expanded="'+translated+'"'))+'</div>'+
@@ -400,22 +405,134 @@ function navigate(target=null){
  view=key;session=null;translated=false;attempt=null;mode=view==='MIX'?'mix':'read';
  document.body.dataset.view=view.toLowerCase();
  document.querySelectorAll('nav a').forEach(el=>{if(el.hash.slice(1).toUpperCase()===view)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});
- if(view==='MIX'){progress();startMix('resume');return}
+ if(view==='MIX'){
+  progress();
+  if(document.readyState==='loading')return;
+  startMix('resume');return
+ }
  layout();prepare();row=lesson||byId[target]||byId[store.last[view]?.id]||byLevel[view][0];
  if(lesson&&route[2]&&upperReady(lesson))mode='upper';
  if(row&&target)stamp(row);progress();renderList(true);renderCard();topPage();
 }
+// Pin a context key, never a learner-entered sentence, as the answer source.
+// Cross-level comparisons use the identical N5/4 JA–ZH projections of the
+// named banks, so loading this page does not fetch two additional full decks.
+const altKey='biyori.grammar.upper.alt.v1';
+let altSaved,restoringAlt=false;
+try{altSaved=localStorage.getItem(altKey)}catch{}
+const mixBase={"experience":[["一度沖縄へ行ったことがあります。","去过一次冲绳。"],["今までに納豆を食べたことがありますか。","你吃过纳豆吗？"],["冬にスキーをしたことがある。","曾在冬天滑过雪。"],["浴衣を自分で着たことがあります。","我曾自己穿过浴衣。"],["一人で外国に住んだことがあります。","曾经独自住在国外。"],["大勢の前で歌を歌ったことがありますか。","你在很多人面前唱过歌吗？"],["新幹線に何度も乗ったことがあります。","坐过好几次新干线。"],["日本語で日記を書いたことがある。","曾用日语写过日记。"],["学生のころコンビニで働いたことがあります。","学生时代曾在便利店工作过。"],["祖母とそばを作ったことがあります。","曾和祖母一起做过荞麦面。"]],"sometimes":[["忙しい日は昼を抜くことがある。","忙的时候我有时不吃午饭。"],["四月でも雪が降ることがある。","四月有时也会下雪。"],["この電車は時々遅れることがあります。","这班电车有时会晚点。"],["疲れるとお風呂に入らないことがある。","累了的时候有时不洗澡。"],["ごくまれにメールが届かないことがあります。","邮件有时会收不到。"],["時々漢字の読み方を忘れることがある。","我有时会忘记汉字的读法。"],["旅行中は家族に手紙を書くことがある。","旅行途中我有时会给家人写信。"],["彼と駅で会うことがある。","我有时会在车站碰到他。"],["仕事で大阪へ行くことがあります。","我有时会因工作去大阪。"],["夜中に目が覚めることがある。","我有时会半夜醒来。"]],"u6036":[["毎日声に出して読めば、発音がよくなる。","每天读出声，发音就会变好。"],["この橋を渡れば、駅が見えます。","过了这座桥就能看见车站。"],["少し塩を入れれば、もっとおいしくなる。","放一点盐就会更好吃。"],["ここを押せば、写真が大きくなります。","按这里就能放大照片。"],["月に一万円ずつ貯めれば、一年で十二万円になる。","每月存一万日元，一年就有十二万日元。"],["今から始めれば、五時までに終わります。","现在开始的话，五点之前能完成。"],["本人に聞けば、本当のことが分かるよ。","问问本人就能知道实情。"],["今夜よく眠れば、少しは楽になるよ。","今晚睡个好觉，就会舒服一点。"],["このカードを使えば、少し安くなります。","用这张卡就能便宜一点。"],["このペースで走れば、一時間で着ける。","照这个速度跑，一小时就能到。"]],"u5733":[["明日雨が降ったら、試合は中止です。","明天下雨的话，比赛就取消。"],["もう少し安かったら、この靴を買いたい。","鞋要是再便宜些，我就想买。"],["一日自由な時間があったら、京都を歩きたい。","如果有一天自由时间，我想在京都逛逛。"],["日曜に暇だったら、うちに来ない？","周日有空的话，来我家吗？"],["薬を飲んでも熱が下がらなかったら、もう一度来てください。","吃了药还不退烧的话，请再来一趟。"],["終電に遅れたら、タクシーで帰ろう。","要是错过末班车，就打车回去吧。"],["パソコンが動かなかったら、このボタンを押して。","电脑要是不运行，就按这个按钮。"],["私が店長だったら、朝も店を開けます。","如果我是店长，早上也会开门营业。"],["仕事が早く終わったら、映画を見に行こう。","如果工作结束得早，就去看电影吧。"],["猫が一匹飼えたら、何と名付ける？","要是能养一只猫，你给它起什么名字？"]],"u6496":[["京都へ行くなら、秋がおすすめです。","要去京都的话，我推荐秋天。"],["魚が苦手なら、肉料理にしよう。","不喜欢鱼的话，就选肉菜吧。"],["靴を買うなら、夕方に試したほうがいい。","要买鞋，最好傍晚去试。"],["漢字を覚えたいなら、短い文を作ってみて。","想记住汉字的话，就试着造个短句。"],["写真なら、もう送りました。","照片的话，我已经发了。"],["新宿駅なら、この道をまっすぐです。","要找新宿站的话，沿这条路直走就到。"],["そんなに忙しいなら、私が代わります。","既然你这么忙，就由我代替你吧。"],["明日なら、午後は空いているよ。","明天的话，我下午有空。"],["一人で住むなら、この広さで十分です。","一个人住的话，这么大就够了。"],["まだ痛むなら、無理をしないで。","还疼的话，就别勉强自己。"]],"u8970":[["留学するために、日本語を勉強している。","为了留学，我在学日语。"],["車を買うために、毎月貯金する。","为了买车，我每月存钱。"],["健康のために、毎日歩く。","为了健康，我每天走路。"],["友達を迎えるために、駅へ行った。","为了接朋友，我去了车站。"],["資格を取るために、夜学校に通っている。","为了拿资格证，我晚上去上课。"],["パンを焼くために、小麦粉を買った。","为了烤面包，我买了面粉。"],["日の出を見るために、早く起きた。","为了看日出，我很早起床了。"],["家族のために、毎日働いている。","为了家人，我每天工作。"],["優勝するために、全員で練習する。","为了夺冠，大家一起练习。"],["絵を描くために、海辺に座った。","为了画画，我坐在海边。"]],"u9286":[["後ろまで聞こえるように、大きな声で話した。","为了让后排也听见，我大声说了。"],["忘れないように、玄関にメモを貼った。","为了不忘记，我在玄关贴了便条。"],["迷わないように、地図を持っていこう。","为了不迷路，带上地图吧。"],["速く走れるように、毎朝練習する。","为了能跑得快，我每天早上练习。"],["子どもが届くように、低い所に置いた。","为了让孩子够得着，我把它放在低处。"],["風邪をひかないように、暖かくしてください。","为了不感冒，请注意保暖。"],["皆が分かるように、図を描いた。","为了让大家明白，我画了图。"],["画面が見えるように、椅子を動かした。","为了能看见屏幕，我挪了椅子。"],["焦げないように、火を弱くした。","为了不烧焦，我把火调小了。"],["遅刻しないように、早い電車に乗った。","为了不迟到，我坐了早班电车。"]],"u3474":[["迷ったけど、今日は定食を頼むことにする。","纠结了一下，今天我决定点套餐。"],["容量が足りないので、動画を消すことにします。","容量不足，我决定删掉视频。"],["この件は明日話し合うことにしましょう。","这件事就决定明天商量吧。"],["彼には今は言わないことにする。","我决定暂时不告诉他。"],["今回は海ではなく山に行くことにします。","这次我决定不去海边，改去山里。"],["必要ないからこれは買わないことにする。","用不着，我决定不买这个。"],["単語は毎朝復習することにします。","我决定每天早晨复习单词。"],["足が痛むので今日の練習は休むことにします。","脚疼，我决定今天不训练。"],["時間があるから歩いて帰ることにする。","时间充裕，我决定走路回家。"],["この椅子は捨てずに使うことにする。","我决定不扔这把椅子，继续用。"]],"u3753":[["校長の決定で制服が変わることになった。","经校长决定，要换校服了。"],["四月から大阪で働くことになりました。","工作安排定了，四月起去大阪上班。"],["雨で試合は来週に延期されることになった。","因为下雨，比赛已定延期到下周。"],["話し合って、祖母と住むことになった。","商量后，定下来要和奶奶一起住。"],["旅行の日程が変わって、一泊することになった。","行程有变，定下来要住一晚。"],["明日から一週間入院することになりました。","已经定了，明天起住院一周。"],["今年は花火を上げないことになりました。","今年已决定不放烟花。"],["空き地に図書館が建つことになった。","已经确定要在空地上建图书馆了。"],["急に私が司会をすることになった。","突然安排我来当主持人了。"],["来年新しい駅ができることになっています。","已经确定明年将建成新车站。"]],"hard":[["画面が暗くて文字が見にくい。","屏幕太暗，字看不清。"],["この名前は日本語では発音しにくい。","这个名字用日语很难发音。"],["このドアは古くて開けにくい。","这扇门旧了，不好打开。"],["骨が多くてこの魚は食べにくい。","这种鱼刺多，吃起来费劲。"],["駅の入り口が奥にあって分かりにくい。","车站入口在里面，不好找。"],["この布は洗っても縮みにくい。","这种布洗了也不容易缩水。"],["小さい字はとても読みにくい。","小字很难读。"],["この服では少し動きにくい。","穿着这身衣服不太方便活动。"],["夜は道が暗くて歩きにくい。","晚上路暗，不好走。"],["冬は服が乾きにくい。","冬天衣服不容易干。"]]};
+const groupPairs=[
+ 'N3-01-01 N3-01-02','N3-01-03 N3-01-02','experience sometimes','N3-03-01 u6036 u5733 u6496','u8970 u9286','u3474 u3753',
+ 'N3-02-01 N3-02-02','N3-05-03 N3-05-04','N3-06-01 N2-06-10 N3-06-03','N3-02-04 N3-07-08',
+ 'N3-04-11 N3-07-07','N3-07-17 N3-07-18','N3-09-12 N3-09-13 N3-09-14','N3-09-15 N3-09-16 hard',
+ 'N2-02-01 N2-02-02','N2-02-04 N2-02-05','N2-02-07 N2-02-08','N2-05-03 N2-05-04','N2-05-01 N2-05-02',
+ 'N2-06-01 N3-06-12','N2-01-05 N2-01-06 N2-01-07','N3-07-09 N2-08-12','N2-04-01 N2-04-02',
+ 'N2-04-09 N2-04-10','N2-11-01 N2-11-03','N2-01-08 N2-01-09','N2-07-08 N2-03-05 N2-03-06',
+ 'N2-11-04 N2-11-05 N2-11-06','N2-06-06 N2-06-04'
+];
+function mixRows(id){
+ const U=window.BiyoriGrammarUpper,C=window.BiyoriGrammarContext;
+ if(byId[id])return U?.rows(id).filter(c=>c.band==='foundation')||[];
+ return mixBase[id]?.map(([ja,zh])=>({id,key:C.exerciseId(id,ja),ja,zh}))||[];
+}
+function sceneMix(t,saved,used=new Set()){
+ const U=window.BiyoriGrammarUpper,C=window.BiyoriGrammarContext;
+ if(!U||!C)return null;
+ const ids=groupPairs[Number(t.id.slice(-2))-1].split(' '),prev=store.drills[t.id];
+ // Bring back the exact hand-authored question for an old mistake; a score
+ // alone cannot identify a replacement, so never silently retest a new one.
+ if(saved&&!saved.sceneKeys)return t;
+ const j=saved?saved.sceneAnswer:((prev?.n||0)+Number(t.id.slice(-2)))%ids.length;
+ if(!Number.isInteger(j)||j<0||j>=ids.length||saved&&saved.sceneKeys.length!==ids.length)return null;
+ const contexts=ids.map((id,k)=>{
+  const rows=mixRows(id);
+  if(saved)return rows.find(c=>c.key===saved.sceneKeys[k]);
+  const recent=byId[id]?U.record(id).seen:C.recent(id);
+  const pool=rows.filter(c=>!used.has(c.key)&&!prev?.sceneKeys?.includes(c.key));
+  return shuffle(pool).sort((x,y)=>recent.indexOf(x.key)-recent.indexOf(y.key))[0];
+ });
+ if(!contexts.every(Boolean)||new Set(contexts.map(c=>C.clean(c.zh))).size!==contexts.length)return null;
+ for(const c of contexts)used.add(c.key);
+ const c=contexts[j],name=t.pair.split('／')[j];
+ return {...t,q:'哪一句与这个场景相符？\n'+c.zh,options:contexts.map(x=>x.ja),answer:j,
+  zh:c.ja,why:'这里用「'+name+'」。'+(byId[c.id]?.meaning||c.zh),
+  sceneKeys:contexts.map(x=>x.key),sceneAnswer:j};
+}
+function noteComparison(t){
+ if(!t.sceneKeys)return;
+ for(const key of t.sceneKeys){
+  const id=key.split('.')[0];
+  if(byId[id])window.BiyoriGrammarUpper?.markSeen(id,[key]);else window.BiyoriGrammarContext?.seen(id,key);
+ }
+}
+const altSafe=v=>typeof v==='string'?v.slice(0,500):'';
+function saveAlt(){
+ const s=session,r=s?.queue?.[s.done];if(!r||blocked||restoringAlt||!['recall','mix'].includes(mode))return;
+ const data={v:1,view,mode,done:s.done,queue:s.queue.map(x=>x.id),at:Date.now()};
+ if(mode==='recall')Object.assign(data,{kind:s.mode,returnId:s.returnRow.id,review:s.review.map(x=>x.id),scenes:s.scenes,
+   attempt:attempt===null?null:altSafe(attempt),draft:altSafe($('answer')?.value)});
+ else Object.assign(data,{kind:s.kind,selected:s.selected,order:s.order,correct:s.correct,
+   comparisons:s.queue.map(x=>x.sceneKeys?{sceneKeys:x.sceneKeys,sceneAnswer:x.sceneAnswer}:{})});
+ try{
+  if(localStorage.getItem(altKey)!==altSaved)return say('另一页已保存更新的位置，没有覆盖。');
+  const raw=JSON.stringify(data);localStorage.setItem(altKey,raw);altSaved=raw;
+  globalThis.BiyoriResume?.mark('alt',{id:r.id,phase:mode==='mix'?'mix':s.mode});
+ }catch{say('未能保存这道题的位置，先前的记录没有被替换。')}
+}
+function clearAlt(){
+ try{if(localStorage.getItem(altKey)!==altSaved)return;localStorage.removeItem(altKey);altSaved=null;globalThis.BiyoriResume?.clear('alt')}catch{}
+}
+globalThis.resumeUpperAlt=function(){
+ try{
+  const data=JSON.parse(localStorage.getItem(altKey)),U=window.BiyoriGrammarUpper;
+  if(!U||data?.v!==1||!Array.isArray(data.queue)||!data.queue.length||data.queue.length>198||new Set(data.queue).size!==data.queue.length||
+    !Number.isInteger(data.done)||data.done<0||data.done>=data.queue.length)return false;
+  const {queue,done,kind}=data;
+  let next;
+  if(data.mode==='recall'&&['N2','N3'].includes(data.view)&&['solo','random','review'].includes(kind)){
+   const valid=id=>Object.hasOwn(byId,id)&&byId[id].level===data.view;
+   if(!queue.every(valid)||!valid(data.returnId)||!Array.isArray(data.review)||!data.review.every(id=>queue.includes(id))||
+     !queue.every(id=>typeof data.scenes?.[id]==='string'&&U.locate(byId[id],data.scenes[id])))return false;
+   next={queue:queue.map(id=>byId[id]),returnRow:byId[data.returnId],review:data.review.map(id=>byId[id]),done,mode:kind,scenes:data.scenes};
+  }else if(data.mode==='mix'&&data.view==='MIX'&&['resume','all','wrong'].includes(kind)){
+   if(!queue.every(id=>Object.hasOwn(byMix,id))||data.comparisons?.length!==queue.length)return false;
+   const tasks=queue.map((id,i)=>sceneMix(byMix[id],data.comparisons[i]));
+   if(!tasks.every(Boolean))return false;
+   const n=tasks[done].options.length,valid=i=>Number.isInteger(i)&&i>=0&&i<n;
+   if(!Array.isArray(data.order)||data.order.length!==n||new Set(data.order).size!==n||!data.order.every(valid)||
+    !(data.selected===null||valid(data.selected))||!COUNT(data.correct)||data.correct>done+1)return false;
+   next={queue:tasks,done,kind,selected:data.selected,order:data.order,correct:data.correct};
+  }else return false;
+  restoringAlt=true;window.BiyoriGrammarUpper.stop();view=data.view;mode=data.mode;session=next;
+  attempt=data.attempt==null?null:altSafe(data.attempt);translated=false;
+  if(next.returnRow){row=next.returnRow;prepare();list=byLevel[view].slice()}
+  document.body.dataset.view=view.toLowerCase();
+  const hash='#'+(next.returnRow?.id||'mix');history.replaceState(null,'',hash);
+  for(const a of document.querySelectorAll('nav a'))a.toggleAttribute('aria-current',a.hash.slice(1).toUpperCase()===view);
+  progress();renderCard();if($('answer'))$('answer').value=altSafe(data.draft);topPage();
+  return true;
+ }catch{return false}finally{restoringAlt=false}
+};
 function chooseScenes(queue){
-  try{return window.BiyoriCompose?.freezeRows(queue,view,localStorage)??{}}
-  catch{return {}}
+ const U=window.BiyoriGrammarUpper,scenes={};
+ if(!U)return null;
+ for(const r of queue){
+  const plan=U.plan(r);if(!plan)return null;
+  let active;
+  try{active=JSON.parse(localStorage.getItem('biyori.grammar.upper.v1.'+r.id))}catch{}
+  const locked=U.validSession(r,active)?active.keys:[];
+  const recent=U.record(r.id).seen;
+  const options=[plan.keys[3],...plan.keys,...plan.intro].filter(k=>!locked.includes(k));
+  scenes[r.id]=options.find(k=>!recent.includes(k))||options.sort((a,b)=>recent.indexOf(a)-recent.indexOf(b))[0];
+  if(!scenes[r.id])return null;
+ }
+ return scenes;
 }
 function recallExercise(r,s){
- const scene=s.scenes[r.id];
- const fresh=scene&&window.BiyoriCompose?.restore(scene,r.level);
- if(fresh&&norm(fresh.prompt)!==norm(r.zh)&&norm(fresh.refs[0])!==norm(r.ja))return fresh;
- const legacy=window.GroupData?.composition(r);
- if(legacy&&legacy.kind==='open')return legacy;
- return {kind:'open',prompt:'想一个不同于讲解例句的场景，用这个句型写一句自然的话。',words:[],refs:[r.ja]};
+ const U=window.BiyoriGrammarUpper,c=U?.locate(r,s.scenes[r.id]);
+ if(!c)return null;
+ return {kind:'guided',key:c.key,scene:c,prompt:c.zh,refs:[c.ja,...c.alts],
+  words:U.cues(c).map(([word,kana,zh])=>({word,kana,zh}))};
 }
 function composeBank(words){
  if(!words?.length)return '';
@@ -427,23 +544,28 @@ function composeBank(words){
 function startRecall(type){
  let queue=type==='solo'?[row]:type==='review'?byLevel[view].filter(r=>state(r)>=3||isDue(r)):shuffle(list).slice(0,10);
  if(!queue.length)return;
- session={queue,done:0,review:[],mode:type,returnRow:row,scenes:chooseScenes(queue)};
+ const scenes=chooseScenes(queue);
+ if(!scenes)return say('本轮的场景未能完整载入。请联网刷新，原记录没有改变。');
+ session={queue,done:0,review:[],mode:type,returnRow:row,scenes};
  mode='recall';attempt=null;renderCard();topPage();
 }
 function renderRecall(){
  const s=session,r=s.queue[s.done];
  if(!r){
+   clearAlt();
    const next=s.mode==='solo'&&list[list.indexOf(s.returnRow)+1];
    $('card').innerHTML='<div id="reader"><span class="kicker">'+view+' · 独立造句</span><h2 class="heading" id="mainTitle">本轮检测结束</h2><p>已自评 '+s.done+' 条，其中 '+s.review.length+' 条需要再练。</p><p class="mini">薄弱、需重讲的项目已加入复习。可马上重练，也可稍后在本级「错题与到期」中继续。</p></div><div class="foot">'+btn('return','返回语法库')+'<div class="spacer"></div>'+(s.review.length?btn('retry','重练这 '+s.review.length+' 条','primary'):next&&match(next)?btn('next-lesson','下一条语法 '+ico('next'),'primary'):btn('more',byLevel[view].some(match)?'再测一组':'从本级再测一组','primary'))+'</div>';return
  }
  const exercise=recallExercise(r,s);
+ if(!exercise){$('card').innerHTML='<p>没有载入这道题。请刷新重试，原记录没有改变。</p>'+btn('return','返回语法库');return}
+ if(attempt===null&&!blocked&&!restoringAlt)window.BiyoriGrammarUpper.markSeen(r.id,[exercise.key]);
  let html='<div id="reader"><div class="row apart"><span class="kicker">'+view+' · 独立造句　'+(s.done+1)+' / '+s.queue.length+'</span>'+btn('return','返回语法库','text')+'</div>';
  if(attempt===null){
    html+='<h2 class="heading" id="mainTitle">用日语怎么说？</h2><p class="question">'+enc(exercise.prompt)+'</p><p class="mini">可以先说，再写。对照参考后由你自己判断。</p>'+composeBank(exercise.words)+'<textarea id="answer" lang="ja" aria-label="你的日语造句" aria-describedby="compose-error" autocomplete="off" spellcheck="false" placeholder="写下你的日语表达（选填）"></textarea><p id="compose-error" class="compose-error" role="status" aria-live="polite"></p><details><summary>需要提示</summary><p class="meaning" lang="ja">'+enc(r.pattern)+'</p></details></div><div class="foot">'+btn('teach','还不会，先学用法','text')+'<div class="spacer"></div>'+btn('reveal','对照参考表达','primary')+'</div>';
  }else{
    html+=(attempt?'<div class="response" lang="ja">'+enc(attempt)+'</div>':'')+detail(r,true,exercise)+(exercise.kind==='open'?'<p class="mini">这是相同句型的用法示例，并非你这个新场景的唯一答案。</p>':'')+'<h3 class="heading">这次掌握得怎样？</h3><p class="mini">参考表达不是唯一答案。先核对目标语法的接续，再看时态、肯定与否定，最后检查时间、人物等信息有没有漏译。</p><div class="rates">'+[2,1,3,4].map(i=>btn('rate',dot(i)+labels[i]+'<span class="mini">'+meanings[i]+'</span>','','data-value="'+i+'"')).join('')+'</div></div>';
  }
- $('card').innerHTML=html;
+ $('card').innerHTML=html;saveAlt();
 }
 function finishRecall(){
  mode='read';const past=session.returnRow;
@@ -456,18 +578,31 @@ function startMix(type){
  let pending=all.filter(t=>!store.drills[t.id]);
  if(type==='wrong')pending=all.filter(t=>store.drills[t.id]&&!store.drills[t.id].ok);
  if(type==='all')pending=all;
- session={queue:shuffle(pending),done:0,correct:0,kind:type,selected:null,order:null};
+ const used=new Set();
+ const queue=shuffle(pending).map(t=>{
+  const prev=store.drills[t.id];
+  // Preserve original authored gap items for deliberate variation. All
+  // other sessions draw authentic contrasting scenes under the same IDs.
+  if(type==='wrong')return sceneMix(t,prev,used);
+  if(prev&&prev.n%5===3)return t;
+  return sceneMix(t,null,used);
+ });
+ if(queue.some(x=>!x)){
+  $('card').innerHTML='<p>场景资料尚未载入，请联网刷新。原有记录没有改变。</p>';return
+ }
+ session={queue,done:0,correct:0,kind:type,selected:null,order:null};
  mode='mix';renderCard();topPage();
 }
 function renderMix(){
  const s=session,t=s.queue[s.done],errors=DATA.mix.filter(t=>store.drills[t.id]&&!store.drills[t.id].ok);
  if(!t){
+  if(s.done)clearAlt();
   const completed=DATA.mix.filter(t=>store.drills[t.id]).length;
   $('card').innerHTML='<div id="reader"><p class="kicker">易混辨析 · '+DATA.mix.length+' 组</p><h2 class="heading" id="mainTitle">'+(s.done?'本轮完成':(completed===DATA.mix.length?'所有组都练过了':'本轮暂无题目'))+'</h2><p class="mixSummary">'+(s.done?'本轮答对 '+s.correct+' / '+s.done+' 题。':'')+'还有 '+errors.length+' 道上次答错的题。</p><div class="actions">'+(errors.length?btn('wrong','只练错题 · '+errors.length,'primary'):'')+(completed<DATA.mix.length?btn('resume','继续未练题','soft'):'')+btn('all','重练全部 '+DATA.mix.length+' 组','soft')+'</div><details><summary>查看已练过的辨析</summary>'+DATA.mix.filter(t=>store.drills[t.id]).map(t=>'<p class="note">'+dot(store.drills[t.id].ok?2:4)+'<b>'+enc(t.pair)+'</b>'+enc(t.tip)+'</p>').join('')+'</details></div>';
   return;
  }
  const answered=s.selected!==null,correct=s.selected===t.answer;
- if(!s.order)s.order=shuffle(t.options.map((_,i)=>i));
+ if(!s.order){s.order=shuffle(t.options.map((_,i)=>i));if(!blocked)noteComparison(t)}
  let html='<div id="reader"><div class="row apart"><span class="kicker">'+(s.kind==='wrong'?'错题复测':'情境选择')+'　'+(s.done+1)+' / '+s.queue.length+'</span>'+btn('summary','本轮小结','text')+'</div>'+
  '<h2 id="mainTitle" class="question">'+enc(t.q)+'</h2><div class="options">'+s.order.map((idx,i)=>{
  const label=answered?(idx===t.answer?'正确':idx===s.selected?'错选':''):'';
@@ -476,13 +611,13 @@ function renderMix(){
  if(answered){
  html+='<div aria-live="polite"><p class="feedback '+(correct?'':'bad')+'">'+(correct?'答对了':'再辨一辨')+' · '+enc(t.pair)+'</p><p class="zh">'+enc(t.zh)+'</p><p>'+enc(t.why)+'</p><p class="note"><b>辨析</b>'+enc(t.tip)+'</p></div></div><div class="foot"><div class="spacer"></div>'+btn('mixNext',s.done+1>=s.queue.length?'查看小结':'下一题 '+ico('next'),'primary next')+'</div>';
  }else html+='</div>';
- $('card').innerHTML=html;
+ $('card').innerHTML=html;saveAlt();
  if(!answered&&s.kind!=='wrong'&&errors.length)$('actions').innerHTML=btn('wrong',ico('again')+' 只练错题 · '+errors.length);
 }
 function recordMix(idx){
  const s=session,t=s.queue[s.done];if(!t||s.selected!==null)return;
  absorb();const prev=store.drills[t.id],ok=t.answer===idx;
- store.drills[t.id]={n:(prev?.n||0)+1,bad:(prev?.bad||0)+(ok?0:1),ok,at:tick(prev)};
+ store.drills[t.id]={n:(prev?.n||0)+1,bad:(prev?.bad||0)+(ok?0:1),ok,at:tick(prev),...(t.sceneKeys?{sceneKeys:t.sceneKeys,sceneAnswer:t.sceneAnswer}:{})};
  s.selected=idx;if(ok)s.correct++;save();progress();renderCard();
  const feedback=$('card').querySelector('.feedback');window.GrammarFeedback?.show(ok,feedback);if(feedback&&feedback.getBoundingClientRect().top>innerHeight-100)feedback.scrollIntoView({block:'center'});
 }
@@ -526,7 +661,7 @@ document.addEventListener('keydown',event=>{
  if(act){const target=$('card').querySelector('[data-act='+act+']:not(:disabled)');if(target){event.preventDefault();target.click()}}
 });
 document.addEventListener('input',event=>{
- if(event.target.id==='answer'&&$('compose-error'))$('compose-error').textContent='';
+ if(event.target.id==='answer'&&$('compose-error')){$('compose-error').textContent='';saveAlt()}
 });
 document.addEventListener('click',event=>{
  const el=event.target.closest('button,a');if(!el||el.disabled)return;
@@ -576,5 +711,5 @@ document.addEventListener('click',event=>{
  }
 });
 navigate();
-document.addEventListener('DOMContentLoaded',()=>{if(mode==='read'&&/\/practice$/i.test(location.hash))navigate();else if(mode==='read')renderCard();},{once:true});
+document.addEventListener('DOMContentLoaded',()=>{if(mode==='mix'&&!session){if(new URLSearchParams(location.search).get('resume')==='alt'&&globalThis.resumeUpperAlt())return;startMix('resume')}else if(mode==='read'&&/\/practice$/i.test(location.hash))navigate();else if(mode==='read')renderCard();},{once:true});
 </script><script>(()=>{let level='n3';const a=document.getElementById('grammarGroupEntry');function sync(){const name=location.hash.toLowerCase();if(name==='#n2'||name.startsWith('#n2-'))level='n2';if(name==='#n3'||name.startsWith('#n3-'))level='n3';a.href='grammar-group.html#'+level;}window.addEventListener('hashchange',sync);sync();})();</script><footer style="text-align:center;padding:12px 12px 30px;font-size:14px"><a href="./credits.html#grammar-audio">语法录音来源与许可</a></footer></body></html>

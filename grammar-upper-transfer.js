@@ -24,7 +24,7 @@ function bandOf(id,key){
  const suffix=key.slice(id.length+1);
  return bands[manifest[id].findIndex(list=>list.includes(suffix))];
 }
-const eventKey=e=>[e.exerciseId,e.mode,e.day].join('/');
+const eventKey=e=>[e.exerciseId,e.mode,e.day,e.source,e.at,e.result].join('/');
 const eventFields=['kind','id','level','exerciseId','band','at','day','source','mode','result','ok','hint','fresh','repeat','revealed','independent','errorType'];
 function validateEvent(e,id){
  check(hasFields(e,eventFields)&&e.kind==='grammar'&&e.id===id&&e.level===id.slice(0,2));
@@ -49,7 +49,9 @@ function validateRecord(x,id){
  if(!x.events.length){check(x.stage===0&&x.dueAt==='');return}
  x.events.forEach(e=>validateEvent(e,id));
  check(new Set(x.events.map(eventKey)).size===x.events.length);
- const newest=x.events.reduce((p,e)=>p.at>=e.at?p:e);
+ const scored=x.events.filter(e=>e.result!=='self');
+ if(!scored.length&&!x.stage){check(x.dueAt==='');return}
+ const newest=(scored.length?scored:x.events).reduce((p,e)=>p.at>=e.at?p:e);
  const distance=(Date.parse(x.dueAt)-Date.parse(newest.day))/86400000;
  check([1,3,7,14,30].includes(x.stage)&&validDate(x.dueAt)&&distance>=0&&distance<=30);
 }
@@ -83,18 +85,18 @@ function preview(x){
   added+=incoming.length;skipped+=source.events.length-incoming.length;
   if(!incoming.length)continue;
   const events=[...ownEvents,...incoming].sort((a,b)=>a.at-b.at);
-  const liveLatest=ownEvents.length?Math.max(...ownEvents.map(e=>e.at)):0;
-  const chosen=liveLatest>=incoming[0].at?local:source;
+  const scoredAt=events=>Math.max(0,...events.filter(e=>e.result!=='self').map(e=>e.at));
+  const chosen=local&&scoredAt(ownEvents)>=scoredAt(incoming)?local:source;
   const seen=[...new Set([...(local?.seen||[]).slice().reverse(),...source.seen.slice().reverse()])].slice(0,24).reverse();
   const merged={v:1,id,level:source.level,seen,events,stage:chosen.stage,dueAt:chosen.dueAt};
   validateRecord(merged,id);
   changes.push([k,raw,JSON.stringify(merged)]);changed++;
-  if(incoming.some(e=>e.day===today&&(e.ok!==true||e.hint||e.revealed))){
+  if(incoming.some(e=>e.result!=='self'&&e.day===today&&(e.ok!==true||e.hint||e.revealed))){
    const old=localStorage.getItem(defer+id);
    if(old===null||validDate(old)&&old<=today)changes.push([defer+id,old,date(Date.now(),1)]);
   }
  }
- return {count,added,skipped,changed,apply(){
+ return {count,added,skipped,changed,writes:changes.map(([key,old,raw])=>({key,old,raw})),apply(){
   const written=[];
   try{
    for(const row of changes){
@@ -112,6 +114,7 @@ function preview(x){
   }
  }};
 }
+window.BiyoriUpperTransfer=Object.freeze({snapshot,inspect,preview,validateRecord,bandOf});
 node.innerHTML='<p><b>N3 / N2 场景精练</b><br>单独备份每项最近 36 条作答记录、近期场景编号和复习日期。不含答题原文、草稿、未完成轮次或旧版自评。</p>'+
  '<div class="controls"><button type="button" id="upper-export">导出进阶语法</button><button type="button" id="upper-import">导入并预览</button>'+
  '<input type="file" accept=".json,application/json" id="upper-file" hidden></div><p id="upper-message" role="status"></p><button type="button" id="upper-merge" hidden>确认合并进阶语法</button>';

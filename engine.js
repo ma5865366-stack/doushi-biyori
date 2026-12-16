@@ -108,7 +108,7 @@ function state(id){
  if(x?.fail)return x.fail>1?4:3
  // Never promote a new context round from same-day repetitions or self checks.
  // Legacy records keep the old rules until new measured attempts exist.
- if(h.some(l=>/^studio-context-/.test(l.kind))){
+ if(h.some(l=>l.exerciseId||/^studio-context-/.test(l.kind))){
   const evidence=window.BiyoriGrammarContext?.previous(id,'N'+by[id].ch[0])
   if(evidence?.needsCorrection)return 3
   if(evidence?.mastery==='稳定掌握')return 2

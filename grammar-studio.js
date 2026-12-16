@@ -515,11 +515,12 @@ const GrammarStudio = (() => {
       Number.isInteger(s.step)&&s.step>=0&&s.step<3&&typeof s.intro==='boolean'&&
       Number.isInteger(s.independent)&&s.independent>=0&&s.independent<=6
   }
-  function contextCards(a){
+  function contextCards(a,historical=false){
     const id=a.id,level='N'+a.ch[0],cards=C.bank(id,level)
+    if(!historical)return cards
     const add=c=>{if(c&&!cards.some(x=>x.key===c.key))cards.push(c)}
-    // Existing, independently written composition tasks can provide one
-    // extra scene in a sparse bank. No invented scene labels for old text.
+    // Resolve old exercise IDs only: never sample these legacy or
+    // independently authored entries to populate a new scene round.
     const composition=window.BiyoriCompositionData?.byId?.[id]
     if(Array.isArray(composition))for(const [zh,ja,words] of composition){
       add(C.card(id,{ja,zh,words},'compose'))
@@ -588,6 +589,7 @@ const GrammarStudio = (() => {
     return out.filter(([w])=>!out.some(([v])=>w!==v&&v.includes(w))).slice(0,6)
   }
   function readingPairs(c){
+    const aligned=C.readingsFor(c);if(aligned.length)return aligned
     const pairs=[...wordsFor(c)],text=[c.ja,...c.alts].join(' ')
     for(const [w,[k]] of Object.entries(lex))if(text.includes(w))pairs.push([w,k])
     for(const [w,ids] of Object.entries(lookup))if(ids.length===1&&text.includes(w))pairs.push([w,wordBank[ids[0]][1]])
@@ -596,7 +598,15 @@ const GrammarStudio = (() => {
   function contextSentence(c,blank=null,targetGap=null){
     const g=targetGap||C.gap(c)
     const pairs=blank?[]:readingPairs(c)
-    const part=text=>blank?esc(text):C.annotated(text,pairs,studioRuby,esc)
+    const part=(text,at)=>{
+      if(blank)return esc(text)
+      if(!pairs.length||!Number.isInteger(pairs[0][2]))return C.annotated(text,pairs,studioRuby,esc)
+      let out='',from=0
+      for(const [word,kana,p] of C.sliceReadings(text,pairs,at)){
+        out+=esc(text.slice(from,p))+studioRuby(word,kana);from=p+word.length
+      }
+      return out+esc(text.slice(from))
+    }
     const start=g?.head.length??-1,end=start+(g?.answer.length||0)
     // Keep a noun and its particle on one line on a small phone. Use the
     // source string for all text, so commas and bracketed dialogue survive.
@@ -611,7 +621,7 @@ const GrammarStudio = (() => {
     const text=stops.slice(0,-1).map((lo,j)=>{
       const hi=stops[j+1],token=c.ja.slice(lo,hi)
       const out=g&&lo<=start&&end<=hi?
-        part(c.ja.slice(lo,start))+(blank??'<strong>'+part(g.answer)+'</strong>')+part(c.ja.slice(end,hi)):part(token)
+        part(c.ja.slice(lo,start),lo)+(blank??'<strong>'+part(g.answer,start)+'</strong>')+part(c.ja.slice(end,hi),end):part(token,lo)
       return '<span class="gs-sense">'+out+'</span>'
     }).join('')
     return '<div class="gs-ja" lang="ja">'+text+'</div>'
@@ -627,18 +637,23 @@ const GrammarStudio = (() => {
   }
   function openContext(a,{flow,successor,chain,cursor,lineKey,due,original}){
     const id=a.id, level='N'+a.ch[0], model=question(a,modelIndex(a),-1)
-    const cards=contextCards(a),find=k=>cards.find(x=>x.key===k)
+    const cards=contextCards(a,!!(original||due||field(id)?.ctx)),find=k=>cards.find(x=>x.key===k)
     const short=!!(due||original),stateKey=due?'due.'+id:original?'retry.'+id+'.'+original[1]+'.'+original[2]:id
     const draftKey='draft.'+stateKey,total=()=>short?1:s.ctx.limit||6
     const bank=cards.filter(c=>c.origin==='bank')
     const prior=C.previous(id,level)
     function fresh(){
-      const index=['纠错','日译中'].includes(prior.lastMode)?5:modesCtx.indexOf(prior.lastMode)
+      const last=prior.stage===3?prior.lastReviewMode:prior.lastMode
+      const index=['纠错','日译中'].includes(last)?5:modesCtx.indexOf(last)
       const dueMode=prior.stage>=14?4:prior.stage>=7?5:prior.stage>=3?(index===3?2:3):index<0?3:index
       // Keep v1 six-slot snapshots addressable, but never require six
       // answers in a new round. Existing sessions have no limit field.
       let queue=original?[+original[1]]:due?[dueMode]:[0,1,2,3,4,5]
-      const ctx=C.plan(id,level,cards,{model:model.ja,modes:queue,extra:short?0:2,affinity:contextAffinity,varyProduction:!short})
+      // Automated spaced review deliberately differs from voluntary retry.
+      // Never spend a new review on a pending original if a different exercise exists.
+      const avoid=new Set([prior.lastExerciseId,...(prior.unresolved||[]).map(e=>e.exerciseId)])
+      const choose=pool=>C.plan(id,level,pool,{model:model.ja,modes:queue,extra:short?0:2,affinity:contextAffinity,varyProduction:!short})
+      const ctx=due?choose(bank.filter(c=>!avoid.has(c.key)))||choose(bank.filter(c=>c.key!==prior.lastExerciseId))||choose(bank):choose(cards)
       if(!ctx)return null
       if(!short){
         queue=prior.stage>=7?[1,2,4,5]:prior.lastMode==='造句'?[0,2,3,4]:[0,1,3,4]
@@ -646,8 +661,8 @@ const GrammarStudio = (() => {
         ctx.limit=4
         ctx.bonus=available.find(m=>ctx.fresh.includes(m))??available[0]
       }
-      if(original||due&&prior.needsCorrection&&find(prior.lastExerciseId)){
-        ctx.deck[queue[0]]=original?id+'.'+original[2]:prior.lastExerciseId
+      if(original){
+        ctx.deck[queue[0]]=id+'.'+original[2]
         ctx.fresh=[];ctx.repeat=queue.slice();ctx.revealed=queue.slice()
       }
       return {ctx,queue,step:0,intro:!short,missed:0,skipped:0,independent:0,flow}
@@ -662,6 +677,8 @@ const GrammarStudio = (() => {
       const checkpoint=next.queue.length?next:null
       if(!field(stateKey,checkpoint))return false
       raw=JSON.stringify(checkpoint)
+      if(checkpoint)window.BiyoriResume?.mark('lower',{id,sub:due?'due':original?original[0]:flow?'line':''})
+      else window.BiyoriResume?.clear('lower',{id})
       return true
     }
     function checkpoint(next){
@@ -676,6 +693,7 @@ const GrammarStudio = (() => {
     function rememberDraft(){
       if(s.intro||reviewing||!c||feedback||raw!==JSON.stringify(field(stateKey)))return
       field(draftKey,{seed:s.ctx.seed,m,key:c.key,picks,text:draft})
+      window.BiyoriResume?.mark('lower',{id,sub:due?'due':original?original[0]:flow?'line':''})
     }
     function start(){
       stop();feedback='';compare='';hints=false;reviewing=false;draft='';picks=[]
@@ -685,9 +703,7 @@ const GrammarStudio = (() => {
       blank=C.gap(c,m===3);readings=readingPairs(c)
       if(m===0){
         ans=a.mean
-        const sibling=list.filter(x=>x.id!==id&&x.ch===a.ch&&!overlap[id]?.includes(x.id)&&x.mean!==ans)
-        const pool=meaningChoices[id]||C.shuffle(sibling,c.key).map(x=>x.mean)
-        choices=C.shuffle(only([ans,...pool,...list.filter(x=>x.ch[0]===a.ch[0]&&x.mean!==ans&&!overlap[id]?.includes(x.id)).map(x=>x.mean)],4),c.key+'/recognition')
+        choices=contextMeanings(a,c)
       }
       if(m===1){ans=c.answer;choices=C.forms(c,bank,competingVerbs(c))}
       if(m===2){
@@ -738,7 +754,7 @@ const GrammarStudio = (() => {
     function prompt(){
       shown=c
       const choice=m===0||m===1||m===5
-      const title=['标出的部分在句里有什么作用？','选出最合适的表达','根据中文还原日语句子','写出缺少的完整词组','用日语写出完整句子',mixed?.title][m]
+      const title=['标出的部分在句里有什么作用？','选出最合适的表达',window.BiyoriGrammarOrder?.prompt(c)||'请按照原句顺序排列','写出缺少的完整词组','用日语写出完整句子',mixed?.title][m]
       let body='<div class="gs-between"><div class="gs-kicker">'+labelsCtx[m]+'</div>'+action('回看讲解','revisit','gs-skip')+'</div><h2>'+esc(title)+'</h2>'
       const gap='<span class="gs-gap" aria-label="空格">　</span>'
       if(choice){
@@ -786,11 +802,17 @@ const GrammarStudio = (() => {
       const work=[...new Set([...s.ctx.repeat,...s.ctx.assisted])].filter(m=>!s.ctx.self.includes(m))
       const focus=work.length?'<p class="gs-result-focus">下次重点练：'+work.map(m=>'<span>'+labelsCtx[m]+'</span>').join('、')+'</p>':''
       const review=C.previous(id,level)
-      const dueDate=s.ctx.limit&&(work.length||pending)?Study.plus(today(),1):review.dueAt||db.g[id]?.due
+      const corrections=(review.unresolved||[]).filter(e=>e.source==='studio'&&e.result==='incorrect'&&find(e.exerciseId))
+      const redo=corrections.map(e=>{
+        const n=['纠错','日译中'].includes(e.mode)?5:modesCtx.indexOf(e.mode)
+        return n<0?'':link('订正原题 · '+labelsCtx[n],'studio/'+id+'/ctx-'+n+'-'+e.exerciseId.split('.')[1])
+      }).join('')
+      const dueDate=s.ctx.limit&&work.length?Study.plus(today(),1):review.dueAt||db.g[id]?.due
       return '<div class="gs-kicker">'+esc(a.name)+'</div><h2>'+title+'</h2><div class="gs-result-score"><span>新语境独立答对</span><strong>'+s.independent+' <small>/ '+total()+'</small></strong></div>'+
         (counts.length?'<p>'+counts.join(' · ')+'</p>':'')+
         focus+(pending?'<p>'+link('到错题本核对句子','wrong')+'</p>':'')+
         (dueDate?'<p>下次复习：'+esc(dueDate)+'。</p>':'')+
+        (redo?'<p>可以先订正原题，不占本轮题量。到期复习另换场景。</p><div class="gs-actions">'+redo+'</div>':'')+
         '<div class="gs-actions">'+(original?'':due||flow?'<a href="learning-center.html">今日小结</a>':action('再练一轮','restart'))+onward+'</div>'
     }
     function draw(keep=false){
@@ -841,14 +863,24 @@ const GrammarStudio = (() => {
         // Corrections are valuable but must not inflate the independent
         // spacing counter, nor turn a read/self-rating into mastery.
         if(ok===false||event.independent)schedule(x,ok,w,d)
-        else if(ok===true&&x.fail){x.fail=0;x.due=Study.plus(d,1);x.last=d}
         const log=db.log.map(l=>ok===true&&l.ok!==true&&l.id===id&&l.kind===kind&&l.exerciseId===c.key&&!l.fixed?{...l,fixed:d}:l)
+        const unresolved=log.some(l=>l.id===id&&l.ok===false&&!l.fixed&&l.exerciseId)
+        if(ok===true&&unresolved)x.fail=Math.max(1,x.fail||0)
+        else if(ok===true&&!unresolved&&x.fail){x.fail=0;x.due=Study.plus(d,1);x.last=d}
+        // The course and the day planner must point at the same review date,
+        // even if another question on this point was passed today.
+        const ev=window.BiyoriEvidence
+        if(ev?.summarize)try{
+          const events=ev.history().filter(e=>e.kind==='grammar'&&e.id===id)
+          const schedule=ev.summarize([...events,{...event,kind:'grammar',day:d,at:Date.now()}],d)
+          if(schedule?.dueAt)x.due=schedule.dueAt
+        }catch{/* Existing course save is still available if the journal is unavailable. */}
         // i remains a valid legacy lesson anchor for old backups. Only
         // exerciseId + kind identifies an actual context prompt.
         log.push({id,i:c.legacyIndex??modelIndex(a),kind,mode,exerciseId:c.key,time:Date.now(),d,w,ok,
           independent:event.independent,revealed:event.revealed,hint:event.hint,repeat:event.repeat,
           val,ans,raw:m===0||m===5&&mixed.kind==='translate'?c.ja:c.zh,
-          ...(ok?{}:{err:id,why:explanation,type:event.errorType||'造句'})})
+          ...(ok?{}:{err:id,why:explanation,type:event.result==='self'?'待核对':event.errorType||'造句'})})
         const next={...db,g:{...db.g,[id]:x},log}
         saveUnion(next);db=next;return true
       }catch{return false}
@@ -865,11 +897,15 @@ const GrammarStudio = (() => {
       const skip=reason==='skip',self=reason==='self'
       let verdict=skip?'skip':self?'self':val===ans?'ok':'wrong'
       if(!skip&&!self){
-        if(m===2)verdict=[c.ja,...c.alts].some(v=>C.clean(v)===C.clean(val))?'ok':'wrong'
+        if(m===2)verdict=window.BiyoriGrammarOrder?.judge(c,val,{sort:true})||
+          ([c.ja,...c.alts].some(v=>C.clean(v)===C.clean(val))?'ok':'wrong')
         if(m===3){
-          verdict=C.spell(norm(val),ans,readings)?'ok':'wrong'
-          if(verdict==='wrong'&&c.alts.some(x=>C.spell(blank.head+norm(val)+blank.tail,x,readings)))
+          verdict=C.match(c,norm(val),ans,blank.head.length,readings)?'ok':'wrong'
+          if(verdict==='wrong'&&c.alts.some(x=>C.match(c,blank.head+norm(val)+blank.tail,x,0,readings)))
             verdict=C.judge(c,blank.head+norm(val)+blank.tail,{readings,fixed:!!fixedStyle[id]})
+          if(verdict==='wrong'&&C.readingMissing(c,ans)){
+            $('gs-alert').textContent='这题的注音未载入，未扣分。请刷新后再试。';$('gs-input').focus();return
+          }
         }
         if(m===4){
           verdict=C.judge(c,val,{readings,fixed:!!fixedStyle[id],normalize:norm})
@@ -881,6 +917,9 @@ const GrammarStudio = (() => {
           }
         }
       }
+      // Chip answers have no text draft. Preserve the actual phrase order
+      // as neutral evidence rather than routing to the free-text editor.
+      if(m===2&&verdict==='compare')return grade(val,'self')
       if(verdict==='compare'||verdict==='translation'){
         if(!assisted(true))return
         compare=verdict;C.emit(evidence('reveal'));return draw()
@@ -894,7 +933,7 @@ const GrammarStudio = (() => {
         ctx.repeat=addMode(ctx.repeat,m);ctx.revealed=addMode(ctx.revealed,m)
       }
       if(self)ctx.self=addMode(ctx.self,m)
-      const weak=ctx.limit&&(pending||self||event.hint||event.revealed)
+      const weak=ctx.limit&&!self&&(pending||event.hint||event.revealed)
       const added=weak&&ctx.limit===4
       if(added){
         ctx.limit=5
@@ -910,7 +949,7 @@ const GrammarStudio = (() => {
         warning=true;draw();return
       }
       field(draftKey,null);C.emit(event)
-      if(weak||ctx.limit&&!next.queue.length&&(ctx.self.length||ctx.assisted.length||ctx.repeat.length)){
+      if(weak||ctx.limit&&!next.queue.length&&[...ctx.assisted,...ctx.repeat].some(i=>!ctx.self.includes(i))){
         // Leave original scheduling/evidence and voluntary wrong-book
         // review untouched. The day planner skips only this local date.
         try{localStorage.setItem('biyori.grammar.defer.v1.'+id,Study.plus(today(),1))}catch{warning=true}
@@ -925,13 +964,13 @@ const GrammarStudio = (() => {
       const nextText=!s.queue.length?'看本轮小结':ctx.limit===5&&s.queue.length===1?'换个场景试一次':!ctx.limit&&pending&&s.queue.length===1?'再试一次':'下一题'
       feedback='<div role="status"><div class="gs-kicker">'+labelsCtx[m]+'</div><h2 data-grade-result class="'+(ok?'green':'orange')+'">'+title+'</h2>'+
         (added?'<p>本轮只加 1 题，换个场景试试。其余留到明天。</p>':weak?'<p>本轮不再加题，明天再复习。</p>':'')+
-        (!ok&&!skip?'<p class="gs-wrong">你的答案　'+esc(val)+'</p>':'')+
+        (!ok&&!skip?'<p class="'+(self?'gs-answer':'gs-wrong')+'">你的答案　'+esc(val)+'</p>':'')+
         (m!==2&&m!==4?'<p class="gs-answer">参考　'+esc(ans)+'</p>':'')+
-        (ok&&m===4&&C.clean(val)!==C.clean(ans)?'<p class="gs-answer" lang="ja">'+esc(val)+'</p>':'')+
+        (ok&&(m===4||m===2)&&C.clean(val)!==C.clean(ans)?'<p class="gs-answer">'+(m===2?'你的语序也成立：':'')+'<span lang="ja">'+esc(val)+'</span></p>':'')+
         contextExample(c)+(pending?'<p>'+esc(why)+'</p>':'')+explainContext()+'</div>'+
         '<div class="gs-actions">'+action(nextText+'　→','next','gs-primary')+'</div>'
       draw()
-      if(!skip&&!self){window.GrammarFeedback?.show(ok,$('gs').querySelector('[data-grade-result]'));voice(c.ja,.9)}
+      if(!skip&&!self){window.GrammarFeedback?.show(ok,$('gs').querySelector('[data-grade-result]'));if(window.PagesVoice?.auto?.()!==false)voice(c.ja,.9)}
     }
     function respond(cmd,n){
       if(cmd==='sound'||cmd==='slow')return voice(shown.ja,cmd==='slow' ? .68 : .9)
@@ -1016,9 +1055,10 @@ const GrammarStudio = (() => {
       if(!C||(!due&&!original&&saved&&!validContext(saved,id)))return contextNotice(a)
       return openContext(a,{flow,successor,chain,cursor,lineKey,due,original})
     }
+    if(!single&&!resume(id))return contextNotice(a)
     const length=single?1:5
     const fresh=()=>({step:0,indices:[modelIndex(a),...shuffle(a.examples.map(e=>e.i).filter(i=>i!==modelIndex(a))).slice(0,5)],queue:[0,1,2,3,4],missed:0,skipped:0,intro:true})
-    let s=single?fresh():resume(id)||fresh()
+    let s=single?fresh():resume(id)
     // A legacy lead-in had a random example. Keep all ongoing question queues.
     if(s.intro){
       if(!Number.isInteger(s.step)||!chapters[s.step])s.step=0
@@ -1042,8 +1082,8 @@ const GrammarStudio = (() => {
       const state=next.queue.length?{...next,flow}:null
       if(!field(id,state))return false
       roundJSON=JSON.stringify(state)
-      if(state)field('last',id)
-      else if(field('last')===id)field('last',null)
+      if(state){field('last',id);window.BiyoriResume?.mark('lower',{id})}
+      else {if(field('last')===id)field('last',null);window.BiyoriResume?.clear('lower',{id})}
       return true
     }
     // Drafts are not answers and must not change the shared round checkpoint.
@@ -1090,7 +1130,7 @@ const GrammarStudio = (() => {
       const gap='<span class="gs-gap" aria-label="空格">　</span>'
       const skip=action('跳过','skip','gs-skip')
       const check=action('检查','check','gs-primary',m===2&&picks.length!==chips.length?'disabled':'')
-      const questionTitle=[meaningChoices[id]?'标出的动词怎样变形？':'标出的部分在句中有什么作用？','根据中文，选出合适的表达','将词块排成一句话','根据提示写出空缺部分','默写空缺部分'][m]
+      const questionTitle=[meaningChoices[id]?'标出的动词怎样变形？':'标出的部分在句中有什么作用？','根据中文，选出合适的表达','请按照原句顺序排列','根据提示写出空缺部分','默写空缺部分'][m]
       let body=`<div class="gs-between"><div class="gs-kicker">${names[m]}</div>${single?'':action('回看讲解','revisit','gs-skip')}</div><h2>${questionTitle}</h2>`
       const cue=({wa:'把前面的名词作为话题',contrast:'比较两个不同的情况',ga:'标出动作主体',gstate:'标出具有这一性质的部分',
         path:'强调经过的路径',leave:'强调离开的地点',auto:'给自动词标出主体',trans:'给他动词标出宾语',
@@ -1186,7 +1226,7 @@ const GrammarStudio = (() => {
       if(automatic&&ok){
         // Keep the feedback visible briefly; stop at the end of this point.
         if(s.queue.length)Spelling.proceed($('gs').querySelector('[data-gs="next"]'))
-      }else if(!skipped)voice(e.ja,.9)
+      }else if(!skipped&&window.PagesVoice?.auto?.()!==false)voice(e.ja,.9)
     }
     function respond(cmd,n){
       if(cmd==='sound'||cmd==='slow')return voice(reviewing?a.examples[modelIndex(a)].ja:e.ja,cmd==='slow' ? .68 : .9)
@@ -1237,5 +1277,11 @@ const GrammarStudio = (() => {
     }
     start()
   }
-  return {open,launch,drill,homeResume,lineLinks}
+  function contextMeanings(a,c){
+    const id=a.id,ans=a.mean
+    const sibling=list.filter(x=>x.id!==id&&x.ch===a.ch&&!overlap[id]?.includes(x.id)&&x.mean!==ans)
+    const pool=meaningChoices[id]||C.shuffle(sibling,c.key).map(x=>x.mean)
+    return C.shuffle(only([ans,...pool,...list.filter(x=>x.ch[0]===a.ch[0]&&x.mean!==ans&&!overlap[id]?.includes(x.id)).map(x=>x.mean)],4),c.key+'/recognition')
+  }
+  return {open,launch,drill,homeResume,lineLinks,contextCards,contextSentence,contextMeanings,wordsFor,readingPairs,contextAffinity,fixedStyle}
 })()

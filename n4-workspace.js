@@ -150,6 +150,7 @@ const N4View=(()=>{
   }
  }
  function browse(id,study=false){
+  if(id)window.BiyoriResume?.mark('n4-card',{id,phase:study?'new':'card'})
   if(!id){mount();id=pool()[0]||order[0]}
   const i=order.indexOf(id),x=db.v[id]
   const offer=!db.n4Group&&!db.n4Done?.includes(id)

@@ -4,6 +4,37 @@ window.PagesVoice=(()=>{
   'use strict';
   let serial=0, timer=0, utter=null, engine=null, pending=false, audio=null,
       objectURL='', note=null, optedIn=false;
+  const settingsKey='biyori.voice.settings.v2',sessionKey='biyori.voice.snooze.v2';
+  let once=false,forever=false,automatic=true;
+  try{
+    const s=JSON.parse(localStorage.getItem(settingsKey)||'{}');
+    forever=s?.dismiss===true;automatic=s?.auto!==false;optedIn=s?.enabled===true&&!forever;
+  }catch{}
+  try{once=sessionStorage.getItem(sessionKey)==='yes'}catch{}
+  const suppressed=()=>once||forever;
+  const auto=()=>automatic&&(!!device()||(!suppressed()&&local()));
+  function store(){
+    try{if(once)sessionStorage.setItem(sessionKey,'yes');else sessionStorage.removeItem(sessionKey)}catch{}
+    try{localStorage.setItem(settingsKey,JSON.stringify({auto:automatic,dismiss:forever,enabled:optedIn}))}catch{}
+  }
+  function settings(host){
+    if(!host)return;
+    const wrapper=document.createElement('section');
+    wrapper.className='local-voice-settings';
+    wrapper.innerHTML='<h3>朗读设置</h3><label style="display:flex;gap:10px;align-items:center;justify-content:space-between">语法答题后自动朗读<input type="checkbox" id="grammarVoiceAuto"></label><p role="status"></p><button type="button" id="voiceRestore"></button>';
+    const check=wrapper.querySelector('input'),status=wrapper.querySelector('p'),restore=wrapper.querySelector('button');
+    const sync=()=>{
+      check.checked=automatic;
+      status.textContent=device()?'设备日语语音可用。':optedIn?'已允许本机合成。':forever?'已关闭本机语音下载提醒。':once?'本次学习不再提醒。':'无日语语音时，可以自行选择是否启用本机合成。';
+      restore.textContent=optedIn?'关闭本机合成':'恢复语音提醒';
+      restore.disabled=!optedIn&&!suppressed();
+    };
+    check.onchange=()=>{automatic=check.checked;if(!automatic)stop();store();sync()};
+    restore.onclick=()=>{stop();once=forever=optedIn=false;store();sync()};
+    sync();
+    const old=host.querySelector('.local-voice-settings');
+    if(old)old.replaceWith(wrapper);else host.append(wrapper);
+  }
   function device(){
     try {
       if(!window.SpeechSynthesisUtterance || !window.speechSynthesis)return null;
@@ -72,10 +103,14 @@ window.PagesVoice=(()=>{
     const fail=(m,reason)=>{if(active()){stop();options.onError?.(m,reason)}return false};
     const canceled='未播放。可以在系统中安装日语语音，或再点朗读。';
     const cancel=()=>fail(canceled);
-    const decline=()=>fail(canceled,'local-voice-declined');
+    const decline=(permanent=false)=>{
+      if(!active())return;
+      once=true;forever=permanent;optedIn=false;store();
+      return fail('','local-voice-declined');
+    };
     const render=()=>{
       if(!active())return;
-      optedIn=true;
+      optedIn=true;once=forever=false;store();
       message('正在准备本机语音…',[['取消',cancel]]);
       try{
         engine??=new Worker('reader/voice.js',{type:'module'});
@@ -117,9 +152,10 @@ window.PagesVoice=(()=>{
         utter.onstart=utter.onend=utter.onerror=null;utter=null;
         try{window.speechSynthesis.cancel()}catch{}
       }
+      if(suppressed())return fail('','local-voice-snoozed');
       if(!local())return fail('请在设备中安装日语语音后再试。');
       if(optedIn)render();
-      else message('设备日语语音不可用。',[['启用本机朗读 · 首次约 59 MB',render,'enableLocalVoice'],['暂不启用',decline]]);
+      else message('设备日语语音不可用。',[['启用本机朗读 · 首次约 59 MB',render,'enableLocalVoice'],['暂不启用 · 本次学习不再提醒',()=>decline(false),'snoozeLocalVoice'],['以后不再提醒',()=>decline(true),'dismissLocalVoice']]);
       return active();
     };
     text=String(text||'').trim();
@@ -145,5 +181,5 @@ window.PagesVoice=(()=>{
   }
   device(); // Ask the browser for its voice list; do not start speech or downloads.
   window.addEventListener('pagehide',stop);
-  return Object.freeze({available,label,play,stop,reading});
+  return Object.freeze({available,label,play,stop,reading,auto,settings});
 })();

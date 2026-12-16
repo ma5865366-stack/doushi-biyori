@@ -50,6 +50,7 @@ function createStudio(halt){
  const media=document.createElement('audio')
  media.controls=true;media.setAttribute('playsinline','');media.preload='auto';media.hidden=true
  let last=-1,playlist=false,timer,parts,index,active,speed=1,ex,meaning,word,explain,mode,record
+ let heard,dropSentence
  function clear(){
   playlist=false;clearTimeout(timer);player.stop()
   all('.now').forEach(b=>b.classList.remove('now'))
@@ -59,6 +60,7 @@ function createStudio(halt){
   msg((last>=0?'第 '+(last+1)+' 段 · ':'')+'Kokoro 合成录音 · '+label)
   if(active)active.classList.toggle('now',state==='playing')
   if(state==='error'){playlist=false;media.hidden=false}
+  if(state==='done'&&label.includes('已播完'))heard?.add(last)
   if(state==='done'&&playlist&&label.includes('已播完')){
    if(last+1<parts.length)timer=setTimeout(()=>say(last+1,true),780)
    else{playlist=false;msg('分段完成，试试整句跟读')}
@@ -103,16 +105,20 @@ function createStudio(halt){
   panel.innerHTML='<div class="stHead"><h2 id="studioTitle">'+title+'</h2>'+control('close','关闭')+'</div>'+tabs+'<div class="stLead">'+(write?'':'<div lang="ja">'+jp(ex)+'</div>')+meaning+'</div>'+tools+audioBar+'<div class="stMain">'+(write?input:'')+units+(write?'':info)+'</div>'
   get('[data-st="'+mode+'"]').setAttribute('aria-pressed','true')
   get('.stAudio').after(media)
+  const meta={id:index,phase:mode}
+  window.BiyoriResume?.mark('sentence',meta)
+  if(write)dropSentence=window.BiyoriResume?.bind(get('textarea'),'sentence',meta,[index,plain(ex)],512)
   panel.scrollTop=0
  }
  function check(){
   const value=normal(get('textarea').value),res=get('.stResult')
   if(!/^[ぁ-んー]+$/.test(value)){res.textContent='请用日语键盘输入假名。';return}
+  if(!heard.has(-1)&&heard.size!==parts.length){res.textContent='请先听完整句或各个分段。读音没播完，不记错。';return}
   const terms=parts.map(p=>normal(reading(p[0]))),truth=terms.join('')
   let i=0;while(i<truth.length&&truth[i]===value[i])i++
   const ok=value===truth
   mark(ok)
-  if(ok){res.className='stResult stGood';res.innerHTML='听写正确！<div lang="ja">'+jp(ex)+'</div>';return}
+  if(ok){dropSentence?.();window.BiyoriResume?.clear('sentence',{id:index});res.className='stResult stGood';res.innerHTML='听写正确！<div lang="ja">'+jp(ex)+'</div>';return}
   let seg=0,n=terms[0].length
   while(seg<terms.length-1&&i>=n)n+=terms[++seg].length
   const tip=truth[i]==='は'&&value[i]==='わ'?'助词は读わ，写作は。':truth[i]==='を'&&value[i]==='お'?'助词を读お，写作を。':truth[i]==='へ'&&value[i]==='え'?'方向助词へ读え，写作へ。':truth[i]==='っ'?'这里有促音，小っ要留出一拍。':truth[i]==='う'||truth[i]==='お'?'留意这个音节的写法和长度。':'先重听第 '+(seg+1)+' 段，再改一次。'
@@ -138,8 +144,8 @@ function createStudio(halt){
   if(a==='answer'){get('.stResult').className='stResult';get('.stResult').innerHTML='<div lang="ja">'+jp(ex)+'</div>'+parts.map(p=>reading(p[0])).join('　');return}
   if(a.startsWith('unit'))say(+a.slice(4))
  })
- return function open(i,o,rate){
-  halt();index=i;parts=phraseData[i];word=o.w;ex=o.ex||o.e;meaning=o.zh||o.z;explain=phraseNotes[i-100]||detailedPredicate()
-  speed=rate||1;record=getRecord();mode='read';render();panel.showModal()
+ return function open(i,o,rate,phase='read'){
+  halt();heard=new Set();index=i;parts=phraseData[i];word=o.w;ex=o.ex||o.e;meaning=o.zh||o.z;explain=phraseNotes[i-100]||detailedPredicate()
+  speed=rate||1;record=getRecord();mode=phase==='write'?'write':'read';render();panel.showModal()
  }
 }

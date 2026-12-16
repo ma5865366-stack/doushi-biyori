@@ -35,19 +35,26 @@ globalThis.N5Notebook=(()=>{
  }
  function snapshot(){read();return validate(data)}
  function replace(raw){data=validate(raw);blocked=false;save();return !unsaved}
+ function report(id,phase,ok,retry=false,hint=false){
+  const mode={spelling:'拼写',dictation:'听写',meaning:'选义',reverse:'选词',recall:'默写',context:'语境'}[phase]
+  globalThis.BiyoriEvidence?.append({kind:'word',level:'N5',source:'n5',id,mode,exerciseId:id+'.'+phase.slice(0,8),
+    result:ok?'correct':'incorrect',ok,hint,independent:ok&&!retry&&!hint,repeat:retry,fresh:false,revealed:!ok,errorType:ok?'':phase==='dictation'?'听辨':'拼写'})
+ }
  function wrong(id,value,mode){
   if(!wordOK(id)||!modeOK(mode))return
   read()
   const t=new Date().toISOString(),entry=data[id]??={},prev=entry[mode]
   entry[mode]={count:Math.min(Number.MAX_SAFE_INTEGER,(prev?.count||0)+1),
    answer:String(value??'').trim().slice(0,256),firstAt:prev?.firstAt||t,lastAt:t,correctedAt:null}
-  save()
+  save();if(!blocked&&!unsaved)report(id,mode,false)
  }
- function pass(id,mode){
+ function pass(id,mode,hint=false){
   if(!wordOK(id)||!modeOK(mode))return
   read()
   const item=data[id]?.[mode]
-  if(item&&item.correctedAt===null){item.correctedAt=new Date().toISOString();save()}
+  const retry=!!item&&item.correctedAt===null
+  if(retry){item.correctedAt=new Date().toISOString();save()}
+  if(!blocked&&!unsaved)report(id,mode,true,retry,hint)
  }
  function add(parent,tag,text){
   const node=document.createElement(tag)

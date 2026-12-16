@@ -271,6 +271,45 @@
     }
     return out;
   }
+  // For hints only: a curated dictionary form may appear inflected in the
+  // visible text. Inspect the occurrence, not an arbitrary spelling shared
+  // with an unrelated word. Never generate grading alternatives here.
+  const inflections={
+    'う':'わない わなかった い います いました いません って った えば える おう われ わせ',
+    'く':'かない かなかった き きます きました きません いて いた って った けば ける けない けなかった けます けた こう かれ かせ',
+    'ぐ':'がない がなかった ぎ ぎます ぎました ぎません いで いだ げば げる げない げなかった げます げた ごう がれ がせ',
+    'す':'さない さなかった し します しました しません して した せば せる そう され させ',
+    'つ':'たない たなかった ち ちます ちました ちません って った てば てる とう たれ たせ',
+    'ぬ':'なない ななかった に にます にました にません んで んだ ねば ねる のう なれ なせ',
+    'ぶ':'ばない ばなかった び びます びました びません んで んだ べば べる べない べなかった べます べた ぼう ばれ ばせ',
+    'む':'まない まなかった み みます みました みません んで んだ めば める めない めなかった めます めた もう まれ ませ',
+    'る':'らない らなかった り ります りました りません って った れば れる ろう られ らせ ない なかった ます ました ません て た よう られる させ',
+    'い':'く くて かった ければ くない くなかった'
+  };
+  function authoredVisible(parts,entry){
+    const [word,kanaReading]=entry, w=fold(word), reading=fold(kanaReading);
+    for(const part of parts){
+      const line=fold(part);
+      if(tokenise(part).some(x=>fold(x)===w))return true;
+      const bounds=new Set([...(segment?[...segment.segment(part)].map(x=>x.index):[0]),line.length]);
+      if(kanji.test(w)&&w.length>=2&&[...bounds].some(i=>line.startsWith(w,i)&&bounds.has(i+w.length)))return true;
+      // Common honorific nouns such as お皿. The authored cue is still
+      // correct and a longer unrelated compound is not accepted.
+      const respectful='お'+w;
+      if(kanji.test(w)&&tokenise(part).some(x=>fold(x)===respectful))return true;
+      if(!kanji.test(w)||w.length<2||!inflections[w.at(-1)]||reading.at(-1)!==w.at(-1))continue;
+      const stem=w.slice(0,-1);
+      for(const pos of bounds){
+        if(!line.startsWith(stem,pos))continue;
+        const tail=line.slice(pos+stem.length);
+        if(tail.startsWith(w.at(-1))&&bounds.has(pos+w.length))return true;
+        if(inflections[w.at(-1)].split(' ').some(e=>tail.startsWith(e)&&(
+          pos+stem.length+e.length===line.length||bounds.has(pos+stem.length+e.length)||/^([、。]|な[いか]|れ[るた]|せ[るた])/.test(tail.slice(e.length))
+        )))return true;
+      }
+    }
+    return false;
+  }
   function knownWords(row,p){
     const parts=split(row);
     if(!parts)return null;
@@ -281,6 +320,17 @@
       const x=identify(token,'',p);
       if(x)words.push({token,...x});
       else if(/[\p{Script=Han}々]{2,}|[ァ-ヶ]{3,}/u.test(token))words.push({token,state:'unlisted',level:null});
+    }
+    for(const raw of Array.isArray(row.words)?row.words.slice(0,16):[]){
+      const a=lexicalItem(raw);
+      if(!a||!authoredVisible(parts,a))continue;
+      const k=fold(a[0]);
+      const t=identify(a[0],a[1],p);
+      const old=words.findIndex(x=>fold(x.word||x.token)===k);
+      if(old!==-1){words[old]={token:a[0],...(t||words[old]),gloss:a[2]};continue}
+      if(seen.has(k))continue;
+      seen.add(k);
+      words.push({token:a[0],...(t||{word:a[0],kana:a[1],level:null,state:'unlisted'}),gloss:a[2]});
     }
     return words;
   }
@@ -296,9 +346,15 @@
       if(b<0||b>cap||!short(row.scene,40))continue;
       const support=knownWords(row,p);
       if(!support)continue;
-      let known=0,familiar=0,review=0,unseen=0,advanced=0,newAbove=0,unknown=0;
+      let known=0,familiar=0,review=0,unseen=0,advanced=0,newAbove=0,unknown=0,load=0;
       for(const x of support){
-        if(x.level!==null&&x.level<4){advanced++;if(x.state==='unseen'||x.state==='review')newAbove++}
+        if(x.level!==null&&x.level<4){
+          advanced++;
+          // N2 may reuse a mastered N3 word; an unfamiliar N3 term
+          // should not push aside a simpler eligible foundation sentence.
+          const knownN3=level==='N2'&&x.level===3&&x.state==='mastered';
+          if(!knownN3&&x.state!=='mastered'){newAbove++;load+=x.level===3?1:2;}
+        }
         if(x.state==='mastered')known++;
         else if(x.state==='familiar')familiar++;
         else if(x.state==='review')review++;
@@ -309,8 +365,9 @@
       // Re-use known subjects and settings, not the same prompt. In the
       // foundation band prefer low passive vocabulary burden first; in
       // higher bands, do not let a long sentence win on sheer word count.
-      const payload=(known*9+familiar*6+review*1.5+nEasy*3-newAbove*(cap===0?7:3)-unknown*2)/n-
-        Math.max(0,newAbove-1)*3-Math.max(0,unseen-2)*0.8;
+      const currentBand=bands[b], foundational=currentBand==='foundation';
+      const payload=(known*10+familiar*5+review*1.5+nEasy*4-newAbove*(foundational?8:3)-unknown*3)/n-
+        Math.max(0,newAbove-1)*(foundational?5:2)-Math.max(0,unseen-2)*0.9-(foundational?load*2:0);
       items.push({row,i,used:recentSet.has(keyOf(row)),repeatScene:scenes.has(row.scene),pay:payload+Math.max(0,2-Math.abs(cap-b))*0.8-advanced*.15});
     }
     return items.sort((a,b)=>Number(a.used)-Number(b.used)||Number(a.repeatScene)-Number(b.repeatScene)||b.pay-a.pay||a.i-b.i).map(x=>x.row);
@@ -327,27 +384,31 @@
   }
   function hints(row,{id,level,limit=6,hidden=[]}={}){
     if(!validId(level,id)||!split(row))return [];
-    const p=model(),support=knownWords(row,p)||[],tokens=new Set(support.map(x=>fold(x.token)));
+    const p=model(),parts=split(row),support=knownWords(row,p)||[];
     const locked=hiddenTerms(row,hidden),answers=locked.filter(x=>x.length>=2);
     const out=[],seen=new Set();
-    const add=x=>{
-      const a=lexicalItem(x);if(!a||!tokens.has(fold(a[0]))||seen.has(fold(a[0])))return;
+    const add=(x,authored=false)=>{
+      const a=lexicalItem(x);if(!a||seen.has(fold(a[0])))return;
       const f=a.map(bare);
       if(locked.some(k=>f.some(s=>s&&s.includes(k)))||
         answers.some(k=>kanji.test(k)&&f.some(s=>kanji.test(s)&&k.includes(s))))return;
+      if(authored&&!authoredVisible(parts,a))return;
       const t=identify(a[0],a[1],p);
-      if(!t||t.level<4&&(row.band==='foundation'||['review','unseen'].includes(t.state)))return;
-      seen.add(fold(a[0]));out.push({a,st:t.state,level:t.level});
+      // Keep the specific sense supplied for the sentence. Don't fall back
+      // to an ambiguous multi-sense gloss for a word not curated here.
+      if(!authored&&(!t||/[；;、，]|\s[／/]\s/.test(a[2])))return;
+      seen.add(fold(a[0]));out.push({a,st:t?.state||'unlisted',level:t?.level||1,authored});
     };
-    if(Array.isArray(row.words))for(const a of row.words.slice(0,16))add(a);
-    for(const x of support)if(x.gloss)add([x.token,x.kana,x.gloss]);
-    const values={mastered:0,familiar:1,review:2,unseen:3};
-    out.sort((a,b)=>values[a.st]-values[b.st]||b.level-a.level);
+    if(Array.isArray(row.words))for(const a of row.words.slice(0,16))add(a,true);
+    for(const x of support)if(x.gloss&&parts.some(q=>tokenise(q).includes(x.token)))
+      add([x.token,x.kana,x.gloss]);
+    const values={unlisted:0,unseen:1,review:2,familiar:3,mastered:4};
+    out.sort((a,b)=>Number(b.authored)-Number(a.authored)||values[a.st]-values[b.st]||a.level-b.level);
     const result=[];
-    let novel=0;
-    for(const {a,st} of out){
+    let novelAdvanced=0;
+    for(const {a,st,level} of out){
       if(result.length>=Math.min(6,nat(limit)?limit:6))break;
-      if(st==='unseen'&&novel++>=1)continue;
+      if(level<4&&st!=='mastered'&&st!=='familiar'&&novelAdvanced++>=2)continue;
       result.push(a);
     }
     return result;

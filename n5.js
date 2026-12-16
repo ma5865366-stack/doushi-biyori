@@ -254,6 +254,7 @@ function bindRecognition(groups=globalThis.N5Groups){
  single.onclick=offer?()=>groups.recognize(id):null
  known.textContent='认识，下一词'
 }
+let n5Ready=false,dropCard
 function show(n){
  waitingWord=null;stop();id=n;locked=false;assisted=false;stats();remember();$('tips').textContent=volatile?'当前浏览器无法保存进度。':''
  if(n<0){
@@ -287,6 +288,11 @@ function show(n){
   link.href='bunpo.html#word/a'+n;link.textContent='搭配与语法 ›'
   const extras=document.createElement('div');extras.className='fcExtras'
   extras.append($('singleKnown'),link);$('stage').append(extras)
+ }
+ if(n5Ready)window.BiyoriResume?.mark('n5-card',{id:n})
+ if(mode){
+  dropCard=window.BiyoriResume?.bind($('answer'),'n5-card',{id:n},[g,n,filter,round.length],100)
+  if($('answer').value&&state(n)===2)assisted=true
  }
  queueWord()
  const el=$('rows').querySelector('.sel');if(el)$('rows').scrollTop=Math.max(0,el.offsetTop-95)
@@ -337,7 +343,8 @@ function grade(manual){
  if(manual)Spelling.cancel(el)
  if(!t){if(manual)fb.textContent='请先输入答案。';return}
  if(n5Accepts(w,el.value,k,a)){
-  globalThis.N5Notebook?.pass(id,'spelling')
+  globalThis.N5Notebook?.pass(id,'spelling',assisted)
+  dropCard?.()
   locked=true
   mark(assisted?2:1)
   const accepted=a&&targets[1]===t?a:k
@@ -386,7 +393,7 @@ for(const [key,delta] of [['prev',-1],['next',1]])$(key).onclick=()=>{
  round=[];show(a[(a.indexOf(id)+delta+a.length)%a.length])
 }
 let importAttempt=0
-$('settings').onclick=()=>{stop();importAttempt++;pending=null;$('status').textContent='';$('confirm').hidden=true;for(const k of ['ruby','trans','auto','autoWord','autoExample'])$(k).checked=!!prefs[k];$('rate').value=prefs.rate;$('sentenceRate').innerHTML=rateOptions();$('prefs').showModal();$('prefs').scrollTop=0}
+$('settings').onclick=()=>{stop();importAttempt++;pending=null;$('status').textContent='';$('confirm').hidden=true;for(const k of ['ruby','trans','auto','autoWord','autoExample'])$(k).checked=!!prefs[k];$('rate').value=prefs.rate;$('sentenceRate').innerHTML=rateOptions();PagesVoice.settings?.($('prefs'));$('prefs').showModal();$('prefs').scrollTop=0}
 $('prefs').onclose=()=>{importAttempt++;pending=null;const startWord=!prefs.autoWord&&$('autoWord').checked;const changeTrans=prefs.trans!==$('trans').checked;for(const k of ['ruby','trans','auto','autoWord','autoExample'])prefs[k]=$(k).checked;prefs.rate=+$('rate').value;prefs.sentenceRate=+$('sentenceRate').value;syncRate();remember();globalThis.N5Groups?.syncStudy(changeTrans);if(id<0)return;planNext()
  if(changeTrans)syncExampleTranslation()
  const exampleLine=document.querySelector('#stage .jp');if(exampleLine)exampleLine.innerHTML=sentenceMarkup(id)
@@ -458,3 +465,4 @@ document.addEventListener('visibilitychange',()=>{
  stats();speakVisibleWord()
 })
 restore(memo)
+n5Ready=true

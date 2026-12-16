@@ -31,12 +31,14 @@ const BiyoriHome = (() => {
   };
   function remember(id) {
     try {
-      if (id === 'verbs') localStorage.removeItem(key);
+      if (id === 'verbs'){localStorage.removeItem(key);window.BiyoriResume?.mark('verb-card')}
       else if (Object.hasOwn(routes, id)) localStorage.setItem(key, id);
     } catch { /* Optional navigation hint; study progress has its own error reporting. */ }
   }
   // A route choice is only a bookmark. No promises about a remote module's position.
   function target({quiz, session, pack, modes}) {
+    const actual=window.BiyoriResume?.target({quiz,session,modes},get());
+    if(actual)return actual;
     const pending = quiz?.items?.[quiz.idx];
     if (pending) return {
       line: (quiz.retry ? '错题重练' : modes[pending.mode]) + ' · 第 ' + (quiz.idx + 1) + ' / ' + quiz.items.length + ' 题',
@@ -63,12 +65,17 @@ const BiyoriHome = (() => {
     const date = (d.getMonth()+1) + ' 月 ' + d.getDate() + ' 日　星期' + '日一二三四五六'[d.getDay()];
     const next = target(context);
     const label = '继续今天的学习'+arrow;
+    let review='learning-center.html#review',count='';
+    try{
+      const rows=window.BiyoriDay?.timeline()?.due;
+      if(rows?.length){review=window.BiyoriDay.dueURL(rows[0]);count=' · '+rows.length}
+    }catch{}
     const primary = next.route||next.href
       ? '<a class="deskGo"'+(next.route?' data-desk="'+next.route+'"':'')+' href="'+(next.href||routes[next.route][1])+'">'+label+'</a>'
       : '<button class="deskGo" type="button" data-a="'+(next.action==='quiz'?'nav':next.action)+'" data-v="'+(next.action==='quiz'?'1':'')+'">'+label+'</button>';
     return `<div class="deskDate">${date}</div>
       <h1 lang="ja" id="deskTitle">${greeting}</h1>
-      <p>${next.line}</p>${primary}`;
+      <p>${next.line}</p>${primary}<a class="deskDue" href="${review}">今日待复习${count} ›</a>`;
   }
   function render(context) {
     return `<section class="desk" aria-labelledby="deskTitle">

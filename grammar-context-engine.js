@@ -324,12 +324,93 @@
   // answer or its reading. Comparison happens before HTML/ruby rendering.
   function hintSafe(c,answer,word,kana,readings=[]){
     const blocked=[c.answer,answer,c.ja].filter(Boolean)
-    return [word,kana].filter(Boolean).every(text=>blocked.every(x=>clean(text)!==clean(x)&&!spell(text,x,readings)))
+    return [word,kana].filter(Boolean).every(text=>blocked.every(x=>clean(text)!==clean(x)&&!match(c,text,x,x===c.answer?c.at:Math.max(0,c.ja.indexOf(x)),readings)))
   }
-  function spell(input,reference,readings=[]){
+  // A reading belongs to a particular occurrence. Never turn every 行 into
+  // an interchangeable い/おこな, or give 来 the dictionary reading in 来ない.
+  function readingsFor(c){
+    return root.BiyoriContextReadings?.lookup(c?.ja)||array(c?.readings);
+  }
+  // A failed static asset must not turn kana into a spelling penalty.
+  function readingMissing(c,reference=c?.ja){
+    return c?.origin==='bank'&&/[一-龯々]/.test(reference)&&!readingsFor(c).length;
+  }
+  function sliceReadings(text,readings,offset){
+    const end=offset+text.length;
+    const pairs=[];
+    for(const [word,ruby,at] of readings){
+      if(!Number.isSafeInteger(at)||at<offset||at+word.length>end||text.slice(at-offset,at-offset+word.length)!==word)continue;
+      pairs.push([word,ruby,at-offset]);
+    }
+    return pairs;
+  }
+  // These readings are legitimate for the *same spelling and sense*.
+  // Kana already printed in the reference (including all conjugation and
+  // particles) must still be present. No homophonous kanji are substituted.
+  const sameReading={
+    '私:わたし':['わたくし'],'明日:あした':['あす'],'明日:あす':['あした'],
+    '昨日:きのう':['さくじつ'],'昨夜:さくや':['ゆうべ'],'昨夜:ゆうべ':['さくや'],
+    '毎月:まいつき':['まいげつ'],'毎年:まいとし':['まいねん'],
+    '皆:みんな':['みな'],'二十歳:はたち':['にじゅっさい','にじっさい'],
+    '七時:しちじ':['ななじ'],'七時間:しちじかん':['ななじかん'],
+    '描:か':['えが'],'描:えが':['か'],'三階:さんがい':['さんかい'],'何階:なんがい':['なんかい'],
+    '故郷:こきょう':['ふるさと'],'日本:にほん':['にっぽん'],'得:う':['え']
+  };
+  function alignedSpell(got,reference,pairs){
+    const want=clean(reference),options=new Map();
+    function add(index,from,to){
+      if(!from||!to||from===to||!want.startsWith(from,index))return;
+      if(!options.has(index))options.set(index,[]);
+      options.get(index).push([from,to]);
+    }
+    for(const [word,reading,i] of root.BiyoriContextReadings?.atomic?.(pairs)||pairs){
+      const pos=clean(reference.slice(0,i)).length,a=clean(word),b=clean(reading);
+      if(!/^[ぁ-ゖー]+$/.test(b))continue;
+      add(pos,a,b);
+      for(const k of sameReading[word+':'+b]||[])add(pos,a,k);
+      if(word==='何'&&want.startsWith('何と',pos))add(pos,a,b==='なん'?'なに':'なん');
+      if(word==='七'&&want.startsWith('七時',pos))add(pos,a,b==='なな'?'しち':'なな');
+      if(word.includes('十')&&/(?:じゅっ|じっ)(?=[かきくけこさしすせそたちつてとぱぴぷぺぽ])/.test(b))
+        add(pos,a,b.replace(/じゅっ|じっ/,x=>x==='じゅっ'?'じっ':'じゅっ'));
+      // Common intentional kana spellings, unlike arbitrary same-sound words.
+      if(word==='友達')add(pos,a,'友だち');
+      if(word==='子供')add(pos,a,'子ども');
+    }
+    for(const [surface,ruby] of [['美味しい','おいしい'],['綺麗','きれい'],['出来る','できる'],['下さい','ください'],['子供','こども'],['子ども','こども'],['友達','ともだち'],['友だち','ともだち'],['子供','子ども'],['友達','友だち']]){
+      for(const [a,b] of [[surface,ruby],[ruby,surface]]){
+        for(let i=want.indexOf(a);i!==-1;i=want.indexOf(a,i+a.length))add(i,a,b);
+      }
+    }
+    const paths=Array.from({length:want.length+1},()=>new Set());paths[0].add(0);
+    for(let i=0;i<want.length;i++)for(const j of paths[i]){
+      if(got[j]===want[i])paths[i+1].add(j+1);
+      for(const [a,b] of options.get(i)||[])if(got.startsWith(b,j))paths[i+a.length].add(j+b.length);
+    }
+    return paths.at(-1).has(got.length);
+  }
+  function match(c,input,reference=c.ja,offset=0,legacy=[]){
+    if(c?.ja?.slice(offset,offset+reference.length)!==reference){
+      const alternative=root.BiyoriContextReadings?.lookup(reference);
+      if(alternative)return spell(input,reference,alternative,0);
+    }
+    const pairs=readingsFor(c);
+    return spell(input,reference,pairs.length?pairs:legacy,offset);
+  }
+  function spell(input,reference,readings=[],offset=0){
     const got=clean(input),want=clean(reference);
-    if(!got||!want)return false;
+    if(!got||!want||got.length>720||want.length>720)return false;
     if(got===want)return true;
+    const packed=root.BiyoriContextReadings?.lookup(reference);
+    const aligned=sliceReadings(reference,readings,offset);
+    // An exact sentence-specific alignment takes precedence over a phrase
+    // lookup, which in turn takes precedence over legacy dictionary cues.
+    if(aligned.length||packed){
+      const covered=aligned.reduce((n,[w])=>n+(w.match(/[一-龯々]/g)||[]).length,0);
+      if(aligned.length&&covered===(reference.match(/[一-龯々]/g)||[]).length)return alignedSpell(got,reference,aligned);
+      if(packed)return alignedSpell(got,reference,packed);
+    }
+    // Legacy lessons can supply pairs without offsets. This fallback is
+    // intentionally not used for the aligned banks above.
     const options=new Map(),add=(a,b)=>{if(!a||!b||a===b)return;if(!options.has(a[0]))options.set(a[0],[]);options.get(a[0]).push([a,b])};
     for(const [w,k] of [...baseReadings,...readings]){
       if(!w||!k||!/[一-龥々]/.test(w))continue;
@@ -352,7 +433,7 @@
       if(!fixed&&/いです[。！!?？]?$/.test(ref)&&!/(?:きれい|嫌い|いないでください)です[。！!?？]?$/.test(ref))
         forms.push(noEnd(ref).replace(/です$/,''));
       if(!fixed&&/^私は/.test(ref)&&c.id!=='wa'&&c.id!=='contrast')forms.push(ref.slice(2));
-      if(!forms.some(x=>spell(value,x,readings)))continue;
+      if(!forms.some(x=>match(c,value,x,ref===c.ja&&x===ref.slice(2)?2:0,readings)))continue;
       // Only an authored alternative at the exact approximation slot may
       // switch voicing. No other particle or surrounding text is relaxed.
       if(ref!==c.ja&&c.id==='about'&&/^[くぐ]らい$/.test(c.answer)&&c.at>=0&&
@@ -360,14 +441,17 @@
       if(ref!==c.ja&&((c.id==='gstate'&&!/は.+が.+/.test(clean(ref)))||(isParticle(c.answer)&&!clean(ref).includes(clean(c.answer)))))return 'translation';
       return 'ok';
     }
+    const order=root.BiyoriGrammarOrder?.judge(c,value,{readings});
+    if(order==='ok'||order==='wrong')return order;
     // A one-particle substitution in exactly this model is diagnosable.
     if(isParticle(c.answer)&&gap(c)){
       const g=gap(c),wrong=particleChoices[c.answer]||[];
-      if(wrong.some(v=>spell(value,g.head+v+g.tail,readings)))return 'wrong';
+      if(wrong.some(v=>match(c,value,g.head+v+g.tail,0,readings)))return 'wrong';
     }
     return 'compare';
   }
   const api=Object.freeze({bank,card,gap,forms,mixed,plan,valid,shuffle,judge,spell,annotated,hintSafe,clean,isParticle,
+    readingsFor,match,sliceReadings,readingMissing,
     recent,seen,emit,previous,exerciseId});
   root.BiyoriGrammarContext=api;
   if(typeof module==='object'&&module.exports)module.exports=api;

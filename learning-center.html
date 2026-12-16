@@ -7,7 +7,7 @@
   <title>今日小结｜動詞日和</title>
   <link rel="icon" href="logo.svg">
   <link rel="stylesheet" href="ui-design-tokens.css?v=6d80d049cb9a">
-  <link rel="stylesheet" href="learning-center.css">
+  <link rel="stylesheet" href="learning-center.css?v=e667aa7e370b">
 </head>
 <body>
   <header><a href="./"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>返回今日学习</a><span lang="ja">動詞日和</span></header>
@@ -15,12 +15,18 @@
     <div class="heading"><h1>今日小结</h1><time id="today"></time></div>
     <p id="status" role="status" hidden></p>
     <section class="sheet" aria-labelledby="todayTitle">
-      <h2 id="todayTitle">今天独立会了什么</h2>
+      <h2 id="todayTitle">今天独立答对了什么</h2>
       <p id="metric" class="metric">正在核对本机记录…</p>
       <ul id="examples"></ul>
       <p id="comparison"></p>
-      <p id="coverage">小结统计动词、进阶词汇和已接入的新版语法练习。N5 / N4 词汇及旧记录仍在原模块，未纳入每日对比。</p>
+      <dl id="todayStats" aria-label="今日题目与知识点"></dl>
+      <p id="moreStats"></p>
+      <p id="coverage">题数按提交统计；同一知识点每天只计一项。原题答对才算订正，换场景答对不会消掉原错题。</p>
       <div class="still"><span id="review"></span><a href="./" id="retry" hidden>再练一题 ›</a></div>
+      <details id="originals" hidden><summary id="originalCount">待订正的语法原题</summary>
+        <p>今天可以回练原题，不占首轮题量。明天换个场景，原题仍可主动复测。</p>
+        <ul id="corrections"></ul>
+      </details>
     </section>
     <section class="goal" aria-labelledby="goalTitle">
       <h2 id="goalTitle">离 N2 还有多远</h2>
@@ -37,10 +43,12 @@
       <p id="scope">本站学习进度，不是考试预测。语法自评不等于稳定掌握。</p>
     </section>
     <details id="backup">
-      <summary>统计范围与备份</summary>
-      <p>小结统计首页动词、进阶词汇和本版已接入的 N5 至 N2 语法独立作答。一天内同一项只计一次，辨认选择、自评、看过答案后的订正不算独立答对。答错后当天再答对计为订正。</p>
-      <p>“稳定掌握”另需跨三个不同日期，在未见语境中独立完成。今天独立答对，不代表已经长期记住。</p>
-      <p>数据只在本浏览器。旧进度请用<a href="bunpo.html#plan">学习计划备份</a>，N5 词汇分组和错题请在<a href="n5.html">N5 设置</a>导出。下方备份含首页动词、进阶词汇、N5 / N4 语法的小结记录及近期例句编号。不含 N3 / N2 的新语法作答记录、作答原文、题内草稿或音频。</p>
+      <summary>学习数据与备份</summary>
+      <div id="all-data"></div>
+      <details class="backup-legacy"><summary>统计说明与旧版单项备份</summary>
+      <p>统计有完整作答记录的首页动词、N5 至 N2 词汇和语法练习。未接入或没有题号的历史记录不会补猜。跳过、自评、待核对和仅看讲解不当成对错。独立题数只计每天首次未看提示、未见答案的独立通过；原题复测、对照重写单列。</p>
+      <p>“跨天新语境验证”仅指前一天或更早出错后，第一次在另一陌生场景独立答对。稳定掌握另需跨三个日期的陌生语境证据，不等于答对一次。待订正或到期按知识点去重，包含尚未订正的错题及已到期项目。</p>
+      <p>仍可使用<a href="bunpo.html#plan">学习计划备份</a>、<a href="n5.html">N5 设置</a>或下方小结导出。小结单项备份不含 N3 / N2 场景语法的独立作答和原课程进度。</p>
       <div class="controls">
         <button type="button" id="export">导出小结记录</button>
         <button type="button" id="import">导入并预览</button>
@@ -49,13 +57,16 @@
       <p id="preview" role="status"></p>
       <button type="button" id="merge" hidden>确认合并</button>
       <div id="upper-transfer"></div>
+      </details>
     </details>
     <noscript><p>请在浏览器启用 JavaScript 后查看本机进度。</p></noscript>
   </main>
   <script src="learning-catalog.js"></script>
-  <script src="learning-evidence.js"></script>
-  <script src="learning-day.js?v=501a276b5df7"></script>
-  <script src="learning-center.js?v=d4e1eb4d27a3"></script>
+  <script src="learning-evidence.js?v=61a92a675007"></script>
+  <script src="learning-day.js?v=1d134e1f5982"></script>
+  <script src="learning-center.js?v=9287ece6b63c"></script>
   <script defer src="./grammar-upper-transfer.js?v=109fadb46eb1"></script>
+  <script src="schedule.js"></script>
+  <script defer src="learning-backup.js?v=b75eb7a98b07"></script>
 </body>
 </html>

@@ -274,4 +274,4 @@ audio.ontimeupdate=()=>{$('elapsed').textContent=time(audio.ended?Math.max(1,Mat
 $('seek').oninput=e=>{clearTimeout(timer);if(isFinite(audio.duration))audio.currentTime=audio.duration*e.target.value/1000};
 audio.onended=()=>{showPlaying(false);if(mode===1&&!passed||mode===2&&i<decks[d].length-1&&!quiz)timer=setTimeout(()=>{if(mode===1&&!passed){audio.currentTime=0;start()}else if(mode===2&&!quiz)choose(i+1)},1300)};
 openTab(location.hash==='#challenge'?3:0);window.onhashchange=()=>openTab(location.hash==='#challenge'?3:0);
-</script></body></html>
+</script><script src="study-resume.js?v=b23879ee9037"></script><script src="listening-resume.js?v=9eb4634998a4"></script></body></html>

@@ -97,5 +97,33 @@ const Ten=(()=>{
   }
   return {html,bind,opts}
  }
- return {names,steps,choice,next,shuffle,guide,track,hint,scene,question,feedback}
+ // Audio may be unavailable on the train or blocked by the browser.
+ // Offer the context round without once counting an unheard word as right
+ // or wrong. Keep the exact remaining queue; completion still requires it.
+ function validDeferred(g){
+  return (!('unheard' in g)||(g.phase==='context'&&Array.isArray(g.unheard)&&g.unheard.length>0&&
+    g.unheard.length<=g.ids.length&&new Set(g.unheard).size===g.unheard.length&&g.unheard.every(i=>g.ids.includes(i))))&&
+    (!('contextDone' in g)||(g.phase==='dictation'&&g.contextDone===true))
+ }
+ function defer(g,save){
+  if(g.phase!=='dictation'||g.contextDone)return
+  const button=document.createElement('button')
+  button.id='groupDefer';button.type='button'
+  button.textContent='先练例句，稍后补听'
+  document.getElementById('groupForm').before(button)
+  button.onclick=()=>{
+   if(!button.isConnected||g.phase!=='dictation')return
+   save({...g,phase:'context',queue:shuffle(g.ids,g.queue[0]),unheard:g.queue.slice()})
+  }
+ }
+ function advance(g,last){
+  if(g.unheard){
+   const {unheard,...state}=g
+   return {...state,phase:'dictation',queue:unheard.slice(),contextDone:true}
+  }
+  const phase=next(g.phase)
+  if(g.contextDone||!phase)return null
+  return {...g,phase,queue:shuffle(g.ids,last)}
+ }
+ return {names,steps,choice,next,shuffle,guide,track,hint,scene,question,feedback,validDeferred,defer,advance}
 })()

@@ -12,7 +12,7 @@ const N4Groups=(()=>{
     (g.pick==null?g.ids.every(i=>!done.includes(i)):GroupPicker.valid(g.pick,t.n4Size,four.length,g.ids.length))&&
     Number.isInteger(g.cursor)&&g.cursor>=0&&g.cursor<g.ids.length&&Object.hasOwn(names,g.phase)&&
     [g.queue,g.missed].every(a=>listOK(a)&&a.every(id=>g.ids.includes(id)))&&
-    (g.phase==='study'?(!g.queue.length&&!g.missed.length):(g.queue.length&&g.cursor===g.ids.length-1)))
+    Ten.validDeferred(g)&&(g.phase==='study'?(!g.queue.length&&!g.missed.length):(g.queue.length&&g.cursor===g.ids.length-1)))
  }
  function write(patch){
   const next={...db,...patch}
@@ -24,6 +24,7 @@ const N4Groups=(()=>{
    saveUnion(next)
   }
   catch{alert('未能保存本次进度，请清理浏览器空间后重试。');return false}
+  if('n4Group' in patch&&!patch.n4Group)window.BiyoriResume?.clear('n4-group')
   db=next;return true
  }
  function begin(size,seed){
@@ -99,11 +100,15 @@ const N4Groups=(()=>{
   log.push({id,phase,mode:'词汇',type:'词汇',err:ok?null:id,raw:phase==='meaning'?w:phase==='context'?N4Scenes[+id.slice(1)][1]:clue(id),val:forgot?'':val,ans:w+'（'+k+'） · '+m,d,time:Date.now(),ok,why:names[phase]+(ok?'通过':forgot?' · 想不起来':Ten.choice(phase)?' · 词义或语境不符':' · 请对照词形和读音')})
   // A notebook correction updates only this phase's log. It must not
   // advance the active group or move an unlearned word into spaced review.
-  if(retryOnly)return write({v,log})?{ok,next:null}:undefined
+  if(retryOnly){
+   if(!write({v,log}))return
+   if(ok)window.BiyoriResume?.clear('n4-retry',{id,phase})
+   return {ok,next:null}
+  }
   let next={...g,queue,missed}
   if(!queue.length){
-   if(Ten.next(phase))next={...next,phase:Ten.next(phase),queue:Ten.shuffle(g.ids,id)}
-   else{
+   next=Ten.advance(next,id)
+   if(!next){
     for(const i of g.ids){
      v[i]={...v[i]}
      if(missed.includes(i))v[i].n=0
@@ -172,6 +177,8 @@ const N4Groups=(()=>{
   }
   const {phase,cursor,ids,queue}=g,study=phase==='study',hear=phase==='dictation'
   const id=study?ids[cursor]:queue[0],[w,k,m]=wordBank[id]
+  const token=retryOnly?'n4-retry':'n4-group',meta={id,phase}
+  window.BiyoriResume?.mark(token,meta)
   if(Ten.choice(phase)){
    const item=Ten.question(g,order,i=>phase==='reverse'?[...wordBank[i].slice(0,2),clue(i)]:wordBank[i])
    draw(null,'<div class="n4Sheet">'+item.html+'</div>')
@@ -201,8 +208,10 @@ const N4Groups=(()=>{
    <div class="n4Actions"><button type="button" class="n4Again" id="groupForget">想不起来</button><button class="main" id="groupCheck">检查</button></div></form>
    <div id="groupFeedback" role="status" aria-live="polite"></div></div></div>`
   draw(study?id:null,card)
+  let heard=false
+  if(hear&&!retryOnly)Ten.defer(g,next=>{if(g===db.n4Group&&write({n4Group:next}))show()})
   if(study||hear){
-   $('groupAudio').onclick=()=>study?playN4Card(id):speak(k,id)
+   $('groupAudio').onclick=()=>study?playN4Card(id):speak(k,id,false,false,false,()=>{heard=true})
    if(db.s.auto!==false)$('groupAudio').onclick()
   }
   if(study){
@@ -211,10 +220,13 @@ const N4Groups=(()=>{
    return
   }
   const el=$('groupInput'),fb=$('groupFeedback')
+  const drop=window.BiyoriResume?.bind(el,token,meta,[g.pick,ids,phase,id,queue.length,retryOnly],100)
   function answer(forgot,auto=false){
    if(el.readOnly||!el.isConnected)return
+   if(hear&&!heard){fb.textContent='还没播完读音，不记错。请播放后再作答。';return}
    if(!forgot&&!el.value.trim()){fb.textContent='请先输入答案。';return}
    const result=grade(g,el.value,forgot,undefined,retryOnly);if(!result)return
+   drop?.();$('groupDefer')?.remove()
    stop();N4View.update();N4View.listings()
    const {ok,next}=result
    el.readOnly=true;el.className=ok?'green':'red'

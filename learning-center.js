@@ -26,9 +26,30 @@
       return;
     }
     const {now,before,due,deferredCount}=data,count=now.independent.length;
+    const metrics=[
+      ['已作答',now.attempts,'题'],['首次独立答对',now.independentAnswers,'题'],['提示后答对',now.assisted,'题'],
+      ['答错',now.errors,'题'],['原题订正',now.corrected,'题'],['跨天新语境验证',now.verified,'题'],
+      ['累计稳定掌握',data.stable.length,'项'],['待订正或到期',data.remaining,'项']
+    ];
+    const table=$('todayStats');table.replaceChildren();
+    for(const [name,n,unit] of metrics){
+      const div=document.createElement('div'),term=document.createElement('dt'),value=document.createElement('dd');
+      term.textContent=name;value.textContent=n+' '+unit;div.append(term,value);table.append(div);
+    }
+    const extra=[now.reviewOnly?'熟悉题或对照练习 '+now.reviewOnly+' 题':'',now.skipped?'跳过 '+now.skipped+' 题':'',now.pendingCheck?'待核对 '+now.pendingCheck+' 题':''].filter(Boolean);
+    $('moreStats').textContent=extra.join(' · ');
+    const list=$('corrections');list.replaceChildren();
+    const retryGroup=$('originals');retryGroup.hidden=!data.corrections.length;
+    $('originalCount').textContent='待订正的语法原题 · '+data.corrections.length;
+    for(const entry of data.corrections){
+      const li=document.createElement('li'),a=document.createElement('a');
+      a.href=entry.href||'bunpo.html#wrong';
+      a.textContent=entry.level+' '+entry.name+' · '+entry.mode+' › '+(entry.source==='grammar-group'?'回到分组':entry.source==='legacy'?'打开错题本':'原题复测');
+      li.append(a);list.append(li);
+    }
     message(data.warning);
     $('metric').classList.toggle('empty',!count);
-    $('metric').textContent=count?'独立答对 '+count+' 项':
+    $('metric').textContent=count?'独立答对 '+count+' 项 · '+now.independentAnswers+' 题':
       now.attempts?'今天还没有独立答对的项目。':now.read?'今天已经认读过了，试着不看提示写一遍。':'今天还没有作答记录。';
     const examples=now.first.concat(now.independent.filter(x=>!now.first.includes(x))).slice(0,3);
     examples.forEach(x=>{
@@ -39,10 +60,10 @@
     const delta=count-before.independent.length;
     $('comparison').textContent=!before.attempts?'还没有昨天的作答记录。':!now.attempts?'昨天独立答对 '+before.independent.length+' 项。':
       '昨天独立答对 '+before.independent.length+' 项，今天'+(delta===0?'与昨天持平。':(delta>0?'多 ':'少 ')+Math.abs(delta)+' 项。');
-    const notes=[now.corrected?'已订正 '+now.corrected+' 项':'',due.length?'仍待复习 '+due.length+' 项':'',
+    const notes=[data.pendingCount?'待订正 '+data.pendingCount+' 题':'',now.corrected?'原题订正 '+now.corrected+' 题':'',due.length?'到期复习 '+due.length+' 项':'',
       deferredCount?deferredCount+' 项留到明天再练':''].filter(Boolean);
     $('review').textContent=notes.join(' · ')||'语法与进阶词汇暂无到期复习。';
-    if(due.length){$('retry').href=day.dueURL(due[0]);$('retry').hidden=false}
+    if(due.length){$('retry').href=day.dueURL(due[0]);$('retry').textContent=due[0].kind==='grammar'?'换个场景复习 ›':'再练一题 ›';$('retry').hidden=false}
   }
   if(!ev||!day){
     $('metric').textContent='小结组件没有完整加载。';
@@ -93,8 +114,9 @@
   if(location.hash==='#backup')$('backup').open=true;
   window.addEventListener('pageshow',paint);
   window.addEventListener('biyori:upper-merged',paint);
+  window.addEventListener('biyori:merged',paint);
   window.addEventListener('storage',e=>{
-    if(e.key===null||e.key==='biyori.advanced.v1'||e.key==='doushi-biyori:grammar-n32:standalone:1'||e.key?.startsWith('biyori.evidence.v1.')||e.key?.startsWith('biyori.grammar.upper.v1.')||e.key?.startsWith('biyori.grammar.defer.v1.'))paint();
+    if(e.key===null||e.key==='biyori.union.1'||e.key==='biyori.advanced.v1'||e.key==='doushi-biyori:grammar-n32:standalone:1'||e.key?.startsWith('biyori.evidence.v1.')||e.key?.startsWith('biyori.grammar.upper.v1.')||e.key?.startsWith('biyori.grammar.defer.v1.'))paint();
   });
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint()});
   paint();

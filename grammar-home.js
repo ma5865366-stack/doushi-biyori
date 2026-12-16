@@ -82,7 +82,7 @@ const GrammarHome=(()=>{
    const term=upper(fQuery),sets=new Map();
    for(const a of list){
     if(fLevel&&a.ch[0]!==fLevel||fStatus!==''&&state(a.id)!==Number(fStatus)||(fPriority==='retest'?!needsReview(a.id):fPriority&&tier(a.id)!==fPriority))continue;
-    if(term&&![a.name,a.mean,a.rule,a.ch,...a.examples.map(x=>x.ja)].some(x=>upper(x).includes(term)))continue;
+    if(term&&![a.name,a.mean,a.rule,a.ch,...SceneSingle.bank(a).flatMap(x=>[x.ja,x.zh,x.scene]),...a.examples.map(x=>x.ja)].some(x=>upper(x).includes(term)))continue;
     if(!sets.has(a.ch))sets.set(a.ch,[]);
     sets.get(a.ch).push(a);
    }

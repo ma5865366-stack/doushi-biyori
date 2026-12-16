@@ -301,7 +301,15 @@ if(typeof module!=='undefined'&&module.exports){
 }
 
 const $=id=>document.getElementById(id);
-const baseWords=window.ADVANCED_WORDS,media=window.AdvancedMedia;
+const baseWords=window.ADVANCED_WORDS;
+// This time-line needs a fixed 'now' landmark. Use the same study-only
+// painter for both the word card and its enlarged view; retain the original.
+const originalMedia=window.AdvancedMedia;
+const media=originalMedia&&Object.freeze({...originalMedia,art(w){
+  if(w?.w==='先々月')return '<div class="art advArt" aria-hidden="true" style="aspect-ratio:1"><img alt="例：现在是 5 月。沿箭头往前数两个月，到 3 月。" decoding="async" width="600" height="600" src="calendar-offset.svg"></div>';
+  return originalMedia.art(w);
+}});
+if(media)window.AdvancedMedia=media;
 const stage=$('stage');
 if(!Array.isArray(baseWords)||!baseWords.length||!baseWords.every((w,i)=>w.id===i&&text(w.w))||typeof Ten==='undefined'||typeof Spelling==='undefined'){
   stage.innerHTML='<div class="sheet panel">词库没有完整载入，请刷新重试。未更改学习进度。</div>';
@@ -384,6 +392,9 @@ compact.addEventListener?.('change',()=>{
 });
 const kinds={group:'分组学习',daily:'今日学习',review:'间隔复习',single:'单词练习',errors:'错题重练'};
 let raw=null,damaged=false,canonical=fresh(),p=laneView(canonical,lane,all),blocked='',slot='',view='browse',mode='card',id=0,filter='all',page=0,play=false;
+const readAutoKey='biyori.advanced.voice.v2';
+try{play=localStorage.getItem(readAutoKey)==='yes'}catch{}
+const persistAuto=()=>{try{localStorage.setItem(readAutoKey,play?'yes':'no')}catch{}};
 let roundToken=0,pageToken=0,soundToken=0,locked=false,playing=false,imported=null,groupSize=0,lastReady=null;
 function stopSound(){
   soundToken++;playing=false;media?.stop();
@@ -479,8 +490,13 @@ function sound(which='card'){
   media?.stop();
   const fail=(message,reason)=>{
     if(token!==soundToken)return;
-    const declinedAuto=reason==='local-voice-declined'&&play;
-    if(declinedAuto)play=false;
+    const declinedAuto=['local-voice-declined','local-voice-snoozed'].includes(reason)&&play;
+    if(declinedAuto){play=false;persistAuto()}
+    if(reason==='local-voice-snoozed'||reason==='local-voice-declined'){
+      playing=false;lastReady=false;
+      say(stage.dataset.phase==='dictation'?'未成功播放，不记错。可略过本词听写，或在设置中恢复语音提醒。':declinedAuto?'已暂停自动朗读，可在设置中恢复语音提醒。':'可在设置中恢复语音提醒。');
+      audioLabels();return;
+    }
     playing=false;lastReady=false;say(declinedAuto?'已关闭自动朗读。仍可点「听单词」或「听例句」。':message||'无法播放，请再试一次。');audioLabels();
   };
   if(!audible(which==='sentence'?undefined:w))return fail('暂时没有可用的日语声音，请检查设备语音。');
@@ -562,6 +578,7 @@ function openBrowse(i){
   if(scope&&index===null)$('group').value='';
   if(!ready(words[i]))mode='card';
   showList(false,true);
+  window.BiyoriResume?.mark('adv',{lane,id,phase:mode,slot:'browse'});
   draw();
   return true;
 }
@@ -644,7 +661,8 @@ function bindAudio(){
 function attachArtViewer(w){
   const figure=stage.querySelector('.entry .advArt');
   const img=figure?.querySelector('img');
-  if(!img||!img.getAttribute('src')?.startsWith('vocab-action/'))return;
+  if(!img||!(img.getAttribute('src')?.startsWith('vocab-action/')||
+    w.w==='先々月'&&img.getAttribute('src')==='calendar-offset.svg'))return;
   figure.removeAttribute('aria-hidden');
   const zoom=document.createElement('button');
   zoom.type='button';zoom.className='zoomArt';
@@ -689,8 +707,13 @@ function transfer(i){
     '<form id="spell" autocomplete="off"><label for="answer">日语单词或假名</label><input lang="ja" id="answer" maxlength="100" placeholder="输入日语" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><button id="check" class="main" type="submit">检查</button></form>'+
     actions(btn('hintTransfer','看首音'),btn('skip','想不起来'))+'<div id="feedback" role="status" aria-live="polite"></div></div>';
   const field=$('answer'),turn=roundToken;
-  let hint=false;
-  on('hintTransfer',()=>{hint=true;$('hintTransfer').disabled=true;say('开头读作「'+Array.from(w.k)[0]+'」 · '+w.pos+'，这题不计独立答对。')});
+  const prior=window.BiyoriResume?.current('transfer');
+  let hint=prior?.lane===lane&&prior?.id===i&&prior?.sub==='hint';
+  const meta={id:i,lane,sub:hint?'hint':'open'};
+  window.BiyoriResume?.mark('transfer',meta);
+  const drop=window.BiyoriResume?.bind(field,'transfer',meta,[i,row.key,row.correction],100);
+  on('hintTransfer',()=>{hint=true;meta.sub='hint';window.BiyoriResume?.mark('transfer',meta);$('hintTransfer').disabled=true;say('开头读作「'+Array.from(w.k)[0]+'」 · '+w.pos+'，这题不计独立答对。')});
+  if(hint)$('hintTransfer').click();
   function checkTransfer(skip=false){
     if(blocked||locked||turn!==roundToken||!field.isConnected||Spelling.busy(field)||$('prefs').open)return;
     const input=field.value.trim();
@@ -700,6 +723,7 @@ function transfer(i){
     const saved=evidence.append({kind:'word',level,id:i,exerciseId:row.key,source:'transfer',mode:row.mode,
       result:skip?'skip':ok?'correct':'incorrect',ok,independent:ok&&!hint&&!row.correction,fresh:row.fresh&&!hint,
       repeat:!row.fresh,hint,revealed:!ok,errorType:ok?'':row.mode==='搭配'?'搭配':'语境'});
+    if(saved){drop?.();window.BiyoriResume?.clear('transfer',{id:i,lane})}
     $('skip').hidden=$('hintTransfer').hidden=true;field.readOnly=true;$('check').disabled=true;say('');
     field.classList.add(ok?'ok':'wrong');
     const message=ok?row.correction?'已订正，不计独立答对':hint?'提示后答对':row.fresh?'独立答对':'原题答对':'对照完整用法，再试一次';
@@ -731,7 +755,9 @@ function study(head,w,r){
   }});
   if(play&&ready(w))sound();
 }
+let dropAdv;
 function draw(){
+  dropAdv=null;
   const r=slot?p[slot]:null;
   if(slot&&!r){home();return}
   if(r)id=r.queue[0];
@@ -759,6 +785,7 @@ function draw(){
     }
   }
   stage.dataset.phase=phase;
+  if(r)window.BiyoriResume?.mark('adv',{lane,id,phase,slot});
   if(phase==='study')study(head,w,r);
   else quiz(head,w,phase,r);
   on('pause',home);
@@ -781,6 +808,8 @@ function quiz(head,w,phase,r){
   for(const b of stage.querySelectorAll('[data-choice]'))b.onclick=()=>{if(b.isConnected)submit(+b.dataset.choice===id,b.textContent,b)};
   if(!choice){
     const field=$('answer');
+    const meta={lane,id,phase:r?phase:mode,slot:r?slot:'browse'};
+    dropAdv=window.BiyoriResume?.bind(field,'adv',meta,[lane,meta.slot,id,phase,r?.queue.length,r?.ids],100);
     $('spell').onsubmit=e=>{
       e.preventDefault();
       Spelling.submit(field,()=>{
@@ -811,6 +840,7 @@ function skipAudio(){
       q[slot]=null;
     }
   }))return;
+  dropAdv?.();
   if(p[slot])draw();else finish({...r,audio:r.audio.filter(i=>i!==id)});
   say('该词未参加听写，不记为听写通过。');
 }
@@ -826,6 +856,8 @@ function submit(ok,input,selected){
     if(r)grade(q,slot,ok,input,Ten.shuffle);
     else record(q,id,phase,ok,input,new Date());
   }))return;
+  dropAdv?.();
+  if(r&&!p[slot])window.BiyoriResume?.clear('adv',{lane,slot});
   wordResult(w,phase,ok,!!input,retry);
   stats();
   if(phase==='study'){
@@ -864,6 +896,7 @@ function submit(ok,input,selected){
   if(ok&&p.auto&&!done&&!lastInView)Spelling.proceed($('after'),()=>generation===pageToken&&turn===roundToken&&!blocked&&!playing&&!$('prefs').open&&p.auto);
 }
 function finish(r){
+  window.BiyoriResume?.clear('adv',{lane,slot});
   const complete=r.kind!=='single'&&r.kind!=='errors';
   const next=complete?[...new Set(r.ids.map(i=>p.cards[i]?.due))].sort()[0]:null;
   panel('本组完成','<p>'+kinds[r.kind]+' · '+r.ids.length+' 词全部完成，'+r.missed.length+' 词曾重练。</p>'+
@@ -962,6 +995,7 @@ function prefs(){
   for(const k of ['auto','chain','trans'])$(k).checked=p[k];
   $('goalStatus').hidden=true;
   $('goal').value=p.goal;$('speed').value=p.speed;audioLabels();
+  window.PagesVoice?.settings?.($('prefs'));
   $('prefs').showModal();$('prefs').scrollTop=0;
 }
 for(const k of ['auto','chain','trans','speed','goal'])$(k).onchange=()=>{
@@ -1007,7 +1041,7 @@ on('openNotebook',()=>notebook());on('single',()=>start('drill',[id],'single'));
 on('prev',()=>shift(-1));on('next',()=>shift(1));
 on('enableSpeech',()=>{
   if(!audible(words[id])&&!play)return prefs();
-  play=!play;
+  play=!play;persistAuto();
   if(play)sound();else{stopSound();say('已关闭自动朗读。')}
   audioLabels();
 });
@@ -1018,7 +1052,9 @@ $('group').onchange=()=>{
 };
 $('modes').onclick=e=>{
   const b=e.target.closest('[data-mode]');if(!b||b.disabled||mode===b.dataset.mode)return;
-  mode=b.dataset.mode;draw();revealStage();
+  mode=b.dataset.mode;
+  window.BiyoriResume?.mark('adv',{lane,id,phase:mode,slot:'browse'});
+  draw();revealStage();
 };
 $('filters').innerHTML=Object.entries(filterNames).filter(([k])=>k!=='pending'||all.length!==pool.length).map(([k,s])=>'<button data-filter="'+k+'" aria-pressed="'+(k===filter)+'">'+s+'</button>').join('');
 $('filters').onclick=e=>{
@@ -1056,6 +1092,12 @@ on('earlier',()=>{page--;list()});on('later',()=>{page++;list()});
 $('goal').max=String(all.length);
 id=p.last;
 const params=new URLSearchParams(location.search),fromDaily=params.get('continue'),reviewId=params.get('transfer');
+if(!blocked&&window.BiyoriResume?.requested('adv')){
+  const x=window.BiyoriResume.current('adv');
+  if(x?.lane===lane&&x.slot==='browse'&&position.has(x.id)&&['card','spell'].includes(x.phase)){
+    id=x.id;mode=x.phase;
+  }
+}
 if(!blocked&&slots.includes(fromDaily)&&p[fromDaily])resume(fromDaily);
 else if(reviewId===null||!/^\d{1,4}$/.test(reviewId)||!transfer(Number(reviewId))){
   draw();

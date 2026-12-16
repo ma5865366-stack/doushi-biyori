@@ -5,8 +5,8 @@
   const catalog = window.BiyoriLearningCatalog;
   const prefix = 'biyori.evidence.v1.', contextPrefix = 'biyori.grammar.context.v1.';
   const app = 'biyori.learning-evidence', version = 1;
-  const sources = ['studio','grammar-group','advanced','transfer','verbs'];
-  const modes = ['认读','选义','选词','拼写','默写','听写','语境','搭配','应用','识别','填空','排序','造句','纠错','接续','辨析','中译日','日译中','对话','短文','翻译','练习','变形','分类'];
+  const sources = ['studio','grammar-group','advanced','transfer','verbs','legacy','n5'];
+  const modes = ['认读','选义','选词','拼写','默写','听写','语境','搭配','应用','识别','填空','排序','造句','纠错','接续','辨析','中译日','日译中','对话','短文','翻译','练习','变形','分类','阅读'];
   const results = ['read','correct','incorrect','skip','reveal','self'];
   const errors = ['','助词','语序','变形','接续','辨义','造句','拼写','时态','自他动词','听辨','选词','搭配','语境'];
   const intervals = [1,3,7,14,30];
@@ -52,10 +52,10 @@
     check(Number.isSafeInteger(at)&&at>=Date.UTC(2015,0,1)&&at<=Date.now()+86400000);
     const shift=at-Date.parse(day);
     check(shift>=-14*3600000&&shift<=36*3600000);
-    const grammar=s<2,verb=sources[s]==='verbs';
-    check(grammar?validGrammar(id):verb?index(id,catalog.verbs):validWord(id));
+    const grammar=s<2||sources[s]==='legacy',verb=sources[s]==='verbs',baseWord=sources[s]==='n5';
+    check(grammar?validGrammar(id):verb?index(id,catalog.verbs):baseWord?index(id,catalog.n5):validWord(id));
     check(typeof suffix==='string'&&/^[a-z0-9]{1,8}$/.test(suffix));
-    const kind=grammar?'grammar':verb?'verb':'word',level=grammar?catalog.grammar[id][0]:verb?catalog.verbs[id][0]:levelFor(id);
+    const kind=grammar?'grammar':verb?'verb':'word',level=grammar?catalog.grammar[id][0]:verb?catalog.verbs[id][0]:baseWord?'N5':levelFor(id);
     return {at,day,seq,kind,level,id,source:sources[s],exerciseId:id+'.'+suffix,mode:modes[m],result:results[r],errorType:errors[err],
       independent:!!(flags&1),fresh:!!(flags&2),hint:!!(flags&4),revealed:!!(flags&8),repeat:!!(flags&16)};
   }
@@ -146,68 +146,92 @@
     }
   }
 
-  function summarize(events,today){
+  // A mistake belongs to a particular exercise and task, not to its whole
+  // grammar point. Even a correct answer with the same mode in another
+  // context is evidence of work, never a correction of this question.
+  const ticket=e=>[e.kind,e.level,e.id,e.source,e.mode,e.exerciseId].join('/');
+  const miss=e=>e.result==='incorrect'||e.result==='skip';
+  function summarize(events,today=ymd()){
     if(!events?.length)return null;
-    const last=events.at(-1),seen=new Set(),independentDays=new Set(),independentModes=new Set(),recentIds=[];
-    let stage=0,dueAt='',skill=0,failed=null,lastErrorType='',lastIndependent='',lastFailure='';
+    const last=events.at(-1),grammar=last.kind==='grammar',seen=new Set(),pending=new Map(),independentDays=new Set(),independentModes=new Set(),recentIds=[];
+    let stage=0,dueAt='',skill=0,lastErrorType='',lastIndependent='',lastFailure='',lastAttempt=null,anchor='',lastWeak='';
     let firstCorrect=0,assisted=0,corrections=0,repeats=0,novelCorrect=0,errors=0,attempts=0;
+    // 1/3/7/14/30 are checkpoints from the last difficult day, not
+    // successive gaps (which would postpone the last test until day 55).
+    function restart(day){anchor=day;stage=1;dueAt=plus(day,1)}
+    function advance(day){
+      if(!stage||!anchor){restart(day);return}
+      if(day<dueAt)return;
+      const next=intervals[intervals.indexOf(stage)+1];
+      if(!next){stage=30;anchor=day;dueAt=plus(day,30);return}
+      // A late learner is not handed multiple overdue tests on one day.
+      const ordinary=plus(anchor,next);
+      if(ordinary<=day)anchor=plus(day,-stage);
+      stage=next;dueAt=plus(anchor,next);
+    }
     for(const e of events){
-      const {day,result,exerciseId,mode,source}=e;
+      const {day,result,exerciseId,mode,source}=e,k=ticket(e);
       const first=!seen.has(exerciseId);
       seen.add(exerciseId);
       const at=recentIds.indexOf(exerciseId);if(at>=0)recentIds.splice(at,1);
       recentIds.push(exerciseId);if(recentIds.length>24)recentIds.shift();
       skill=Math.max(skill,1);
       if(result==='read')continue;
-      if(result==='incorrect'||result==='skip'){
-        attempts++;errors++;failed=e;lastFailure=day;lastErrorType=e.errorType||'';
-        independentDays.clear();independentModes.clear();lastIndependent='';stage=0;dueAt=day;skill=1;continue;
-      }
-      if(result!=='correct')continue; // reveal and self-rating can never upgrade mastery
-      attempts++;
-      const helped=e.hint||e.revealed;
-      const correction=!!failed&&(failed.exerciseId===exerciseId||failed.mode===mode);
-      if(correction){
-        corrections++;failed=null;stage=1;dueAt=plus(day,1);
+      if(miss(e)){
+        attempts++;if(result==='incorrect')errors++;
+        pending.set(k,e);lastFailure=day;lastWeak=day;lastErrorType=e.errorType||'';lastAttempt=e;
+        independentDays.clear();independentModes.clear();lastIndependent='';skill=1;
+        if(grammar)restart(day);else{stage=0;dueAt=day}
         continue;
       }
+      if(result!=='correct')continue; // A natural alternative awaiting review is neutral.
+      attempts++;
+      const helped=e.hint||e.revealed;
+      if(pending.has(k)){
+        if(pending.get(k).result==='incorrect')corrections++;
+        pending.delete(k);
+        // An optional rewrite does not consume the next day's fresh review.
+        if(!grammar&&!pending.size){stage=1;dueAt=plus(day,1)}
+        continue;
+      }
+      lastAttempt=e;
       if(helped){
         assisted++;
-        // A hinted review is still work. Do not trap the learner on a due
-        // item forever, or promote an answer demonstrated with assistance.
-        if(!failed&&dueAt&&dueAt<=day){stage=1;dueAt=plus(day,1)}
+        if(grammar){lastWeak=day;restart(day)}
+        else if(!pending.size&&dueAt&&dueAt<=day){stage=1;dueAt=plus(day,1)}
         continue;
       }
       if(!first||e.repeat)repeats++;else firstCorrect++;
-      if(failed)continue;
+      if(!grammar&&pending.size)continue;
       const productive=productiveModes.has(mode);
-      const independent=e.independent&&!e.repeat&&!helped&&day!==lastFailure;
-      // One unaided success can be shown in today's report, but does not
-      // yet demonstrate proficiency in more than one kind of production.
-      const grammar=e.kind==='grammar';
+      const independent=e.independent&&!e.repeat&&day!==lastFailure;
       if(independent&&(grammar?grammarProficiencyModes.has(mode):productive))independentModes.add(mode);
       const proficient=independentModes.size>=2&&(!grammar||independentModes.has('造句'));
       skill=Math.max(skill,proficient?3:2);
-      // Mode changes alone are not new contexts. A reveal, an earlier mistake,
-      // or the same ID on another day cannot count as unfamiliar production.
-      if(independent&&e.fresh&&first&&productive&&(e.kind==='grammar'||source==='transfer')){
+      if(independent&&e.fresh&&first&&productive&&(grammar||source==='transfer')){
         independentDays.add(day);novelCorrect++;
-        if(independentDays.size>=3)skill=4;
+        if(independentDays.size>=3&&(!grammar||proficient))skill=4;
       }
-      const eligible=e.kind==='grammar'||source==='transfer'||mode==='语境';
+      if(grammar){
+        if(lastWeak!==day&&lastIndependent!==day&&(!dueAt||dueAt<=day)){
+          advance(day);lastIndependent=day;
+        }
+        continue;
+      }
+      const eligible=source==='transfer'||mode==='语境';
       if(!eligible||lastIndependent===day||dueAt&&dueAt>day)continue;
-      // Completed repeats can schedule the next visit, but never
-      // count as a new independent day.
-      if(!stage||independent||source==='transfer'||e.kind==='grammar'&&e.repeat){
+      if(!stage||independent||source==='transfer'){
         stage=intervals[Math.min(intervals.length-1,intervals.indexOf(stage)+1)];
         dueAt=plus(day,stage);lastIndependent=day;
       }
     }
-    const current=failed||last;
+    const unresolved=Array.from(pending.values()).map(e=>({id:e.id,kind:e.kind,level:e.level,mode:e.mode,
+      exerciseId:e.exerciseId,day:e.day,source:e.source,at:e.at,result:e.result}));
+    const current=unresolved.at(-1)||lastAttempt||last;
     return {id:last.id,kind:last.kind,level:last.level,day:last.day,lastAt:last.at,
-      stage,dueAt,due:!!dueAt&&dueAt<=today,needsCorrection:!!failed,mastery:stages[failed?5:skill],
-      lastExerciseId:current.exerciseId,lastMode:current.mode,lastErrorType,recentIds,
-      independentDays:independentDays.size,firstCorrect,assisted,corrections,repeats,novelCorrect,errors,attempts};
+      stage,dueAt,due:!!dueAt&&dueAt<=today,needsCorrection:!!pending.size,mastery:stages[pending.size?5:skill],
+      lastExerciseId:current.exerciseId,lastMode:current.mode,lastReviewMode:lastAttempt?.mode,lastErrorType,recentIds,
+      lastFailure,unresolved,independentDays:independentDays.size,firstCorrect,assisted,corrections,repeats,novelCorrect,errors,attempts};
   }
   function get(kind,level,id){
     try{
@@ -216,7 +240,7 @@
       if(!store.groups.has(key))return null;
       if(!store.statuses.has(key))store.statuses.set(key,summarize(store.groups.get(key),today));
       const row=store.statuses.get(key);
-      return {...row,recentIds:row.recentIds.slice()};
+      return {...row,recentIds:row.recentIds.slice(),unresolved:row.unresolved.map(x=>({...x}))};
     }catch{warn('暂时无法读取本机学习统计。请检查浏览器的本地存储设置。');return null}
   }
   function list(kind,level){
@@ -341,7 +365,7 @@
       cached=writer=null;changed();
       return {added,changedContexts};
     };
-    return {...info,added,changedContexts,apply};
+    return {...info,added,changedContexts,apply,writes:writes.map(x=>({...x}))};
   }
   window.addEventListener('storage',e=>{
     if(e.key===null||e.key?.startsWith(prefix)){cached=null;changed()}
@@ -349,6 +373,7 @@
   });
   window.addEventListener('pageshow',()=>{cached=lexicon=null});
   window.addEventListener('biyori:study',e=>append(e.detail));
-  window.BiyoriEvidence=Object.freeze({append,get,list,history,snapshot,preview,inspect,affinity,
+  window.BiyoriEvidence=Object.freeze({append,get,list,history,snapshot,preview,inspect,affinity,ticket,summarize,
+    invalidate(){cached=lexicon=writer=null;changed()},
     levelFor,ymd,plus,get warning(){return lastWarning},get revision(){return revision}});
 })();

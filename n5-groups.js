@@ -13,7 +13,7 @@ globalThis.N5Groups=(()=>{
        !GroupPicker.valid(s.pick,raw.size,673,s.ids.length)||s.ids.some(i=>Math.floor(i/raw.size)+1!==s.pick))||
       ![...s.queue,...s.missed].every(i=>s.ids.includes(i))||![...Ten.steps,'ready'].includes(s.phase)||
       !Number.isInteger(s.cursor)||s.cursor<0||s.cursor>=s.ids.length||
-      (Ten.steps.slice(1).includes(s.phase)!==!!s.queue.length))throw Error('N5 分组数据无效');
+      !Ten.validDeferred(s)||(Ten.steps.slice(1).includes(s.phase)!==!!s.queue.length))throw Error('N5 分组数据无效');
   }else if(s!==null)throw Error('N5 分组数据无效');
   return JSON.parse(JSON.stringify({size:raw.size,done:raw.done,active:s}));
  }
@@ -40,6 +40,7 @@ globalThis.N5Groups=(()=>{
    const warning='未能保存分组，本次未推进。请腾出浏览器空间后重试。'
    $(dlg.hidden?'tips':'groupTip').textContent=warning;return false
   }
+  if(!next.active)window.BiyoriResume?.clear('n5-group');
   data=next;$('groupTip').textContent='';refreshButton();return true;
  }
  function restore(raw){
@@ -68,11 +69,11 @@ globalThis.N5Groups=(()=>{
   if(begin(10,i))show()
  }
  function grade(s,ok){
-  const next={...s,queue:s.queue.slice(),missed:s.missed.slice()}
+  let next={...s,queue:s.queue.slice(),missed:s.missed.slice()}
   const i=next.queue.shift();
   if(!ok){next.queue.push(i);if(!next.missed.includes(i))next.missed.push(i)}
   if(!next.queue.length){
-   next.phase=Ten.next(next.phase)||'ready';if(next.phase!=='ready')next.queue=Ten.shuffle(next.ids,i);
+   next=Ten.advance(next,i)||{...next,phase:'ready'};if(next.phase==='ready')delete next.contextDone;
   }
   if(!save({...data,active:next}))return false
   Object.assign(s,next);return true
@@ -149,6 +150,8 @@ globalThis.N5Groups=(()=>{
  }
  function render(a,retryOnly=false){
   if(!a)return setup();
+  const token=retryOnly?'n5-retry':'n5-group',meta={id:a.phase==='study'?a.ids[a.cursor]:a.queue[0],phase:a.phase};
+  if(a.phase!=='ready')window.BiyoriResume?.mark(token,meta);
   const switchGroup=$('changeN5Group')
   if(switchGroup){
    switchGroup.hidden=retryOnly||a.phase==='ready'
@@ -187,8 +190,8 @@ globalThis.N5Groups=(()=>{
   function record(ok,val){
    if(!retryOnly&&(a!==data.active||a.phase!==phase||a.queue[0]!==i||!sameSave()||!grade(a,ok)))return false
    if(ok){
-    globalThis.N5Notebook?.pass(i,phase)
-    if(retryOnly)syncNotebookSpelling(i,phase,val)
+    globalThis.N5Notebook?.pass(i,phase,phase==='spelling')
+    if(retryOnly){window.BiyoriResume?.clear(token,meta);syncNotebookSpelling(i,phase,val)}
    }
    else globalThis.N5Notebook?.wrong(i,val,phase);
    return true
@@ -214,14 +217,23 @@ globalThis.N5Groups=(()=>{
    return
   }
   page((retryOnly?'错题复练 · ':'')+Ten.names[phase],Ten.track(phase)+(retryOnly?'':'<p>本组 '+a.ids.length+' 词 · 本轮还剩 '+a.queue.length+' 词</p>')+(!hear?'<div class="clue"><h3>'+esc(z)+'</h3>'+(phase==='spelling'?Ten.hint(k):'')+'</div>':'<p>听读音写日语，同音词请用假名。</p><button id="groupAudio">播放单词</button>')+'<form id="groupForm"><input id="groupInput" lang="ja" aria-label="本组答案" placeholder="输入假名或日语写法" maxlength="100" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off"><button id="groupCheck" class="main">检查</button></form><button id="groupForget">想不起来</button><div id="groupFeedback" role="status" aria-live="polite"></div>');
-  if(hear)bindSound(i,true);
+  let heard=false;
+  if(hear){
+   const b=$('groupAudio');
+   b.onclick=()=>play(b,clip(i),'word',()=>{heard=true});
+   if(!retryOnly)Ten.defer(a,next=>{if(a===data.active&&sameSave()&&save({...data,active:next}))show()});
+   if(prefs.autoWord)b.onclick();
+  }
   const el=$('groupInput');shown=el;
+  const drop=window.BiyoriResume?.bind(el,token,meta,[a.pick,a.ids,phase,i,a.queue.length,retryOnly],100);
   function answer(forgot=false,auto=false){
    if(shown!==el||el.readOnly||Spelling.busy(el))return;
    const val=el.value,fb=$('groupFeedback');
+   if(hear&&!heard){fb.textContent='还没播完读音，不记错。请播放后再作答。';return}
    if(!forgot&&!Spelling.kana(val)){fb.textContent='请先输入答案。';return}
    const ok=!forgot&&n5Accepts(w,val,k,hear?null:alt);
    if(!record(ok,forgot?'':val))return;
+   drop?.();$('groupDefer')?.remove();
    if(a.phase==='ready'&&!auto)return show();
    stop();el.readOnly=true;el.className=ok?'ok':'wrong';$('groupCheck').hidden=$('groupForget').hidden=true;
    fb.className=ok?'ok':'wrong';
@@ -244,5 +256,10 @@ globalThis.N5Groups=(()=>{
  window.addEventListener('storage',e=>{if(e.key===storage&&dlg.hidden){try{data=read();loadFailed=false;refreshButton()}catch{loadFailed=true}}});
  refreshButton();
 
+ if(!loadFailed&&window.BiyoriResume?.requested('n5-group')&&data.active)show();
+ if(window.BiyoriResume?.requested('n5-retry')){
+  const pos=window.BiyoriResume.current('n5-retry');
+  if(pos&&globalThis.N5Notebook?.snapshot()?.[pos.id]?.[pos.phase]?.correctedAt===null)retry(pos.id,pos.phase);
+ }
  return {snapshot:()=>JSON.parse(JSON.stringify(data)),validate,restore,canStart,recognize,retry,close,syncStudy};
 })();
