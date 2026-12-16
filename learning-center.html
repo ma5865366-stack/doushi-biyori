@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#faf7f0">
+  <title>今日小结｜動詞日和</title>
+  <link rel="icon" href="logo.svg">
+  <link rel="stylesheet" href="ui-design-tokens.css?v=6d80d049cb9a">
+  <link rel="stylesheet" href="learning-center.css">
+</head>
+<body>
+  <header><a href="./"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>返回今日学习</a><span lang="ja">動詞日和</span></header>
+  <main>
+    <div class="heading"><h1>今日小结</h1><time id="today"></time></div>
+    <p id="status" role="status" hidden></p>
+    <section class="sheet" aria-labelledby="todayTitle">
+      <h2 id="todayTitle">今天独立会了什么</h2>
+      <p id="metric" class="metric">正在核对本机记录…</p>
+      <ul id="examples"></ul>
+      <p id="comparison"></p>
+      <p id="coverage">小结统计动词、进阶词汇和已接入的新版语法练习。N5 / N4 词汇及旧记录仍在原模块，未纳入每日对比。</p>
+      <div class="still"><span id="review"></span><a href="./" id="retry" hidden>再练一题 ›</a></div>
+    </section>
+    <section class="goal" aria-labelledby="goalTitle">
+      <h2 id="goalTitle">离 N2 还有多远</h2>
+      <div class="track">
+        <div><a href="advanced.html?level=n2">N2 词汇</a><span id="wordsValue"></span></div>
+        <progress id="words" aria-label="N2 已通过的可练词条"></progress>
+        <small id="wordsLeft"></small>
+      </div>
+      <div class="track">
+        <div><a href="grammar-n32.html#n2">N2 语法</a><span id="grammarValue"></span></div>
+        <progress id="grammar" aria-label="N2 已自评语法点"></progress>
+        <small id="grammarLeft"></small>
+      </div>
+      <p id="scope">本站学习进度，不是考试预测。语法自评不等于稳定掌握。</p>
+    </section>
+    <details id="backup">
+      <summary>统计范围与备份</summary>
+      <p>小结统计首页动词、进阶词汇和本版已接入的 N5 至 N2 语法独立作答。一天内同一项只计一次，辨认选择、自评、看过答案后的订正不算独立答对。答错后当天再答对计为订正。</p>
+      <p>“稳定掌握”另需跨三个不同日期，在未见语境中独立完成。今天独立答对，不代表已经长期记住。</p>
+      <p>数据只在本浏览器。旧进度请用<a href="bunpo.html#plan">学习计划备份</a>，N5 词汇分组和错题请在<a href="n5.html">N5 设置</a>导出。下方备份含首页动词、进阶词汇、N5 / N4 语法的小结记录及近期例句编号。不含 N3 / N2 的新语法作答记录、作答原文、题内草稿或音频。</p>
+      <div class="controls">
+        <button type="button" id="export">导出小结记录</button>
+        <button type="button" id="import">导入并预览</button>
+        <input hidden id="file" type="file" accept=".json,application/json">
+      </div>
+      <p id="preview" role="status"></p>
+      <button type="button" id="merge" hidden>确认合并</button>
+      <div id="upper-transfer"></div>
+    </details>
+    <noscript><p>请在浏览器启用 JavaScript 后查看本机进度。</p></noscript>
+  </main>
+  <script src="learning-catalog.js"></script>
+  <script src="learning-evidence.js"></script>
+  <script src="learning-day.js?v=501a276b5df7"></script>
+  <script src="learning-center.js?v=d4e1eb4d27a3"></script>
+  <script defer src="./grammar-upper-transfer.js?v=109fadb46eb1"></script>
+</body>
+</html>

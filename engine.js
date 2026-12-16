@@ -65,7 +65,7 @@ function norm(s){
  }
  return out
 }
-const initial=()=>({g:{},v:{},log:[],s:{cap:150,newV:15,newG:3,minutes:90,goal:'N2',date:'2027-07-01',gap:[1,3,7,14,30],known:60,review:30},round:{}})
+const initial=()=>({g:{},v:{},log:[],s:{cap:150,newV:15,newG:3,minutes:90,goal:'N2',date:'2027-07-01',gap:[1,3,7,14,30],known:60,review:25},round:{}})
 // N4 and grammar share a single record. Read the value and its comparison
 // token from the same snapshot, including when the first tab has no data yet.
 let unionLastSaved=localStorage.getItem(key),db=JSON.parse(unionLastSaved||'null')??initial(),p5=read(n5),r5=read('biyori.n5.v1')
@@ -106,6 +106,16 @@ const history=id=>db.log.filter(x=>x.id===id&&x.ok!==null&&x.mode!=='词汇')
 function state(id){
  const x=db.g[id],h=history(id)
  if(x?.fail)return x.fail>1?4:3
+ // Never promote a new context round from same-day repetitions or self checks.
+ // Legacy records keep the old rules until new measured attempts exist.
+ if(h.some(l=>/^studio-context-/.test(l.kind))){
+  const evidence=window.BiyoriGrammarContext?.previous(id,'N'+by[id].ch[0])
+  if(evidence?.needsCorrection)return 3
+  if(evidence?.mastery==='稳定掌握')return 2
+  const productive=h.filter(l=>l.independent===true&&l.ok&&!l.hint&&!l.revealed&&!l.repeat&&['排序','造句','拼写'].includes(l.mode))
+  if(!evidence?.mastery&&new Set(productive.map(l=>l.d)).size>=3&&new Set(productive.map(l=>l.exerciseId)).size>=3&&h.slice(-3).every(l=>l.ok))return 2
+  return 1
+ }
  if(!h.length)return 0
  return h.length>=3&&x.n>=2&&h.slice(-3).every(l=>l.ok)&&h.some(l=>l.mode==='造句')&&new Set(h.map(l=>l.d)).size>=2?2:1
 }

@@ -38,27 +38,42 @@ const N4View=(()=>{
  function update(){
   const s=$('n4Metrics');if(!s)return
   const {due,fresh,count}=vlist(),pct=Math.min(100,count/db.s.newV*100),weak=order.filter(id=>db.v[id]?.miss).length
-  s.innerHTML='<div class="row"><div><small>JLPT N4　·　共 '+four.length+' 词</small><h1>进阶词汇</h1></div>'+
-   '<a class="n4Goal" href="#plan"><strong aria-hidden="true">'+count+'</strong><span><b>今日新词</b><small>目标 '+db.s.newV+' 词 ›</small></span></a></div>'+
-   '<progress max="100" value="'+pct+'" aria-label="今日 N4 新词进度"></progress>'+
-   '<p class="gray">已学 '+(four.length-fresh.length)+'　未学 '+fresh.length+'　易错 '+weak+'</p>'+
-   '<div class="row n4Nav"><a href="#map">语法地图</a><a href="n5.html">N5 基础</a><a href="#today">今日任务</a></div>'+
-   '<div class="n4Tasks">'+
-   (db.n4Group?'<a href="#four-group"><small>分组学习 · '+N4Groups.phaseName(db.n4Group.phase)+'</small><b>继续本组</b></a>':
-    '<button type="button" id="n4SetupToggle" aria-controls="n4Setup" aria-expanded="'+($('n4Setup')?.hidden===false)+'"><small>分组学习 · 已通过 '+(db.n4Done?.length||0)+' / '+four.length+'</small><b>选组练习</b></button>')+
-   '<a href="#four-errors"><small>分组 · 拼写 · 听写</small><b>错题本</b></a>'+
-   '<button data-act="new" '+(!fresh.some(id=>!active(id))||count>=db.s.newV?'disabled':'')+'><small>每日自由学习</small><b>单词逐个学</b></button>'+
-   '<button data-act="due" '+(!due.some(id=>!active(id))||!stats().remain?'disabled':'')+'><small>间隔复习</small><b>到期听写 · '+due.length+'</b></button></div>'+
+  const free=fresh.some(id=>!active(id))&&count<db.s.newV
+  const canReview=due.some(id=>!active(id))&&stats().remain
+  s.innerHTML='<div class="fcHeading"><h1><span>N4</span>进阶词汇</h1>'+
+   '<a class="n4Goal" href="#plan" style="--fillday:'+pct+'%"><strong>'+count+'</strong><span><b>今日新词</b><small>目标 '+db.s.newV+' 词 ›</small></span></a></div>'+
+   '<div class="fcQuick n4Tasks" role="group" aria-label="学习任务">'+
+   '<button data-act="new" '+(free?'':'disabled')+'><b>'+(free?(count?'继续今日学习':'开始今日学习')+' ›':count>=db.s.newV||!fresh.length?'今日已完成':'本组学习中')+'</b></button>'+
+   '<button data-act="due" '+(canReview?'':'disabled')+'><b>到期听写'+(due.length?' '+due.length:'')+'</b></button>'+
+   (db.n4Group?'<a href="#four-group"><b>继续本组</b></a>':
+    '<button type="button" id="n4SetupToggle" aria-controls="n4Setup" aria-expanded="'+($('n4Setup')?.hidden===false)+'"><b>选组练习</b></button>')+
+   '<a href="#four-errors"><b>错题本</b></a></div>'
+  $('n4Overview').innerHTML='<h2>学习进度 <small>共 '+four.length+' 词</small></h2>'+
+   '<progress max="'+four.length+'" value="'+(four.length-fresh.length)+'" aria-label="N4 词库进度"></progress>'+
+   '<p>已学 '+(four.length-fresh.length)+'　未学 '+fresh.length+'　易错 '+weak+'</p>'+
+   '<p>分组　'+(db.n4Group?N4Groups.phaseName(db.n4Group.phase)+' · ':'')+'已通过 '+(db.n4Done?.length||0)+' / '+four.length+'</p>'+
    '<div class="n4AudioBar"><button id="n4AutoAudio" type="button" aria-pressed="'+(db.s.auto!==false)+'">自动朗读 · '+(db.s.auto!==false?'开':'关')+'</button><a href="credits.html#n4">读音来源</a></div>'
   $('n4AutoAudio').onclick=()=>{if(!save({...db,s:{...db.s,auto:db.s.auto===false}}))return;update();if(db.s.auto){$('n4Stage').querySelector('.n4Speak')?.click()}else stop()}
   const toggle=$('n4SetupToggle')
   if(toggle)toggle.onclick=()=>{const el=$('n4Setup');el.hidden=!el.hidden;toggle.setAttribute('aria-expanded',String(!el.hidden));if(!el.hidden)el.scrollIntoView?.({block:'nearest'})}
  }
+ // An errored media element has no playable controls. Keep the inline
+ // failure message and dismiss button, but do not show a dead player.
+ function hideFailedControl(event){
+  if($('n4Board')&&event.currentTarget.error)event.currentTarget.hidden=true
+ }
  function mount(){
   if($('n4Board'))return
+  $('audio').addEventListener('error',hideFailedControl)
   app.innerHTML='<div id="n4Board" class="n4Board"><div id="n4Metrics"></div><div id="n4Setup" hidden></div><div class="n4Workspace"><div id="n4Left"><div class="row n4Toolbar"><span id="n4Title"></span><div id="n4Modes"></div></div><div id="n4Stage"></div></div>'+
-   '<aside aria-label="N4 词表"><div class="row"><h2>N4 词表</h2><small id="n4ListCount"></small></div><input id="search" type="search" placeholder="搜索单词、假名或中文" aria-label="搜索词表"><div id="n4Filters" class="n4Tabs">'+Object.entries(states).map(([f,title])=>btn(title,'filter '+f)).join('')+'</div>'+
-   '<div class="row n4Scope"><select id="n4Scope" aria-label="浏览词表分组"><option value="0">全部 '+four.length+' 词</option>'+ Array.from({length:Math.ceil(four.length/step)},(_,i)=>'<option value="'+(i+1)+'">浏览第 '+(i+1)+' 组</option>').join('')+'</select>'+btn('重新打乱','shuffle')+'</div><div id="results" aria-label="词表搜索结果"></div></aside></div></div>'
+   '<aside id="n4Aside" aria-label="N4 词表"><div class="row"><h2>词表 <small id="n4ListCount"></small></h2><button type="button" id="n4Back" class="fcBack">回到练习 ↑</button></div><input id="search" type="search" placeholder="搜索单词、假名或中文" aria-label="搜索词表"><div id="n4Filters" class="n4Tabs">'+Object.entries(states).map(([f,title])=>btn(title,'filter '+f)).join('')+'</div>'+
+   '<div class="row n4Scope"><select id="n4Scope" aria-label="浏览词表分组"><option value="0">全部 '+four.length+' 词</option>'+ Array.from({length:Math.ceil(four.length/step)},(_,i)=>'<option value="'+(i+1)+'">浏览第 '+(i+1)+' 组</option>').join('')+'</select>'+btn('重新打乱','shuffle')+'</div><div id="results" aria-label="词表搜索结果"></div></aside></div>'+
+   '<div class="fcPlan"><div class="fcOverview" id="n4Overview"></div><div class="fcMore"><a href="#today">今日任务</a><a href="#map">语法地图</a><a href="n5.html">N5 基础</a><a href="advanced.html">N3–N2 词库</a></div></div></div>'
+  $('n4Back').onclick=()=>{
+   $('n4Left').scrollIntoView({block:'start'})
+   const target=$('answer')||$('n4Left').querySelector('.n4Speak,#n4Modes a,#n4Modes button')
+   target?.focus({preventScroll:true})
+  }
   $('search').oninput=()=>listings(true)
   $('results').addEventListener('click',e=>{
    if(e.target.closest('a[href^="#word/"]')&&window.matchMedia('(max-width: 780px)').matches)
@@ -86,6 +101,10 @@ const N4View=(()=>{
   search.placeholder=test==='hear'?'按词表编号搜索':test==='spell'?'按中文搜索':'搜索单词、假名或中文'
   search.setAttribute('aria-label',search.placeholder)
   $('n4Title').innerHTML=title;$('n4Modes').innerHTML=modes
+  if($('n4Lookup'))$('n4Lookup').onclick=()=>{
+   $('n4Aside').scrollIntoView({block:'start'})
+   $('search').focus({preventScroll:true})
+  }
   $('n4Stage').innerHTML=content
   const setup=$('n4Setup');setup.hidden=true;setup.innerHTML=N4Groups.panel();N4Groups.bind()
   update();listings();N4Audio.bind();bindScene()
@@ -103,7 +122,7 @@ const N4View=(()=>{
  const finishedArtCaptions=new Map([["b271","从蒸汽机车的时代，走到新干线运行的时代。"],["b274","为了明天，今晚好好休息吧。"],["b277","这家店卖各种商品。"],["b280","市民在说明会上提出了意见。"],["b282","社会上有从事各种工作的人。"],["b283","社长向新的合作方打了招呼。"],["b284","自行车停在门口，挡着他把箱子搬进去。"],["b286","公园白天开着门，大家可以自由进出。"],["b287","她养成了每天睡觉前读一会儿书的习惯。"],["b288","她把收信人的地址写在了信封上。"],["b290","锅里的米饭足够一家人吃，不用再煮了。"],["b291","她来出席会议，先在入口处领了名牌。"],["b293","摄影是他的爱好，一有空就出门拍花。"],["b294","为了准备比赛，他们先在球场上把球网架好。"],["b295","新同事站起身，向大家做了自我介绍。"],["b297","她带了本小说，在火车上慢慢读。"],["b298","她把请柬递给朋友，邀请对方来参加生日聚会。"],["b299","听说包裹下午送到，她一边记下一边说：“好的，我知道了。”"],["b300","他给玩具熊听诊，说自己将来想当医生。"],["b303","一位年轻女士捡起了掉在车厢地上的书，准备还给旁边的乘客。"],["b304","他在机场给家人打电话，告诉他们飞机晚点了。"],["b305","她拿出地图，查了查怎么走到邮局。"],["b308","看到旅客拿着地图找不到路，他热心地指了方向。"],["b309","猫一直不肯吃东西，她担心它是不是病了。"],["b310","她在报社上班，正在写一篇本地新闻稿。"],["b312","她打开水龙头，用量杯接了一些自来水。"],["b313","刚一开窗，她就发现外面比昨天冷多了。"],["b332","她刚推开窗，一只麻雀便落在了窗台上。"],["b333","骑车买菜、回家晾衣服，这就是她平常的生活。"],["b336","她在美术馆看到了很多西方古典油画。"],["b337","他一边转着地球仪，一边想着有一天要环游世界。"],["b341","生日会上，她招呼客人：“这蛋糕你一定得尝一块！”"],["b344","他照着说明书看了半天，还是完全不会用这台电饭锅。"],["b346","网球社的前辈在教她怎么握球拍。"],["b347","“这本书真有意思。”“我也这么想。”"],["b351","休息日，他跟爷爷一起到河边钓鱼。"],["b352","他用电脑软件整理了旅行照片。"],["b353","奶奶喜欢养花，今天又在院子里照料她那盆绣球。"],["b354","电车在站里停了很久，她因此上学迟到了。"],["b355","这家店离车站很近，而且一份咖喱才五百日元。"],["b356","这个箱子看起来很大，其实没那么重。"],["b357","已经快十点了，差不多该放下书睡觉了。"],["b358","“明天会下雪。”“这事我还真没听说。”"],["b359","公交车还没来，不用那么急，先喘口气。"],["b361","她是大学生，下课后在书店打工。"],["b363","他看了看线路图，大致知道该怎么走了。"]])
  function artCaption(id){
   const caption=finishedArtCaptions.get(id)
-  return caption?'<p lang="zh-CN" style="margin:0;padding:.35rem 1rem .85rem;text-align:end;font-size:.8rem;line-height:1.45">画面 · '+caption+'</p>':''
+  return caption?'<p class="fcCaption" lang="zh-CN">画面 · '+caption+'</p>':''
  }
  function art(id){
   const actionScene=actionScenes.get(id)
@@ -119,7 +138,7 @@ const N4View=(()=>{
  function card(id,soundAttrs,head,actions){
   const [w,k,m]=wordBank[id], [,zh,,parts]=N4Scenes[+id.slice(1)]
   const jp=parts.map(([surface,reading,marked])=>{const x=reading?ruby(surface,reading):esc(surface);return marked?'<strong class="blue">'+x+'</strong>':x}).join('')
-  return '<div class="n4Sheet"><div class="n4Head">'+head+'</div><div class="n4Entry"><div class="n4Term"><div lang="ja" class="n4Kana">'+esc(k)+'</div><h2 lang="ja">'+esc(w)+'</h2><p>'+esc(N4Groups.clue(id))+'</p><button '+soundAttrs+' class="n4Speak">'+sound+' '+N4Audio.file(id)[1]+'</button>'+N4Audio.controls()+'</div>'+art(id)+'</div>'+artCaption(id)+
+  return '<div class="n4Sheet"><div class="n4Head">'+head+'</div><div class="n4Entry"><div class="n4Term"><div lang="ja" class="n4Kana">'+esc(k)+'</div><h2 lang="ja" class="'+(w.length>4?'long':'')+'">'+esc(w)+'</h2><p>'+esc(N4Groups.clue(id))+'</p><button '+soundAttrs+' class="n4Speak">'+sound+' '+N4Audio.file(id)[1]+'</button>'+N4Audio.controls()+'</div>'+art(id)+'</div>'+artCaption(id)+
    '<div class="n4Example"><div class="row"><small>例句</small><div class="n4ExampleTools"><button type="button" id="n4Translate" aria-controls="n4Chinese" aria-expanded="'+showCn+'">'+(showCn?'隐藏中文':'显示中文')+'</button>'+btn(sound+' 朗读','n4example '+id)+N4Audio.controls(true)+'</div></div><div class="jp" lang="ja">'+jp+'</div><p id="n4Chinese" '+(showCn?'':'hidden')+' lang="zh-CN">'+esc(zh)+'</p></div><div class="n4Actions">'+actions+'</div></div>'
  }
  function bindScene(){
@@ -134,21 +153,22 @@ const N4View=(()=>{
   if(!id){mount();id=pool()[0]||order[0]}
   const i=order.indexOf(id),x=db.v[id]
   const offer=!db.n4Group&&!db.n4Done?.includes(id)
-  const join='<button class="main" id="n4Join">认识，10 词练</button>'
+  const join='<button type="button" id="n4Join">从这个词开始 10 词练习 ›</button>'
   keepList=true
-  frame('<strong>'+(study?'每日自由学习':'词库浏览')+'</strong>',study?link('返回词库','four'):switches(id,'card'),
+  frame(study?'<strong>今日学习</strong>':'<button id="n4Lookup" class="fcLookup" aria-controls="n4Aside">查词</button>',study?link('返回词库','four'):switches(id,'card'),
    card(id,'data-act="n4card '+id+'"','<span>第 '+(Math.floor(i/step)+1)+' 组　·　'+(i+1)+' / '+four.length+'</span><span>'+tags[bucket(id)]+'</span>',
-   study?btn('需加强','weak '+id,'n4Again')+(offer?join:btn('认识，拼写确认','confirm '+id,'main'))+btn('换一个','skip '+id):
-    btn('打字拼写','spell '+id,'n4Again')+btn('听写练习','dictate '+id,offer?'':'main')+(offer?join:''))+
-    (study&&offer?'<button id="n4Single" data-act="confirm '+id+'">只练这个词的拼写</button>':'')+
-    (study?'':'<div class="row n4Foot">'+btn('上一个','n4prev')+(x?.due?'<small>下次复习 '+esc(x.due)+'</small>':'')+btn('下一个','n4next')+'</div>')+
+   study?btn('需加强','weak '+id,'n4Again')+'<button id="n4Single" class="main" data-act="confirm '+id+'">认识，拼写确认</button>':
+    btn('‹ 上一词','n4prev')+btn('下一词 ›','n4next','main'))+
+    '<div class="fcExtras">'+(offer?join:'')+(study?btn('换一个','skip '+id):x?.due?'<small>下次复习 '+esc(x.due)+'</small>':'')+'</div>'+
     fold('搭配与语法',related(id)),id)
   if(offer)$('n4Join').onclick=()=>N4Groups.recognize(id)
   if(db.s.auto!==false)playN4Card(id)
  }
  function practice(id,hear,body,study=false){
   if(!hear&&N4Groups.clue(id)!==wordBank[id][2])body=body.replace('<h2>'+wordBank[id][2]+'</h2>','<h2>'+esc(N4Groups.clue(id))+'</h2>')
-  frame('<strong>'+(study?'每日自由学习 · 拼写':'词库练习')+'</strong>',study?link('返回本词','four-study/'+id)+link('返回词库','four'):switches(id,hear?'hear':'spell'),'<div class="n4Sheet n4Test">'+body+'</div>',null,hear?'hear':'spell')
+  frame('<strong>'+(study?'今日拼写':'词库练习')+'</strong>',study?link('返回本词','four-study/'+id)+link('返回词库','four'):switches(id,hear?'hear':'spell'),'<div class="n4Sheet n4Test">'+body+'</div>',null,hear?'hear':'spell')
+  $('answer')?.setAttribute('aria-label',hear?'听写答案':'拼写答案')
+  $('feedback')?.setAttribute('aria-live','polite')
  }
  function group(g,id,cardHtml,retryOnly=false){
   const inside=Ten.choice(g.phase)?cardHtml:cardHtml.replace('class="n4Sheet">','class="n4Sheet">'+Ten.track(g.phase)).replace('class="n4Sheet n4Test">','class="n4Sheet n4Test">'+Ten.track(g.phase))

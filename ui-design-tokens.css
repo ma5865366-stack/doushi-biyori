@@ -1,0 +1,189 @@
+/*
+ * 動詞日和 · Paper
+ * Shared primitives, not a reset. Existing pages keep their own state,
+ * layout, ruby sizing, feedback semantics and visibility rules.
+ * Keep tokens unlayered for WebViews without cascade-layer support.
+ */
+:root {
+  /* Paper, graphite and ink */
+  --db-bg: #faf7f0;
+  --db-surface: #fffefa;
+  --db-fill: #f1ede5;
+  --db-ink: #272940;
+  --db-muted: #626171;
+  --db-border: #e1dbd0;
+  --db-stroke: #897f77;
+  --db-accent: #414476;
+  --db-accent-pressed: #32355f;
+  --db-on-accent: #fff;
+  --db-tint: #efedf7;
+  --db-terra: #a34b35;
+  --db-apricot: #f8e8dd;
+  --db-success: #306451;
+  --db-danger: #a7353e;
+  --db-focus: #504d8a;
+
+  /* Use Mincho for Japanese display; controls and readings stay sans. */
+  --db-serif: "Hiragino Mincho ProN", "Yu Mincho", YuMincho,
+    "Noto Serif CJK JP", "Noto Serif JP", "Songti SC", serif;
+  --db-sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue",
+    "PingFang SC", "Hiragino Sans", "Noto Sans CJK SC", "Microsoft YaHei",
+    system-ui, sans-serif;
+  --db-ja: "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP",
+    "Noto Sans JP", Meiryo, system-ui, sans-serif;
+  --db-caption: .875rem;
+  --db-body: 1rem;
+  --db-title: clamp(1.5rem, 1.3rem + 1vw, 2rem);
+  --db-display: clamp(2rem, 1.43rem + 3vw, 3.75rem);
+  --db-leading: 1.65;
+  --db-leading-ja: 1.9;
+
+  /* Spacing, rhythm, touch targets */
+  --db-space-1: .25rem;
+  --db-space-2: .5rem;
+  --db-space-3: .75rem;
+  --db-space-4: 1rem;
+  --db-space-5: 1.5rem;
+  --db-space-6: 2rem;
+  --db-gutter: clamp(1rem, 3vw, 2rem);
+  --db-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --db-touch: max(44px, 2.75rem);
+  --db-radius-control: .75rem;
+  --db-radius-card: 1.25rem;
+  --db-shadow: 0 1px 2px rgb(60 45 30 / 4%), 0 8px 24px rgb(60 45 30 / 5%);
+  --db-ease: cubic-bezier(.2, .7, .2, 1);
+  --db-time: 160ms;
+}
+
+/* Deliberately below all existing, unlayered page rules. */
+@layer db-base {
+  :where(button, summary, select, a[href], [role="button"]) {
+    touch-action: manipulation;
+  }
+  :where(button, input, select, textarea, summary, a[href],
+         [contenteditable="true"], [tabindex]):focus-visible {
+    outline: 3px solid var(--db-focus);
+    outline-offset: 3px;
+  }
+  :where(input, textarea, select, [contenteditable="true"]) {
+    scroll-margin-block: var(--db-gutter);
+  }
+}
+
+/* Opt-in typography and composition. Do not style hidden nodes. */
+:is(.db-action, .db-actions, .db-stack, .db-title, .db-word, .db-caption,
+    .db-sr-only)[hidden] {
+  /* Legacy button display rules can supersede the browser's hidden style. */
+  display: none !important;
+}
+:where(.db-title, .db-word) {
+  color: var(--db-ink);
+  font-family: var(--db-serif);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+:where(.db-title) {
+  font-size: var(--db-title);
+  font-weight: 650;
+  line-height: 1.35;
+}
+:where(.db-word) {
+  font-size: var(--db-display);
+  font-weight: 600;
+  line-height: 1.55;
+  line-break: strict;
+}
+:where(.db-caption) {
+  color: var(--db-muted);
+  font: var(--db-caption)/1.5 var(--db-sans);
+  font-variant-numeric: tabular-nums;
+}
+:where(.db-stack:not([hidden])) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--db-space-4);
+}
+:where(.db-actions:not([hidden])) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--db-space-2);
+}
+
+/* Explicit action class only. No global .active, [aria-pressed] or .wrong. */
+.db-action:not([hidden]) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--db-space-2);
+  max-inline-size: 100%;
+  min-block-size: var(--db-touch);
+  min-inline-size: var(--db-touch);
+  padding: .55rem 1rem;
+  border-radius: var(--db-radius-control);
+  border: 1px solid var(--db-stroke);
+  background: var(--db-surface);
+  color: var(--db-accent);
+  text-decoration: none;
+  font: 600 var(--db-body)/1.45 var(--db-sans);
+  text-align: center;
+  overflow-wrap: anywhere;
+  transition: background-color var(--db-time) var(--db-ease);
+}
+.db-action[data-tone="primary"] {
+  background: var(--db-accent);
+  border-color: var(--db-accent);
+  color: var(--db-on-accent);
+}
+.db-action[data-tone="quiet"] {
+  background: transparent;
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.db-action:not(:disabled, [aria-disabled="true"]):active {
+  background: var(--db-tint);
+}
+.db-action[data-tone="primary"]:not(:disabled, [aria-disabled="true"]):active {
+  background: var(--db-accent-pressed);
+}
+.db-action:focus-visible {
+  outline: 3px solid var(--db-focus);
+  outline-offset: 3px;
+}
+.db-action:is(:disabled, [aria-disabled="true"]) {
+  color: var(--db-muted);
+  background: var(--db-fill);
+  border-color: var(--db-border);
+  cursor: not-allowed;
+}
+.db-sr-only:not([hidden], :focus, :active) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Respect system preferences without turning off state changes or events. */
+@media (prefers-reduced-motion: reduce) {
+  :root { --db-time: 0ms; }
+  html, body, body *, body *::before, body *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    transition-delay: 0ms !important;
+    animation-duration: .01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+@media (forced-colors: active) {
+  :root { --db-focus: Highlight; }
+  .db-action:not([hidden]) { border-color: ButtonText; }
+  .db-action:is(:disabled, [aria-disabled="true"]) { border-color: GrayText; }
+}

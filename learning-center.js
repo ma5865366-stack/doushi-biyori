@@ -1,0 +1,101 @@
+(() => {
+  'use strict';
+  const $=id=>document.getElementById(id),ev=window.BiyoriEvidence,day=window.BiyoriDay;
+  const message=s=>{$('status').textContent=s;$('status').hidden=!s};
+  function showProgress(id,done,total,label){
+    $(id+'Value').textContent=done===null?'记录暂时无法读取':label+' '+done.toLocaleString('zh-CN')+' / '+total.toLocaleString('zh-CN');
+    $(id).hidden=done===null;
+    $(id+'Left').textContent=done===null?'':done===total?(id==='words'?'可练词条已全部通过':'已完成全部自评'):
+      '还有 '+(total-done).toLocaleString('zh-CN')+(id==='words'?' 词未通过':' 项未自评');
+    if(done!==null){$(id).max=total;$(id).value=done}
+  }
+  function paint(){
+    const d=new Date();
+    $('today').textContent=(d.getMonth()+1)+' 月 '+d.getDate()+' 日';
+    $('today').dateTime=ev.ymd(d);
+    const n=day.n2();
+    showProgress('words',n.passed,n.wordTotal,'已通过');
+    showProgress('grammar',n.marked,n.grammarTotal,'已自评');
+    $('scope').textContent='本站学习进度，不是考试预测。'+n.pending+' 个待核定词不参与判分，语法自评不等于稳定掌握。';
+    $('examples').replaceChildren();$('retry').hidden=true;
+    let data;
+    try{data=day.timeline()}
+    catch{
+      message('无法读取本机小结。请检查浏览器存储设置。');
+      $('metric').textContent='暂无可核对的记录';$('comparison').textContent=$('review').textContent='';
+      return;
+    }
+    const {now,before,due,deferredCount}=data,count=now.independent.length;
+    message(data.warning);
+    $('metric').classList.toggle('empty',!count);
+    $('metric').textContent=count?'独立答对 '+count+' 项':
+      now.attempts?'今天还没有独立答对的项目。':now.read?'今天已经认读过了，试着不看提示写一遍。':'今天还没有作答记录。';
+    const examples=now.first.concat(now.independent.filter(x=>!now.first.includes(x))).slice(0,3);
+    examples.forEach(x=>{
+      const li=document.createElement('li'),term=document.createElement('b'),what=document.createElement('span');
+      term.lang='ja';term.textContent=x.name;what.textContent=(now.first.includes(x)?'首次 · ':'')+x.level+' '+x.mode;
+      li.append(term,what);$('examples').append(li);
+    });
+    const delta=count-before.independent.length;
+    $('comparison').textContent=!before.attempts?'还没有昨天的作答记录。':!now.attempts?'昨天独立答对 '+before.independent.length+' 项。':
+      '昨天独立答对 '+before.independent.length+' 项，今天'+(delta===0?'与昨天持平。':(delta>0?'多 ':'少 ')+Math.abs(delta)+' 项。');
+    const notes=[now.corrected?'已订正 '+now.corrected+' 项':'',due.length?'仍待复习 '+due.length+' 项':'',
+      deferredCount?deferredCount+' 项留到明天再练':''].filter(Boolean);
+    $('review').textContent=notes.join(' · ')||'语法与进阶词汇暂无到期复习。';
+    if(due.length){$('retry').href=day.dueURL(due[0]);$('retry').hidden=false}
+  }
+  if(!ev||!day){
+    $('metric').textContent='小结组件没有完整加载。';
+    message('请联网刷新，原学习记录不会被改动。');
+    $('export').disabled=$('import').disabled=true;return;
+  }
+  function feedback(s){
+    $('preview').textContent=s;
+    $('preview').scrollIntoView?.({block:'nearest'});
+  }
+  let plan=null,seq=0;
+  function clear(){plan=null;$('merge').hidden=true;seq++}
+  $('export').onclick=()=>{
+    clear();
+    try{
+      const data=ev.snapshot(),info=ev.inspect(data);
+      if(!info.count&&!info.contexts)return feedback('暂无可导出的小结记录。');
+      const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+      if(blob.size>12e6)return feedback('小结记录超出导入限额。原记录已保留。');
+      const url=URL.createObjectURL(blob),a=document.createElement('a');
+      a.href=url;a.download='動詞日和-小结记录-'+ev.ymd()+'.json';
+      document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);
+      feedback('已请求下载 '+info.count+' 条记录。请确认文件已保存。');
+    }catch{feedback('小结记录无法完整读取或校验。没有修改本机数据。')}
+  };
+  $('import').onclick=()=>{clear();$('file').value='';$('preview').textContent='';$('file').click()};
+  $('file').onchange=async()=>{
+    clear();
+    const n=seq,file=$('file').files[0];
+    if(!file)return;
+    if(file.size>12e6)return feedback('文件超过 12 MB，未导入。');
+    try{
+      const contents=await file.text();if(n!==seq)return;
+      plan=ev.preview(JSON.parse(contents));
+      $('merge').hidden=!(plan.added||plan.changedContexts);
+      feedback('文件中有 '+plan.count+' 条记录。'+($('merge').hidden?'本机已包含这些记录。':
+        '将新增 '+plan.added+' 条，更新 '+plan.changedContexts+' 个语法点的近期例句。去重后每个语法点保留最近 24 条，本机优先。'));
+    }catch(e){
+      if(n===seq)feedback(e.message?.startsWith('有同一批次')?e.message:'文件无效，或不是「小结记录」备份。没有导入。');
+    }
+  };
+  $('merge').onclick=()=>{
+    if(!plan)return;
+    const current=plan;clear();
+    try{current.apply();feedback('已合并小结记录。原课程进度未改动。');paint()}
+    catch(e){feedback(/^(其他页面|合并未完成|合并中断)/.test(e.message)?e.message:'无法完成合并，请检查本机存储。')}
+  };
+  if(location.hash==='#backup')$('backup').open=true;
+  window.addEventListener('pageshow',paint);
+  window.addEventListener('biyori:upper-merged',paint);
+  window.addEventListener('storage',e=>{
+    if(e.key===null||e.key==='biyori.advanced.v1'||e.key==='doushi-biyori:grammar-n32:standalone:1'||e.key?.startsWith('biyori.evidence.v1.')||e.key?.startsWith('biyori.grammar.upper.v1.')||e.key?.startsWith('biyori.grammar.defer.v1.'))paint();
+  });
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint()});
+  paint();
+})();

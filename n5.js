@@ -50,16 +50,23 @@ function stats(){
  globalThis.N5Daily?.sync()
  $('stats').innerHTML=(g?'<b>全库</b>':'')+['已会 '+done,'待复习 '+again,'未筛 '+(673-done-again)].map((x,i)=>'<span style="--c:'+['#13b786','#f4ab41','#9eadc3'][i]+'">'+x+'</span>').join('')
  $('bar').style.width=done/6.73+'%';$('orange').style.width=again/6.73+'%';$('undo').disabled=!undo.length
- $('filters').innerHTML=['全部','未筛','已会','待复习'].map((t,n)=>'<button data-f="'+n+'" class="'+(filter===n?'active':'')+'">'+t+'</button>').join('')
+ // Keep focus on the active filter while the word list is refreshed.
+ if(!$('filters').childElementCount)$('filters').innerHTML=['全部','未筛','已会','待复习'].map((t,n)=>'<button data-f="'+n+'">'+t+'</button>').join('')
+ for(const b of $('filters').children){
+  const on=+b.dataset.f===filter
+  b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))
+ }
  $('group').value=g
- for(const b of $('modes').children)b.classList.toggle('active',+b.dataset.m===mode)
+ for(const b of $('modes').children){
+  b.classList.toggle('active',+b.dataset.m===mode);b.setAttribute('aria-pressed',String(+b.dataset.m===mode))
+ }
  list()
 }
 function list(){
  const q=Spelling.kana($('search').value.toLowerCase())
  const a=pool().filter(i=>!q||bank[i].slice(0,4).some(t=>Spelling.kana(t).includes(q)))
  $('count').textContent=(g?'第 '+g+' 组 · ':'')+a.length+' 词'
- $('rows').innerHTML=a.map(i=>'<button data-i="'+i+'" class="'+(id===i?'sel ':'')+['','done','again'][state(i)]+'"><small>'+String(i+1).padStart(3,'0')+'</small><span lang="ja">'+(mode&&(!locked||i!==id)?bank[i][2]:bank[i][0])+'</span><small>'+labels[state(i)]+'</small></button>').join('')||'<p>当前没有匹配词条</p>'
+ $('rows').innerHTML=a.map(i=>'<button data-i="'+i+'" '+(id===i?'aria-current="true" ':'')+'class="'+(id===i?'sel ':'')+['','done','again'][state(i)]+'"><small>'+String(i+1).padStart(3,'0')+'</small><span lang="ja">'+(mode&&(!locked||i!==id)?bank[i][2]:bank[i][0])+'</span><small>'+labels[state(i)]+'</small></button>').join('')||'<p>当前没有匹配词条</p>'
 }
 const soundIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"><path d="M3 9H7L13 4V20L7 15H3Z" fill="currentColor" stroke-linejoin="round"/><path d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/></svg>'
 // N5 card image manifests: authored illustrations precede curated Noto fallbacks.
@@ -69,7 +76,7 @@ const n5ActionScenes=new Map([[37,"v2-n5-37-92887213ea22"],[101,"v2-n5-101-6789a
 const finishedArtCaptions=new Map([[366,"照片右边的人是谁？"],[367,"有人来到门口。"],[369,"向日葵渐渐长大了。"],[372,"花店离这里很近。"],[374,"附近有一家花店。"],[379,"现在正好四点。"],[380,"往汤里撒一点香草。"],[381,"他用计算器核对账单。"],[383,"下一位，请到柜台来。"],[384,"她拉着行李箱，到了旅馆。"],[386,"她用彩纸折了一只纸鹤。"],[387,"按一下开关，把台灯打开。"],[388,"他在这家公司工作。"],[391,"他力气很大，一次能搬两箱书。"],[396,"他拿着钥匙，正要出门。"],[398,"孩子已经会骑自行车了。"],[401,"这一页写完了。那么，接着写下一页吧。"],[403,"蛋糕做好了，不过太高了，放不进冰箱。"],[404,"他从电梯里走了出来。"],[407,"走廊的电灯亮着。"],[413,"这件外套怎么样？"],[414,"花盆为什么倒了？"],[417,"谢谢您把伞借给我。"],[419,"日历上圈出的是10号。"],[420,"我有时会来这家面包店买面包。"],[422,"请问，检票口在哪里？"],[423,"湖边是个安静的地方。"],[424,"一年里，春天樱花开，秋天枫叶红。"],[426,"请问，该往哪边走？"],[427,"咱们走哪边啊？"],[428,"这咖喱非常辣！"],[429,"请问，门外是哪位？"],[431,"您想要哪一把伞？"],[440,"这三样礼物里，你想选哪一个？"],[441,"这是削水果用的小刀。"],[442,"包里面装着便当和水壶。"]])
  function artCaption(id){
   const caption=finishedArtCaptions.get(id)
-  return caption?'<p lang="zh-CN" style="margin:0;padding:.35rem 1rem .85rem;text-align:end;font-size:.8rem;line-height:1.45">画面 · '+caption+'</p>':''
+  return caption?'<p class="fcCaption" lang="zh-CN">画面 · '+caption+'</p>':''
  }
  function art(n){
  const actionScene=n5ActionScenes.get(n)
@@ -170,6 +177,24 @@ function play(el,src,kind='word',after,reveal=!kind.startsWith('auto')){
    el===$('sentence')?$('sentenceVoiceTip'):el===$('audio')?$('wordVoiceTip'):$('tips')
   // Manual play may need a decision. Put it beside the card control and
   // reveal it without auto-enabling speech or moving passive auto-play.
+  if(!reveal&&host?.classList.contains('n5VoiceTip')){
+   // Missing device speech shouldn't expand a study card by several rows.
+   // Keep the real opt-in controls (including the download size) intact.
+   voiceNotice=new MutationObserver(()=>{
+    if(serial!==playSerial||!host.isConnected)return
+    const enable=host.querySelector('#enableLocalVoice')
+    let disclosure=host.querySelector('.fcVoiceSetup')
+    if(!enable){disclosure?.remove();return}
+    if(disclosure)return
+    const note=enable.parentElement
+    disclosure=document.createElement('details');disclosure.className='fcVoiceSetup'
+    const summary=document.createElement('summary')
+    summary.textContent='设备日语语音不可用 · 朗读设置'
+    disclosure.append(summary,note);host.append(disclosure)
+    el.classList.remove('speaking')
+   })
+   voiceNotice.observe(host,{childList:true,subtree:true})
+  }
   if(reveal){
    voiceNotice=new MutationObserver(()=>{
     if(serial!==playSerial||document.hidden||!el.isConnected||!host.isConnected)return
@@ -225,7 +250,7 @@ function bindRecognition(groups=globalThis.N5Groups){
  if(mode||id<0||!known||!single||!groups)return
  const offer=groups.canStart(id)
  single.hidden=!offer
- single.textContent='用这个词开始 10 词练习'
+ single.textContent='从这个词开始 10 词练习 ›'
  single.onclick=offer?()=>groups.recognize(id):null
  known.textContent='认识，下一词'
 }
@@ -245,17 +270,24 @@ function show(n){
  }
  const [w,k,z,a,u]=bank[n]
  const word=mode?z:w
- $('stage').innerHTML='<div class="sheet"><div class="head"><span>第 '+groupOf(n)+' 组　·　'+(n+1)+' / 673</span><span>'+labels[state(n)]+'</span></div><div class="entry"><div class="term">'+(mode?'<small>看中文，写日语</small>':'<div class="kana" lang="ja">'+k+'</div>')+'<h2 class="'+(word.length>4?'long':'')+'" lang="'+(mode?'zh':'ja')+'">'+word+'</h2>'+(mode?'':'<p>'+z+'</p>'+(a?'<small>也读 '+a+'</small>':''))+'<button class="speak" id="audio">'+soundIcon+(u?'真人读音':'日语朗读')+'</button><div id="wordVoiceTip" class="n5VoiceTip" role="status"></div></div>'+(mode?'':art(n))+'</div>'+(mode?'':artCaption(n))+(mode?'<form id="spell"><input id="answer" lang="ja" placeholder="输入假名或日语写法" aria-label="拼写答案" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off"><button id="check">检查</button></form><div id="feedback" role="status"></div>':'')+'<div id="example" class="example" '+(mode?'hidden':'')+'>'+example(n)+'</div></div><div class="actions"><button class="againBtn" id="again">待复习</button><button class="main" id="known">'+(mode?'已会，跳过':'认识，下一词')+'</button></div>'+(mode?'':'<button id="singleKnown" hidden>用这个词开始 10 词练习</button>')
+ $('stage').innerHTML='<div class="sheet fcCard '+(mode?'fcSpell':'fcStudy')+'"><div class="head"><span>第 '+groupOf(n)+' 组　·　'+(n+1)+' / 673</span><span>'+labels[state(n)]+'</span></div><div class="entry"><div class="term">'+(mode?'<small>看中文，写日语</small>':'<div class="kana" lang="ja">'+k+'</div>')+'<h2 class="'+(word.length>4?'long':'')+'" lang="'+(mode?'zh':'ja')+'">'+word+'</h2>'+(mode?'':'<p>'+z+'</p>'+(a?'<small>也读 '+a+'</small>':''))+'<button class="speak" id="audio">'+soundIcon+(u?'真人读音':'日语朗读')+'</button></div>'+(mode?'':art(n))+'</div><div id="wordVoiceTip" class="n5VoiceTip" role="status"></div>'+(mode?'':artCaption(n))+(mode?'<form id="spell"><input id="answer" lang="ja" placeholder="输入假名或日语写法" aria-label="拼写答案" aria-describedby="feedback" enterkeyhint="done" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off"><button id="check">检查</button></form><div id="feedback" role="status"></div>':'')+'<div id="example" class="example" '+(mode?'hidden':'')+'>'+example(n)+'</div></div><div class="actions"><button class="againBtn" id="again">待复习</button><button class="main" id="known">'+(mode?'已会，跳过':'认识，下一词')+'</button></div>'+(mode?'':'<button id="singleKnown" hidden>用这个词开始 10 词练习</button>')
  $('audio').onclick=e=>play(e.currentTarget,clip(n))
  $('sentence').onclick=e=>play(e.currentTarget,clip(n,true),'sentence')
  $('tr').onclick=()=>setExampleTranslation(!prefs.trans)
- $('again').onclick=()=>{mark(2);advance()};$('known').onclick=()=>{if(!locked)mark(1);advance()}
+ $('again').onclick=()=>{mark(2);advance()}
+ // A corrected word remains in review, even if the learner skips a retry.
+ $('known').onclick=()=>{if(!locked)mark(mode&&assisted?2:1);advance()}
  if(!mode)bindRecognition()
  if(mode){
  $('spell').onsubmit=e=>{e.preventDefault();if(locked)advance();else Spelling.submit($('answer'),()=>grade(true),()=>{$('feedback').textContent='请先确认日语输入法的候选词，再点检查。'})}
- $('answer').oninput=e=>{clearTimeout(errTimer);$('answer').className='';$('feedback').textContent=''}
+ $('answer').oninput=e=>{clearTimeout(errTimer);$('answer').className='';$('answer').removeAttribute('aria-invalid');$('feedback').textContent=''}
  }
- if(!mode){const link=document.createElement('a');link.href='bunpo.html#word/a'+n;link.textContent='搭配与语法';link.style.cssText='display:inline-block;margin:12px;color:#1763bc;font-size:16px';$('audio').after(link)}
+ if(!mode){
+  const link=document.createElement('a')
+  link.href='bunpo.html#word/a'+n;link.textContent='搭配与语法 ›'
+  const extras=document.createElement('div');extras.className='fcExtras'
+  extras.append($('singleKnown'),link);$('stage').append(extras)
+ }
  queueWord()
  const el=$('rows').querySelector('.sel');if(el)$('rows').scrollTop=Math.max(0,el.offsetTop-95)
 }
@@ -283,7 +315,9 @@ function renderSpellingPass(el,reading,source){
  $('example').hidden=false
  const entry=$('stage').querySelector('.entry')
  if(entry&&!entry.querySelector('.art'))entry.insertAdjacentHTML('beforeend',art(id))
- $('check').textContent='下一词';$('known').textContent='下一词';stats()
+ $('check').textContent='下一词';$('known').textContent='下一词'
+ $('stage').querySelector('.fcCard').classList.add('fcPassed')
+ $('answer').removeAttribute('aria-invalid');stats()
 }
 function syncNotebookSpelling(n,phase,val){
  const el=$('answer')
@@ -316,12 +350,12 @@ function grade(manual){
  const written=/[一-龯々]/.test(t)
  const fail=()=>{
   if(!el.isConnected||el.value.trim()===''||Spelling.busy(el)||Spelling.kana(el.value)!==t||locked)return
-  el.className='wrong'
+  el.className='wrong';el.setAttribute('aria-invalid','true')
 
   if(!/^[ぁ-ゖー一-龯々]+$/.test(t)){fb.textContent='请用日语汉字或假名作答。';return}
   const prefix=x=>{let j=0;while(x[j]&&x[j]===t[j])j++;return j}
   const target=written?Spelling.kana(w):targets.sort((x,y)=>prefix(y)-prefix(x))[0]
-  assisted=true;fb.innerHTML=Ten.feedback(false,manual?'还没答对 · 看看写法':'检查一下这个位置')+errorHint(t,target)
+  assisted=true;$('known').textContent='稍后重练';fb.innerHTML=Ten.feedback(false,manual?'还没答对 · 看看写法':'检查一下这个位置')+errorHint(t,target)
   if(w==='開ける'&&['開く','あく'].includes(t))fb.innerHTML+='<p>「窓が開く」是窗户开了。这题要表达把窗户打开，用「窓を開ける」。</p>'
   if(w==='開く'&&['開ける','あける'].includes(t))fb.innerHTML+='<p>「窓を開ける」是把窗户打开。这题要表达窗户开了，用「窓が開く」。</p>'
   if(manual){globalThis.N5Notebook?.wrong(id,el.value,'spelling');if(state(id)!==2)mark(2);fb.innerHTML+='<p>正确写法　'+w+'（'+k+(a?' / '+a:'')+'） · 已加入待复习</p>';el.select();stats()}
@@ -332,9 +366,20 @@ Spelling.watch(document,'#answer',()=>{if(!$('dayDialog').open&&$('groupDialog')
 $('group').innerHTML='<option value="0">全部 17 组</option>'+Array.from({length:17},(_,i)=>'<option value="'+(i+1)+'">第 '+(i+1)+' 组 · '+(i*40+1)+'–'+Math.min((i+1)*40,673)+'</option>').join('')
 $('group').onchange=e=>{g=+e.target.value;filter=0;round=[];$('search').value='';show(first())}
 $('search').oninput=list
+function focusN5Card(){
+ const target=(mode?$('answer'):$('audio'))||$('group')
+ const top=$('modes').closest('.toolbar')
+ top.scrollIntoView({block:'start'})
+ target.focus({preventScroll:true})
+}
+$('n5Lookup').onclick=()=>{
+ $('aside').scrollIntoView({block:'start'})
+ $('search').focus({preventScroll:true})
+}
+$('n5Back').onclick=focusN5Card
 $('filters').onclick=e=>{if(e.target.dataset.f!=null){filter=+e.target.dataset.f;round=[];$('search').value='';show(first())}}
 $('modes').onclick=e=>{if(e.target.dataset.m!=null){if(mode===+e.target.dataset.m)return;mode=+e.target.dataset.m;show(id);$('answer')?.focus({preventScroll:true})}}
-$('rows').onclick=e=>{let b=e.target.closest('button');if(b){round=[];show(+b.dataset.i);if(innerWidth<781)$('stage').scrollIntoView({block:'center'})}}
+$('rows').onclick=e=>{let b=e.target.closest('button');if(b){round=[];show(+b.dataset.i);if(innerWidth<781)focusN5Card()}}
 $('undo').onclick=()=>{if(!undo.length)return;let [n,old,group,f,visited,card]=undo.pop();globalThis.N5Daily?.undo(n,card);if(old)record[n]=old;else delete record[n];g=group;filter=f;round=visited;$('search').value='';persist();show(n)}
 for(const [key,delta] of [['prev',-1],['next',1]])$(key).onclick=()=>{
  const a=pool();if(!a.length)return

@@ -1,4 +1,4 @@
-// One practice path for grammar only. No vocabulary APIs, lesson mutations or external requests.
+// Grammar practice reads local vocabulary for hints. It never changes word records or lesson data.
 const GrammarStudio = (() => {
   const prefix = 'biyori.grammar.studio.v1.'
   const modes = ['识别','填空','排序','拼写','填空']
@@ -271,6 +271,7 @@ const GrammarStudio = (() => {
   }
   function resume(id){
     const a=by[id], s=field(id)
+    if(a&&s?.ctx)return validContext(s,id)?s:null
     if(!a || !s || !Array.isArray(s.queue) || !Array.isArray(s.indices) || s.indices.length!==6 ||
       !s.indices.every(i=>Number.isInteger(i)&&a.examples[i]) ||
       !s.queue.length || s.queue.length>5 || !s.queue.every(m=>Number.isInteger(m)&&names[m]) ||
@@ -282,7 +283,7 @@ const GrammarStudio = (() => {
   function homeResume(){
     const last=field('last'), locate=id=>typeof id==='string'&&Object.hasOwn(by,id)?by[id]:null
     const resumeMeta=(a,s)=>({pending:true,id:a.id,name:a.name,level:a.ch[0],href:'studio/'+a.id+(s.flow===true?'/line':''),
-      detail:s.intro?'讲解 '+(Number.isInteger(s.step)&&s.step>=0&&s.step<3?s.step+1:1)+' / 3':'已通过 '+(5-s.queue.length)+' / 5'})
+      detail:s.intro?'讲解 '+(Number.isInteger(s.step)&&s.step>=0&&s.step<3?s.step+1:1)+' / 3':ctxProgress(s)})
     const stated=locate(last), exact=stated&&resume(stated.id)
     if(exact)return resumeMeta(stated,exact)
     const candidates=['5','4'].map(l=>locate(field('line'+l))).filter(a=>a&&['5','4'].includes(a.ch[0]))
@@ -304,7 +305,7 @@ const GrammarStudio = (() => {
     const last=field('last'), id=point?.id || (typeof last==='string'&&Object.hasOwn(by,last)?last:'deshita')
     const progress=resume(id), a=by[id]
     const continueLine=progress?.flow===true
-    const single=`<a class="gs-launch" href="#studio/${id}${continueLine?'/line':''}"><span><b>${progress?'继续语法精练':'语法精练'}${point?'':' · '+esc(a.name)}</b><small>${progress?'已通过 '+(5-progress.queue.length)+' / 5　':''}辨义、填空、组句、拼写、默写</small></span><span aria-hidden="true">→</span></a>`
+    const single=`<a class="gs-launch" href="#studio/${id}${continueLine?'/line':''}"><span><b>${progress?'继续语法精练':'语法精练'}${point?'':' · '+esc(a.name)}</b><small>${progress?ctxProgress(progress)+'　':''}${progress&&!progress.ctx||!(C?.bank(id,'N'+a.ch[0]).length>=4)?'辨义、填空、组句、拼写、默写':progress?.ctx&&!progress.ctx.limit?'从辨义、填空到独立造句和综合应用':'先练 4 题，需要时再换个场景试 1 题'}</small></span><span aria-hidden="true">→</span></a>`
     if(point)return single
     return lineLinks()+single
   }
@@ -475,6 +476,521 @@ const GrammarStudio = (() => {
   const modelIndex=a=>guided[a.id]?.[0]??0
   const chapters=['听懂场景','学会接续','拆句辨析']
   const spellRule=a=>rule(a).replace(/ナ形?な/g,'な形容词＋な').replace(/ナ形?/g,'な形容词').replace(/イ形?/g,'い形容词').replace(/N/g,'名词').replace(/V/g,'动词').replace(/S/g,'句子')
+  function introPage(a,step,reviewing,extra=null){
+      const id=a.id, tip=guided[id], model=question(a,modelIndex(a),-1)
+      const label=step===1?'词是怎样接起来的？':'连起来读一遍'
+      const legend='<ol class="gs-stages">'+chapters.map((v,j)=>'<li '+(j===step?'aria-current="step"':'')+'><span>0'+(j+1)+'</span>'+v+'</li>').join('')+'</ol>'
+      const scene=tip?tip[1]:'想用日语表达：“'+zh(model)+'”'
+      const hint=tip?a.mean:a.mean+'　·　'+lens[a.ch.split(' ')[0]]
+      const t=model.focus
+      const guide=tip?tip[2]:particle(t)?'找到「'+t.x+'」，在它后面接「'+t.p+'」。这里的作用是：'+a.mean+'。':
+        t.x!==t.w?'从「'+t.w+'」出发，跟着下面的变化读到「'+t.x+'」。这里表达的是「'+a.mean+'」。':
+        '这里的「'+t.x+'」不用变形。留意它和前后词块的位置，连起来表达「'+a.mean+'」。'
+      const line=tip?tip[3]:worked(model).join(' → ')
+      const display=extra?contextExample(extra,'换个场景'):example(model)
+      const page=step===0?
+        '<h1 lang="ja">'+esc(a.name)+'</h1><h2>'+esc(scene)+'</h2>'+'<p class="gs-listen gh-core"><b>重点</b>'+esc(hint)+'</p>'+display:
+        step===1?'<h2>'+esc(label)+'</h2><p>'+esc(guide)+'</p><div class="gs-steps" lang="ja">'+esc(line)+'</div><div class="gs-rule"><b>接续</b><span>'+esc(spellRule(a))+'</span></div>'+display:
+        '<h2>'+esc(label)+'</h2>'+dissect(a,model)+display+'<div class="gs-trap"><b>易错与辨析</b><p>'+esc(contrast(a))+'</p></div>'+compareMore(id)
+      const advance=step<2?action((step===0?'看看怎么接':'拆开这句话')+'　→','forward','gs-primary'):
+        action((reviewing?'回到这道题':'开始练习')+'　→','begin','gs-primary')
+      const back=step>0?action('‹ 上一步','back','gs-skip'):''
+      return legend+'<div class="gs-kicker">'+esc(step?a.name:a.ch.replace(/^\d+\s*/,''))+GrammarHome.focusBadge(a.id)+'</div>'+page+
+        '<div class="gs-actions">'+back+advance+'</div>'+(reviewing&&step<2?action('回到这道题','return','gs-skip'):'')
+    }
+  // Keep a complete v1 round on its original prompts and comparator. New
+  // context rounds use the same lesson/bookmark IDs but a separate payload.
+  const C=window.BiyoriGrammarContext
+  const labelsCtx=['辨认含义','选词填空','还原句子','独立填写','独立造句','综合应用']
+  const modesCtx=['识别','填空','排序','拼写','造句','辨析']
+  const addMode=(items,m)=>items.includes(m)?items:[...items,m]
+  const ctxProgress=s=>s?.ctx?'已完成 '+((s.ctx.limit||6)-s.queue.length)+' / '+(s.ctx.limit||6):'已通过 '+(5-s.queue.length)+' / 5'
+  function validContext(s,id){
+    return !!C?.valid(s?.ctx,id)&&Array.isArray(s.queue)&&s.queue.length>0&&s.queue.length<=6&&
+      (s.ctx.limit===undefined||([4,5].includes(s.ctx.limit)&&s.queue.length<=s.ctx.limit&&
+        Number.isInteger(s.ctx.bonus)&&s.ctx.bonus>=0&&s.ctx.bonus<6&&
+        (s.ctx.limit===5?s.queue.at(-1)===s.ctx.bonus:!s.queue.includes(s.ctx.bonus))))&&
+      s.queue.every(m=>Number.isSafeInteger(m)&&!!s.ctx.deck[m])&&new Set(s.queue).size===s.queue.length&&
+      Number.isSafeInteger(s.missed)&&s.missed>=0&&Number.isSafeInteger(s.skipped)&&s.skipped>=0&&
+      Number.isInteger(s.step)&&s.step>=0&&s.step<3&&typeof s.intro==='boolean'&&
+      Number.isInteger(s.independent)&&s.independent>=0&&s.independent<=6
+  }
+  function contextCards(a){
+    const id=a.id,level='N'+a.ch[0],cards=C.bank(id,level)
+    const add=c=>{if(c&&!cards.some(x=>x.key===c.key))cards.push(c)}
+    // Existing, independently written composition tasks can provide one
+    // extra scene in a sparse bank. No invented scene labels for old text.
+    const composition=window.BiyoriCompositionData?.byId?.[id]
+    if(Array.isArray(composition))for(const [zh,ja,words] of composition){
+      add(C.card(id,{ja,zh,words},'compose'))
+    }
+    for(const e of a.examples){
+      const q=question(a,e.i,4),t=q.focus,answer=target(t),start=q.ts.indexOf(t)
+      const before=q.ts.slice(0,start).map(v=>v.x+v.p).join('')+(particle(t)?t.x:'')
+      add(C.card(id,{ja:q.ja,zh:zh(q),answer,answerStart:before.length,chunks:q.ts.map(x=>x.x+x.p),legacyIndex:e.i},'legacy'))
+    }
+    return cards
+  }
+  // Reuse the existing native verb conjugator only for an exact dictionary
+  // match. Ambiguous spellings (e.g. two verbs sharing a surface form) do
+  // not produce guessed inflections. N5 choices stay in basic tense/polarity.
+  const contrastForm={dict:-1,past:3,te:1,neg:2,vx:4,kGV:7,kIV:7,kSV:7,
+    oGV:5,oIV:5,oSV:5,u6036:6,u5733:10,u5888:10}
+  let paradigms
+  function competingVerbs(c){
+    if(!Object.hasOwn(contrastForm,c.id))return []
+    if(!paradigms){
+      paradigms=new Map()
+      for(const [w,[k]] of Object.entries(lex)){
+        const group=pos(w)
+        if(group<1||group>3)continue
+        const paradigm=forms({w,k,c:group})
+        const [masu,follow,negative,past,negPast]=paradigm
+        const store=(index,surface,choices)=>{
+          const slot=index+'|'+surface
+          paradigms.set(slot,paradigms.has(slot)?[]:choices)
+        }
+        const basics=[w,negative,past,negPast]
+        store(-1,w,basics)
+        for(const index of [1,2,3,4,5,6,7])store(index,paradigm[index],basics)
+        store(10,past+'ら',[follow+'も',negative+'から',masu])
+      }
+    }
+    return paradigms.get(contrastForm[c.id]+'|'+c.answer)||[]
+  }
+  function contextAffinity(c){
+    // Respect the learner's existing two adjustable percentages; their
+    // remainder belongs to new/extension vocabulary. Only unambiguous hits
+    // in the actual Japanese sentence participate. A tie-break, not a quota.
+    const recent=Math.max(0,Math.min(100,db.s.review)),known=db.s.known
+    const weights=[known,recent,Math.max(0,100-known-recent)],scores=[]
+    const text=c.ja
+    for(const [word,ids] of Object.entries(lookup)){
+      if(ids.length!==1||!/([一-龥々]|[ァ-ヶー]{2})/.test(word)||!text.includes(word))continue
+      const type=bucket(ids[0])
+      scores.push(weights[type===4?0:type<4?1:2]/15)
+    }
+    let affinity=0
+    try{affinity=Number(window.BiyoriEvidence?.affinity?.(text))||0}catch{}
+    return (scores.length?scores.reduce((a,b)=>a+b,0)/scores.length:0)+Math.min(3,affinity)
+  }
+  function wordsFor(c){
+    const out=[],seen=new Set()
+    function add(w,k,m){
+      if(!w||!k||!m||seen.has(w)||/^(この|その|あの|これ|それ|あれ|私|わたし|する|いる|ある)$/.test(w))return
+      if(c.answer===w&&c.answer.length<=2&&!/[一-龥]/.test(w))return
+      seen.add(w);out.push([w,k,m])
+    }
+    for(const w of c.words)if(Array.isArray(w))add(w[0],w[1],w[2]);else if(w&&typeof w==='object')add(w.ja||w.w||w.word,w.kana||w.k,w.zh||w.m)
+    for(const [word,ids] of Object.entries(lookup)){
+      if(ids.length===1&&word!==c.answer&&/(?:[一-龥々]|[ァ-ヶー]{2})/.test(word)&&c.ja.includes(word))add(...wordBank[ids[0]])
+    }
+    return out.filter(([w])=>!out.some(([v])=>w!==v&&v.includes(w))).slice(0,6)
+  }
+  function readingPairs(c){
+    const pairs=[...wordsFor(c)],text=[c.ja,...c.alts].join(' ')
+    for(const [w,[k]] of Object.entries(lex))if(text.includes(w))pairs.push([w,k])
+    for(const [w,ids] of Object.entries(lookup))if(ids.length===1&&text.includes(w))pairs.push([w,wordBank[ids[0]][1]])
+    return pairs
+  }
+  function contextSentence(c,blank=null,targetGap=null){
+    const g=targetGap||C.gap(c)
+    const pairs=blank?[]:readingPairs(c)
+    const part=text=>blank?esc(text):C.annotated(text,pairs,studioRuby,esc)
+    const start=g?.head.length??-1,end=start+(g?.answer.length||0)
+    // Keep a noun and its particle on one line on a small phone. Use the
+    // source string for all text, so commas and bracketed dialogue survive.
+    const stops=[0];let cursor=0
+    for(const token of c.chunks){
+      const pos=c.ja.indexOf(token,cursor)
+      if(pos<0)continue
+      if(pos&&!(start<pos&&pos<end))stops.push(pos)
+      cursor=pos+token.length
+    }
+    stops.push(c.ja.length)
+    const text=stops.slice(0,-1).map((lo,j)=>{
+      const hi=stops[j+1],token=c.ja.slice(lo,hi)
+      const out=g&&lo<=start&&end<=hi?
+        part(c.ja.slice(lo,start))+(blank??'<strong>'+part(g.answer)+'</strong>')+part(c.ja.slice(end,hi)):part(token)
+      return '<span class="gs-sense">'+out+'</span>'
+    }).join('')
+    return '<div class="gs-ja" lang="ja">'+text+'</div>'
+  }
+  function contextExample(c,tag='参考例句'){
+    return '<div class="gs-example"><div class="gs-example-tag">'+esc(tag)+(c.scene?' · '+esc(c.scene):'')+'</div>'+
+      contextSentence(c)+'<div class="gs-between"><span>'+esc(c.zh)+'</span><div class="gs-audio">'+
+      action(speaker+' 朗读','sound')+action('慢速','slow')+'</div></div></div>'
+  }
+  function contextNotice(a){
+    app.innerHTML='<div id="gs" class="gs gh-studio"><section><h2>'+esc(a.name)+'</h2>'+
+      '<p role="alert">这道题的资料没能载入。原进度已保留，联网刷新后可以继续。</p>'+link('返回语法地图','map')+'</section></div>'
+  }
+  function openContext(a,{flow,successor,chain,cursor,lineKey,due,original}){
+    const id=a.id, level='N'+a.ch[0], model=question(a,modelIndex(a),-1)
+    const cards=contextCards(a),find=k=>cards.find(x=>x.key===k)
+    const short=!!(due||original),stateKey=due?'due.'+id:original?'retry.'+id+'.'+original[1]+'.'+original[2]:id
+    const draftKey='draft.'+stateKey,total=()=>short?1:s.ctx.limit||6
+    const bank=cards.filter(c=>c.origin==='bank')
+    const prior=C.previous(id,level)
+    function fresh(){
+      const index=['纠错','日译中'].includes(prior.lastMode)?5:modesCtx.indexOf(prior.lastMode)
+      const dueMode=prior.stage>=14?4:prior.stage>=7?5:prior.stage>=3?(index===3?2:3):index<0?3:index
+      // Keep v1 six-slot snapshots addressable, but never require six
+      // answers in a new round. Existing sessions have no limit field.
+      let queue=original?[+original[1]]:due?[dueMode]:[0,1,2,3,4,5]
+      const ctx=C.plan(id,level,cards,{model:model.ja,modes:queue,extra:short?0:2,affinity:contextAffinity,varyProduction:!short})
+      if(!ctx)return null
+      if(!short){
+        queue=prior.stage>=7?[1,2,4,5]:prior.lastMode==='造句'?[0,2,3,4]:[0,1,3,4]
+        const available=[5,2,3,1,0].filter(m=>!queue.includes(m))
+        ctx.limit=4
+        ctx.bonus=available.find(m=>ctx.fresh.includes(m))??available[0]
+      }
+      if(original||due&&prior.needsCorrection&&find(prior.lastExerciseId)){
+        ctx.deck[queue[0]]=original?id+'.'+original[2]:prior.lastExerciseId
+        ctx.fresh=[];ctx.repeat=queue.slice();ctx.revealed=queue.slice()
+      }
+      return {ctx,queue,step:0,intro:!short,missed:0,skipped:0,independent:0,flow}
+    }
+    let s=field(stateKey)||fresh()
+    if(!validContext(s,id)||s.queue.some(m=>!find(s.ctx.deck[m]))||s.ctx.intro.some(k=>!find(k))||
+      (!short&&s.ctx.deck.some(x=>!x))||(short&&s.queue.length!==1))return contextNotice(a)
+    let raw=JSON.stringify(field(stateKey)),warning=false,feedback='',reviewing=false,reviewStep=0
+    let m,c,ans,choices,chips,picks,mixed,blank,draft='',readings,shown,compare='',hints=false
+    function saveRound(next){
+      if(raw!==JSON.stringify(field(stateKey)))return false
+      const checkpoint=next.queue.length?next:null
+      if(!field(stateKey,checkpoint))return false
+      raw=JSON.stringify(checkpoint)
+      return true
+    }
+    function checkpoint(next){
+      if(!saveRound(next)){warning=true;return false}
+      s=next;warning=false
+      if(!short&&s.queue.length){
+        field('last',id)
+        if(flow&&chain.findIndex(x=>x.id===field(lineKey))<=cursor)field(lineKey,id)
+      }
+      return true
+    }
+    function rememberDraft(){
+      if(s.intro||reviewing||!c||feedback||raw!==JSON.stringify(field(stateKey)))return
+      field(draftKey,{seed:s.ctx.seed,m,key:c.key,picks,text:draft})
+    }
+    function start(){
+      stop();feedback='';compare='';hints=false;reviewing=false;draft='';picks=[]
+      m=s.queue[0];c=find(s.ctx.deck[m])
+      if(!s.queue.length)return draw()
+      if(!c)return contextNotice(a)
+      blank=C.gap(c,m===3);readings=readingPairs(c)
+      if(m===0){
+        ans=a.mean
+        const sibling=list.filter(x=>x.id!==id&&x.ch===a.ch&&!overlap[id]?.includes(x.id)&&x.mean!==ans)
+        const pool=meaningChoices[id]||C.shuffle(sibling,c.key).map(x=>x.mean)
+        choices=C.shuffle(only([ans,...pool,...list.filter(x=>x.ch[0]===a.ch[0]&&x.mean!==ans&&!overlap[id]?.includes(x.id)).map(x=>x.mean)],4),c.key+'/recognition')
+      }
+      if(m===1){ans=c.answer;choices=C.forms(c,bank,competingVerbs(c))}
+      if(m===2){
+        ans=c.ja;chips=C.shuffle(c.chunks,s.ctx.seed+c.key)
+        if(C.clean(chips.join(''))===C.clean(c.ja))chips.push(chips.shift())
+      }
+      if(m===3)ans=blank.answer
+      if(m===4)ans=c.ja
+      if(m===5){mixed=C.mixed(c,cards);ans=mixed.answer;choices=mixed.choices}
+      const saved=field(draftKey)
+      if(saved?.seed===s.ctx.seed&&saved.key===c.key&&saved.m===m){
+        if(m===2&&Array.isArray(saved.picks)&&new Set(saved.picks).size===saved.picks.length&&
+          saved.picks.every(i=>Number.isInteger(i)&&i>=0&&i<chips.length))picks=saved.picks
+        if(typeof saved.text==='string')draft=saved.text.slice(0,240)
+      }
+      if(checkpoint(s)&&!s.intro)C.seen(id,c.key)
+      draw()
+    }
+    function head(){
+      const intro=s.intro||reviewing,at=total()-s.queue.length
+      const back=original?'#wrong':due?'./':'#map',caption=original?'错题本':due?'返回今日学习':'语法地图'
+      const line=original?'原题复测':due?'到期复习':flow?'连续练习 · '+(cursor+1)+' / '+chain.length+' 点':'语法精练'
+      return '<div class="gs-mast"><div class="gs-between"><a href="'+back+'">‹ '+caption+'</a><span lang="ja" class="gs-folio">文法ノート</span><span class="gs-level">'+level+'</span></div>'+
+        '<div class="gs-statusline"><b>'+line+'</b><span>'+(intro?'讲解 '+((reviewing?reviewStep:s.step)+1)+' / 3':'已完成 '+at+' / '+total())+'</span></div>'+
+        '<div class="gs-track" '+(intro?'hidden':'')+' role="progressbar" aria-label="本项练习进度" aria-valuenow="'+at+'" aria-valuemin="0" aria-valuemax="'+total()+'"><span style="width:'+100*at/total()+'%"></span></div></div>'
+    }
+    function intro(){
+      const step=reviewing?reviewStep:s.step
+      const extra=step>0?find(s.ctx.intro[step-1]):null
+      shown=extra||model
+      if(!warning&&extra)C.seen(id,extra.key)
+      const page=introPage(a,step,reviewing,extra)
+      
+      const coverage=s.ctx.limit?'先练 4 题 · 最多加练 1 题':'多场景练习'
+      return !step?page.replace('<h1 lang="ja">','<small class="gs-context-count">'+esc(coverage)+'</small><h1 lang="ja">'):page
+    }
+    function orderArea(){
+      const placed=picks.map((n,j)=>action(esc(chips[n]),'remove:'+j,'gs-picked','aria-label="移除 '+esc(chips[n])+'"')).join('')
+      return '<div lang="ja" class="gs-slots">'+(placed||'<small lang="zh-CN">按顺序点选下方词块</small>')+'</div>'+
+        '<div class="gs-tools">'+action('撤回','undo','',picks.length?'':'disabled')+action('清空','clear','',picks.length?'':'disabled')+'</div>'+
+        '<div lang="ja" class="gs-bank">'+chips.map((x,i)=>action(esc(x),'pick:'+i,'',picks.includes(i)?'disabled':'')).join('')+'</div>'
+    }
+    function hintBank(){
+      const bank=C.shuffle(wordsFor(c).filter(([w,k])=>C.hintSafe(c,ans,w,k,readings)),c.key)
+      if(!bank.length)return '<div class="gs-hint"><b>想一想</b> 先找出谁做什么，再核对时间、肯否和语气。</div>'
+      return '<div class="gs-hint"><b>原形提示</b><div class="gs-lexemes">'+bank.map(([w,k,z])=>'<span><span lang="ja">'+studioRuby(w,k)+'</span><small>'+esc(z)+'</small></span>').join('')+'</div></div>'
+    }
+    function prompt(){
+      shown=c
+      const choice=m===0||m===1||m===5
+      const title=['标出的部分在句里有什么作用？','选出最合适的表达','根据中文还原日语句子','写出缺少的完整词组','用日语写出完整句子',mixed?.title][m]
+      let body='<div class="gs-between"><div class="gs-kicker">'+labelsCtx[m]+'</div>'+action('回看讲解','revisit','gs-skip')+'</div><h2>'+esc(title)+'</h2>'
+      const gap='<span class="gs-gap" aria-label="空格">　</span>'
+      if(choice){
+        if(m===0)body+=contextSentence(c)
+        else if(m===5&&mixed.kind==='translate')body+='<div class="gs-ja" lang="ja">'+esc(c.ja)+'</div>'
+        else{
+          body+=contextSentence(c,m===5&&mixed.kind==='fix'?'<strong class="gs-correction">'+esc(mixed.wrong)+'</strong>':gap)
+          body+='<p>'+esc(c.zh)+'</p>'
+          if(m===1)body+='<small>'+esc([fixedStyle[id],a.mean.includes(c.answer)?'':a.mean].filter(Boolean).join(' · '))+'</small>'
+        }
+        const jp=m===1||m===5&&mixed.kind!=='translate'
+        body+='<div class="gs-options '+(jp?'gs-forms':'')+'">'+choices.map((v,j)=>action('<span>'+'ABCD'[j]+'</span>'+esc(v),'choose:'+j,'',jp?'lang="ja"':'')).join('')+'</div>'
+      }else if(m===2)body+='<p class="gs-zh">'+esc(c.zh)+'</p>'+orderArea()
+      else{
+        if(m===3)body+=contextSentence(c,gap,blank)
+        body+='<p class="gs-zh">'+esc(c.zh)+'</p>'
+        if(fixedStyle[id])body+='<small>本题用'+esc(fixedStyle[id])+'</small>'
+        const label=m===3?'补全词组，不只填助词':'日语作答'
+        body+='<label class="gs-write"><span>'+label+'</span><textarea id="gs-input" rows="'+(m===3?1:3)+'" maxlength="240" autocomplete="off" autocapitalize="off" autocorrect="off" lang="ja" spellcheck="false" enterkeyhint="done"></textarea></label>'+
+          '<div class="gs-between">'+action(hints?'收起提示':'看提示','hint','gs-skip')+action('清空','clear','gs-skip')+'</div>'+
+          (hints?hintBank():'')+'<div role="status" id="gs-alert" class="orange"></div>'
+      }
+      return body+'<div class="gs-actions">'+action(s.ctx.limit?'我还不会':'看答案再练','skip','gs-skip')+(choice?'':action('检查','check','gs-primary',m===2&&picks.length!==chips.length?'disabled':''))+'</div>'
+    }
+    function explainContext(){
+      return '<div class="gs-why"><b>'+esc(a.name)+'</b>　'+esc(a.mean)+'<p>'+esc(spellRule(a))+'</p><p>'+esc(c.note||note(a))+'</p></div>'
+    }
+    function comparison(){
+      const reason=compare==='translation'?'这句译法自然，但没有用到本题要练的句型。':'你的说法与参考不同，本地题库无法判断对错。'
+      return '<div role="status"><div class="gs-kicker">对照句子</div><h2>'+reason+'</h2><p class="gs-answer" lang="ja">'+esc(draft)+'</p>'+
+        contextExample(c)+explainContext()+'<p>核对助词、接续和意思。自评只留记录，不算独立答对。</p></div>'+
+        '<div class="gs-actions">'+action('存为待核对','self')+action('再写一次','rewrite','gs-primary')+'</div>'
+    }
+    function finish(){
+      const next=list[(list.indexOf(a)+1)%list.length]
+      const onward=original?link('返回错题本','wrong','gs-primary'):due?'<a href="./" class="gs-primary">返回今日学习</a>':
+        flow?(successor?link('接着练 · '+esc(successor.name),pathLink(successor),'gs-primary'):link('返回语法地图','map','gs-primary')):
+        link('下一项 · '+esc(next.name),'studio/'+next.id,'gs-primary')
+      const pending=s.ctx.self.length
+      const helped=new Set([...s.ctx.assisted,...s.ctx.revealed].filter(n=>!s.ctx.self.includes(n))).size
+      const familiar=Math.max(0,total()-s.independent-pending-helped)
+      const counts=[s.ctx.limit&&s.missed?'待订正 '+s.missed+' 题':'',s.ctx.limit&&s.skipped?'看过答案 '+s.skipped+' 题':'',
+        helped>(s.ctx.limit?s.missed+s.skipped:0)?'提示或订正后完成 '+(helped-(s.ctx.limit?s.missed+s.skipped:0))+' 题':'',familiar?'已见语境 '+familiar+' 题':'',pending?'待核对 '+pending+' 题':''].filter(Boolean)
+      const title=pending?'你已写完，接下来核对表达':s.independent===total()?'这一轮都靠自己答对了':s.missed||s.skipped?s.ctx.limit?'今天就练到这儿，明天再巩固':'订正也是进步':'本轮完成'
+      const work=[...new Set([...s.ctx.repeat,...s.ctx.assisted])].filter(m=>!s.ctx.self.includes(m))
+      const focus=work.length?'<p class="gs-result-focus">下次重点练：'+work.map(m=>'<span>'+labelsCtx[m]+'</span>').join('、')+'</p>':''
+      const review=C.previous(id,level)
+      const dueDate=s.ctx.limit&&(work.length||pending)?Study.plus(today(),1):review.dueAt||db.g[id]?.due
+      return '<div class="gs-kicker">'+esc(a.name)+'</div><h2>'+title+'</h2><div class="gs-result-score"><span>新语境独立答对</span><strong>'+s.independent+' <small>/ '+total()+'</small></strong></div>'+
+        (counts.length?'<p>'+counts.join(' · ')+'</p>':'')+
+        focus+(pending?'<p>'+link('到错题本核对句子','wrong')+'</p>':'')+
+        (dueDate?'<p>下次复习：'+esc(dueDate)+'。</p>':'')+
+        '<div class="gs-actions">'+(original?'':due||flow?'<a href="learning-center.html">今日小结</a>':action('再练一轮','restart'))+onward+'</div>'
+    }
+    function draw(keep=false){
+      const body=feedback||(s.intro||reviewing?intro():!s.queue.length?finish():compare?comparison():prompt())
+      const view=feedback||compare?'answer':s.intro||reviewing?'intro':!s.queue.length?'finish':'practice'
+      app.innerHTML='<div id="gs" class="gs gh-studio gs-context" data-view="'+view+'">'+head()+
+        (warning?'<p role="alert" class="orange">本次进度未写入。请刷新加载最新记录，或检查浏览器存储空间。</p>':'')+
+        '<section>'+body+'</section></div>'
+      const root=$('gs')
+      root.onclick=ev=>{
+        const b=ev.target.closest('button[data-gs]');if(!b||b.disabled||!root.isConnected||root!==$('gs'))return
+        ev.stopPropagation()
+        const [cmd,index]=b.dataset.gs.split(':');respond(cmd,+index)
+      }
+      const input=$('gs-input')
+      if(input){
+        input.value=draft
+        input.oninput=()=>{draft=input.value;rememberDraft()}
+        // Never auto-submit an unfinished phrase or free sentence, even
+        // when the learner has typed a valid shorter prefix.
+        Spelling.watch(root,'#gs-input',()=>{})
+        input.onkeydown=ev=>{
+          if(ev.key==='Enter'&&!ev.shiftKey&&!ev.repeat&&!ev.isComposing&&ev.keyCode!==229&&!Spelling.busy(input)){
+            ev.preventDefault();respond('check')
+          }
+        }
+      }
+      if(!keep)scrollTo(0,0)
+    }
+    function evidence(result){
+      const {fresh,assisted,revealed,repeat}=s.ctx
+      const hint=assisted.includes(m),exposed=revealed.includes(m)||['skip','reveal','self'].includes(result)
+      const repeated=repeat.includes(m)||!fresh.includes(m)
+      const ok=result==='correct'?true:result==='incorrect'?false:null
+      const type=m===0?'辨义':m===2?'语序':m===5&&mixed.kind==='translate'?'辨义':
+        id==='auto'||id==='trans'?'自他动词':C.isParticle(c.answer)?'助词':
+        ['past','vx','mx','ipast','ix','mashita'].includes(id)?'时态':m===4?'造句':m===3?'拼写':'接续'
+      return {source:'studio',level,id,exerciseId:c.key,mode:m===5?(mixed.kind==='fix'?'纠错':mixed.kind==='translate'?'日译中':'辨析'):modesCtx[m],
+        result,ok,independent:ok===true&&!hint&&!exposed&&!repeated,fresh:fresh.includes(m)&&!repeat.includes(m),
+        hint,revealed:exposed,repeat:repeated,errorType:ok===false||result==='skip'?type:''}
+    }
+    function saveResult(event,val,explanation){
+      try{
+        if(!currentUnion())return false
+        const d=today(),ok=event.ok,mode=modesCtx[m],kind='studio-context-'+m
+        const x={...db.g[id],read:db.g[id]?.read||d}
+        const w=event.independent?(m<2 ? .5 : 1):ok===false?1:0
+        // Corrections are valuable but must not inflate the independent
+        // spacing counter, nor turn a read/self-rating into mastery.
+        if(ok===false||event.independent)schedule(x,ok,w,d)
+        else if(ok===true&&x.fail){x.fail=0;x.due=Study.plus(d,1);x.last=d}
+        const log=db.log.map(l=>ok===true&&l.ok!==true&&l.id===id&&l.kind===kind&&l.exerciseId===c.key&&!l.fixed?{...l,fixed:d}:l)
+        // i remains a valid legacy lesson anchor for old backups. Only
+        // exerciseId + kind identifies an actual context prompt.
+        log.push({id,i:c.legacyIndex??modelIndex(a),kind,mode,exerciseId:c.key,time:Date.now(),d,w,ok,
+          independent:event.independent,revealed:event.revealed,hint:event.hint,repeat:event.repeat,
+          val,ans,raw:m===0||m===5&&mixed.kind==='translate'?c.ja:c.zh,
+          ...(ok?{}:{err:id,why:explanation,type:event.errorType||'造句'})})
+        const next={...db,g:{...db.g,[id]:x},log}
+        saveUnion(next);db=next;return true
+      }catch{return false}
+    }
+    function assisted(reveal=false){
+      const ctx={...s.ctx,assisted:addMode(s.ctx.assisted,m)}
+      if(reveal)ctx.revealed=addMode(ctx.revealed,m)
+      if(!checkpoint({...s,ctx})){draw();return false}
+      rememberDraft()
+      return true
+    }
+    function grade(val,reason=''){
+      if(feedback||!s.queue.length)return
+      const skip=reason==='skip',self=reason==='self'
+      let verdict=skip?'skip':self?'self':val===ans?'ok':'wrong'
+      if(!skip&&!self){
+        if(m===2)verdict=[c.ja,...c.alts].some(v=>C.clean(v)===C.clean(val))?'ok':'wrong'
+        if(m===3){
+          verdict=C.spell(norm(val),ans,readings)?'ok':'wrong'
+          if(verdict==='wrong'&&c.alts.some(x=>C.spell(blank.head+norm(val)+blank.tail,x,readings)))
+            verdict=C.judge(c,blank.head+norm(val)+blank.tail,{readings,fixed:!!fixedStyle[id]})
+        }
+        if(m===4){
+          verdict=C.judge(c,val,{readings,fixed:!!fixedStyle[id],normalize:norm})
+          if(verdict==='compare'){
+            const message=window.BiyoriGrammarEntry?.message(val,c.zh)
+            if(message||!/[ぁ-ゖァ-ヶ]/.test(val)||C.clean(val).length<3||C.clean(val)===C.clean(c.answer)){
+              $('gs-alert').textContent=message||'请先用日语写出完整句子。';$('gs-input').focus();return
+            }
+          }
+        }
+      }
+      if(verdict==='compare'||verdict==='translation'){
+        if(!assisted(true))return
+        compare=verdict;C.emit(evidence('reveal'));return draw()
+      }
+      const ok=verdict==='ok',event=evidence(ok?'correct':skip?'skip':self?'self':'incorrect')
+      const pending=!(ok||self),ctx={...s.ctx}
+      const next={...s,ctx,queue:s.queue.slice(1),independent:s.independent+Number(event.independent)}
+      if(pending){
+        if(!ctx.limit)next.queue.push(m)
+        if(skip)next.skipped++;else next.missed++
+        ctx.repeat=addMode(ctx.repeat,m);ctx.revealed=addMode(ctx.revealed,m)
+      }
+      if(self)ctx.self=addMode(ctx.self,m)
+      const weak=ctx.limit&&(pending||self||event.hint||event.revealed)
+      const added=weak&&ctx.limit===4
+      if(added){
+        ctx.limit=5
+        next.queue.push(ctx.bonus)
+      }
+      const why=self?'不同表达，保留待核对，不计错。':m===2?'对照语序：'+c.chunks.join(' → '):
+        m===3?'这里要写完整词组：'+ans+'。'+spellRule(a):
+        m===5&&mixed.kind==='fix'?'把「'+mixed.wrong+'」改成「'+ans+'」。'+a.mean:
+        a.mean+'。'+(c.note||note(a))
+      const saved=saveRound(next)
+      if(!saved||((!skip||ctx.limit)&&!saveResult(event,val,why))){
+        if(saved)saveRound(s)
+        warning=true;draw();return
+      }
+      field(draftKey,null);C.emit(event)
+      if(weak||ctx.limit&&!next.queue.length&&(ctx.self.length||ctx.assisted.length||ctx.repeat.length)){
+        // Leave original scheduling/evidence and voluntary wrong-book
+        // review untouched. The day planner skips only this local date.
+        try{localStorage.setItem('biyori.grammar.defer.v1.'+id,Study.plus(today(),1))}catch{warning=true}
+      }
+      s=next;compare=''
+      if(!short&&!s.queue.length){
+        if(field('last')===id)field('last',null)
+        if(flow&&field(lineKey)===id)field(lineKey,successor?.id??null)
+      }
+      const title=ok?(event.independent?'独立答对了':event.repeat?'这次答对了 · 熟悉语境':'提示后答对了'):
+        self?'已存为待核对，不计分':ctx.limit?skip?'看懂参考就好':'先看这一处，再试新场景':skip?'已看参考，稍后再练':'再想想，稍后重练'
+      const nextText=!s.queue.length?'看本轮小结':ctx.limit===5&&s.queue.length===1?'换个场景试一次':!ctx.limit&&pending&&s.queue.length===1?'再试一次':'下一题'
+      feedback='<div role="status"><div class="gs-kicker">'+labelsCtx[m]+'</div><h2 data-grade-result class="'+(ok?'green':'orange')+'">'+title+'</h2>'+
+        (added?'<p>本轮只加 1 题，换个场景试试。其余留到明天。</p>':weak?'<p>本轮不再加题，明天再复习。</p>':'')+
+        (!ok&&!skip?'<p class="gs-wrong">你的答案　'+esc(val)+'</p>':'')+
+        (m!==2&&m!==4?'<p class="gs-answer">参考　'+esc(ans)+'</p>':'')+
+        (ok&&m===4&&C.clean(val)!==C.clean(ans)?'<p class="gs-answer" lang="ja">'+esc(val)+'</p>':'')+
+        contextExample(c)+(pending?'<p>'+esc(why)+'</p>':'')+explainContext()+'</div>'+
+        '<div class="gs-actions">'+action(nextText+'　→','next','gs-primary')+'</div>'
+      draw()
+      if(!skip&&!self){window.GrammarFeedback?.show(ok,$('gs').querySelector('[data-grade-result]'));voice(c.ja,.9)}
+    }
+    function respond(cmd,n){
+      if(cmd==='sound'||cmd==='slow')return voice(shown.ja,cmd==='slow' ? .68 : .9)
+      if(cmd==='revisit'&&!s.intro&&!feedback&&!compare&&s.queue.length&&!reviewing){
+        if(!assisted())return
+        stop();reviewing=true;reviewStep=0;return draw()
+      }
+      if(s.intro||reviewing){
+        const step=reviewing?reviewStep:s.step
+        if(cmd==='forward'&&step<2||cmd==='back'&&step>0){
+          stop();const next=step+(cmd==='forward'?1:-1)
+          if(reviewing)reviewStep=next
+          else checkpoint({...s,step:next})
+          return draw()
+        }
+        if(reviewing&&(cmd==='return'||cmd==='begin'&&step===2)){stop();reviewing=false;return draw()}
+        if(cmd==='begin'&&s.intro&&step===2){
+          if(!checkpoint({...s,intro:false}))return draw()
+          C.emit({source:'studio',level,id,mode:'识别',exerciseId:C.exerciseId(id,model.ja),result:'read',ok:null,independent:false})
+          return start()
+        }
+        return
+      }
+      if(cmd==='next'&&feedback)return start()
+      if(cmd==='restart'&&!s.queue.length&&!feedback){
+        const next=fresh();if(!next)return contextNotice(a)
+        if(!checkpoint(next))return draw()
+        return start()
+      }
+      if(feedback||!s.queue.length)return
+      if(compare){
+        if(cmd==='self')return grade(draft,'self')
+        if(cmd==='rewrite'){compare='';draft='';rememberDraft();draw();$('gs-input')?.focus()}
+        return
+      }
+      if(cmd==='skip')return grade('','skip')
+      if(cmd==='choose'&&[0,1,5].includes(m)&&choices[n])return grade(choices[n])
+      if(m===2){
+        if(cmd==='pick'&&!picks.includes(n)&&chips[n])picks.push(n)
+        if(cmd==='remove')picks.splice(n,1)
+        if(cmd==='undo')picks.pop()
+        if(cmd==='clear')picks=[]
+        if(cmd==='check'&&picks.length===chips.length)return grade(picks.map(i=>chips[i]).join(''))
+        rememberDraft();return draw(true)
+      }
+      if(m===3||m===4){
+        const input=$('gs-input')
+        if(cmd==='hint'){if(hints){hints=false;return draw(true)}if(assisted()){hints=true;draw(true)}return}
+        if(cmd==='clear'){input.value=draft='';rememberDraft();$('gs-alert').textContent='';input.focus();return}
+        if(cmd==='check')Spelling.submit(input,()=>{
+          if(!input.isConnected||input!==$('gs-input')||feedback||Spelling.busy(input))return
+          const val=input.value.trim()
+          if(!norm(val)){$('gs-alert').textContent=m===4?'先写一句日语，再检查。':'先补全词组，再检查。';input.focus();return}
+          draft=val;grade(val)
+        },()=>{$('gs-alert').textContent='请先确认输入法选字。'})
+      }
+    }
+    start()
+  }
   function open(id,retry){
     const a=by[id]
     const single=/^[0-4]-\d+$/.test(retry) && !!a.examples[+retry.split('-')[1]]
@@ -493,6 +1009,12 @@ const GrammarStudio = (() => {
         '<div class="gs-actions">'+link('单独再练本项','studio/'+id)+link('继续 · '+esc(current.name),pathLink(current),'gs-primary')+'</div></section></div>'
       scrollTo(0,0)
       return
+    }
+    const due=retry==='due',original=/^ctx-([0-5])-([a-z0-9]{1,8})$/.exec(retry||'')
+    const saved=field(id)
+    if(!single&&(saved?.ctx||original||due||!saved&&C?.bank(id,'N'+level).length>=4)){
+      if(!C||(!due&&!original&&saved&&!validContext(saved,id)))return contextNotice(a)
+      return openContext(a,{flow,successor,chain,cursor,lineKey,due,original})
     }
     const length=single?1:5
     const fresh=()=>({step:0,indices:[modelIndex(a),...shuffle(a.examples.map(e=>e.i).filter(i=>i!==modelIndex(a))).slice(0,5)],queue:[0,1,2,3,4],missed:0,skipped:0,intro:true})
@@ -556,27 +1078,7 @@ const GrammarStudio = (() => {
       if(flow&&s.queue.length&&!warning)field(lineKey,id)
       draw()
     }
-    function intro(){
-      const step=reviewing?reviewStep:s.step, tip=guided[id], model=question(a,modelIndex(a),-1)
-      const label=step===1?'词是怎样接起来的？':'连起来读一遍'
-      const legend='<ol class="gs-stages">'+chapters.map((v,j)=>'<li '+(j===step?'aria-current="step"':'')+'><span>0'+(j+1)+'</span>'+v+'</li>').join('')+'</ol>'
-      const scene=tip?tip[1]:'想用日语表达：“'+zh(model)+'”'
-      const hint=tip?a.mean:a.mean+'　·　'+lens[a.ch.split(' ')[0]]
-      const t=model.focus
-      const guide=tip?tip[2]:particle(t)?'找到「'+t.x+'」，在它后面接「'+t.p+'」。这里的作用是：'+a.mean+'。':
-        t.x!==t.w?'从「'+t.w+'」出发，跟着下面的变化读到「'+t.x+'」。这里表达的是「'+a.mean+'」。':
-        '这里的「'+t.x+'」不用变形。留意它和前后词块的位置，连起来表达「'+a.mean+'」。'
-      const line=tip?tip[3]:worked(model).join(' → ')
-      const page=step===0?
-        '<h1 lang="ja">'+esc(a.name)+'</h1><h2>'+esc(scene)+'</h2>'+'<p class="gs-listen gh-core"><b>重点</b>'+esc(hint)+'</p>'+example(model):
-        step===1?'<h2>'+esc(label)+'</h2><p>'+esc(guide)+'</p><div class="gs-steps" lang="ja">'+esc(line)+'</div><div class="gs-rule"><b>接续</b><span>'+esc(spellRule(a))+'</span></div>'+example(model):
-        '<h2>'+esc(label)+'</h2>'+dissect(a,model)+example(model)+'<div class="gs-trap"><b>易错与辨析</b><p>'+esc(contrast(a))+'</p></div>'+compareMore(id)
-      const advance=step<2?action((step===0?'看看怎么接':'拆开这句话')+'　→','forward','gs-primary'):
-        action((reviewing?'回到这道题':'开始练习')+'　→','begin','gs-primary')
-      const back=step>0?action('‹ 上一步','back','gs-skip'):''
-      return legend+'<div class="gs-kicker">'+esc(step?a.name:a.ch.replace(/^\d+\s*/,''))+GrammarHome.focusBadge(a.id)+'</div>'+page+
-        '<div class="gs-actions">'+back+advance+'</div>'+(reviewing&&step<2?action('回到这道题','return','gs-skip'):'')
-    }
+    function intro(){return introPage(a,reviewing?reviewStep:s.step,reviewing)}
     function orderArea(){
       const picked=picks.map((n,j)=>action(esc(chips[n]),'remove:'+j,'gs-picked','aria-label="移除 '+esc(chips[n])+'"')).join('')
       return `<div class="gs-slots">${picked||'<small>按顺序点选下方词块</small>'}<span>${e.ja.at(-1)}</span></div>

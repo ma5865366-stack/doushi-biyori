@@ -4,6 +4,15 @@ const $=s=>document.getElementById(s),app=$('content'),warn=$('save-warning');
 const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[x]);
 const tier=id=>{const p=window.GrammarPriorities,t=p?.byId?.[id];return ['SS','A','B'].includes(t)?'<small class="priorityPill" data-tier="'+t+'">'+t+(p.baselineOnly?.includes?.(id)?' · 暂定':'')+'</small>':'';};
 const ja=s=>'<span lang="ja">'+esc(s)+'</span>',text=s=>esc(s).replace(/\n/g,'<br>');
+const C=window.BiyoriGrammarContext,U=window.BiyoriGrammarUpper,composing=new WeakSet();
+const high=()=>level==='N3'||level==='N2';
+const contextText=c=>c.band&&U?U.render(c,true):esc(c.ja);
+const audioControls=c=>c?.band?'<span class="row"><button type="button" class="ghost" data-upper-play="normal">朗读</button><button type="button" class="ghost" data-upper-play="slow">慢速</button><span class="upperVoice" role="status"></span></span>':'';
+function noteScene(c){
+ if(!c||storageError||!warn.hidden)return;
+ if(c.band){if(!U?.markSeen(c.id,[c.key]))warning('场景进度暂未保存，原分组记录不变。')}
+ else C.seen(c.id,c.key);
+}
 const modes=['learn','fill','compose','exam','review','done'];
 const labels={learn:'看语法',fill:'接续填空',compose:'造句',exam:'题型练习',review:'错题回练',done:'组练小结'};
 const key='doushi.grammarGroup.v1',levelKey=key+'.level',blankState=()=>({v:1,levels:{}});
@@ -19,7 +28,7 @@ function save(){
  try{
   if(serialized!==localStorage.getItem(key))throw Error('stale');
   const raw=JSON.stringify(state);
-  localStorage.setItem(key,raw);serialized=raw;warning('');
+  localStorage.setItem(key,raw);serialized=raw;warning('');return true;
  }catch(e){warn.hidden=false;warn.textContent=e.message==='stale'?'另一个页面更新了分组进度。我没覆盖，刷新后可继续。':'当前浏览器无法保存这次分组进度。可以继续练，但刷新可能丢失进度。'}
 }
 function per(){
@@ -28,9 +37,59 @@ function per(){
  return x;
 }
 function selection(){return groups.find(g=>g.id===per().selected)||groups[0]}
+// New runs alone receive stable context IDs. Leave all pre-existing runs,
+ // including their drafts, frozen word banks and outstanding retries, intact.
+function freezeContexts(g,run){
+ if(!C)return;
+ const contexts={};
+ for(const r of g.rows){
+  if(high()){
+   const frozen=U?.forGroup(r);if(frozen)contexts[r.id]=frozen;
+   continue;
+  }
+  const cards=C.bank(r.id,level);if(cards.length<4)continue;
+  const plan=C.plan(r.id,level,cards,{model:r.ja,modes:[3,4],extra:1});
+  if(!plan||new Set([...plan.intro,plan.deck[3],plan.deck[4]]).size!==3)continue;
+  contexts[r.id]={learn:plan.intro[0],fill:plan.deck[3],compose:plan.deck[4],newFill:plan.fresh.includes(3),newCompose:plan.fresh.includes(4)};
+ }
+ if(Object.keys(contexts).length)run.contexts=contexts;
+}
+function cardFor(run,r,stage){
+ if(!run.contexts||!Object.hasOwn(run.contexts,r.id))return null;
+ const key=run.contexts[r.id]?.[stage],c=high()?U?.locate(r,key):C?.bank(r.id,level).find(x=>x.key===key);
+ if(!c)throw Error('此题的场景资料暂时不可用');
+ return c;
+}
+let lexicon;
+function contextWords(c){
+ if(c.band)return U.cues(c).map(([word,kana,zh])=>({word,kana,zh}));
+ if(!lexicon){
+  lexicon=new Map();
+  for(const rows of Object.values(window.BiyoriCompositionData?.byId||{})){
+   for(const [,,words] of rows)for(const [w,k,zh,n,pos] of words){
+    if(n>=4&&w&&k&&zh&&/(?:[一-龥々]|[ァ-ヶー]{2})/.test(w)&&!lexicon.has(w))lexicon.set(w,{word:w,kana:k,zh,n,pos});
+   }
+  }
+ }
+ const entries=[...lexicon.values()].filter(x=>x.n>=Number(level[1])&&c.ja.includes(x.word)&&x.word!==c.answer&&x.word!=='私');
+ const words=entries.filter(x=>!entries.some(y=>x!==y&&y.word.includes(x.word))).slice(0,6);
+ return C.shuffle(words,c.key);
+}
+function emitGrade(q,event){
+ if(!q?.context||!event)return;
+ const c=q.context,mode=q.m==='fill'?'拼写':'造句',result=event.verdict==='ok'?'correct':event.verdict==='wrong'?'incorrect':event.verdict==='skipped'?'skip':event.verdict==='self'?'reveal':'self';
+ const fresh=event.fresh&&!event.repeated,ok=result==='correct'?true:result==='incorrect'?false:null;
+ const detail={source:'grammar-group',level,id:c.id,exerciseId:c.key,mode,result,ok,
+  independent:ok===true&&fresh&&!event.helped,fresh,hint:event.helped,
+  revealed:event.repeated||['reveal','self','skip'].includes(result),repeat:event.repeated||!event.fresh,
+  errorType:ok===false||result==='skip'?(C.isParticle(c.answer)?'助词':mode==='造句'?'造句':'接续'):''};
+ if(c.band){if(!U.gradeGroup(c,detail))warning('场景复习记录暂未更新。分组进度仍可继续。')}
+ else C.emit(detail);
+}
 function makeRun(g,stage){
  const run={ids:g.rows.map(r=>r.id),stage,i:0,wrong:{},queue:[],first:{},reading:stage==='learn'?'reading':'skipped',draft:'',pick:null,order:[],result:null,reviewTotal:0};
  try{const picked=window.BiyoriCompose?.freezeRows(g.rows,level,localStorage);if(picked)run.composeScenes=picked;}catch{/* Existing practice remains available if browser storage is blocked. */}
+ freezeContexts(g,run);
  return run;
 }
 function currentRun(){
@@ -76,6 +135,19 @@ function examTasks(g){
 }
 function practiceFor(g,id,run){
  const [m,number]=id.split(':'),i=Number(number),r=g.rows[i];
+ if(r&&(m==='fill'||m==='compose')){
+  const context=cardFor(run,r,m);
+  if(context){
+   const pinned=run.contexts[r.id],words=contextWords(context);
+   const common={id,m,row:r,context,words,prompt:context.zh,rule:r.connection,pattern:r.pattern,
+    fresh:m==='fill'?pinned.newFill===true:pinned.newCompose===true,note:context.note||r.note};
+   if(m==='fill'){
+    const blank=context.band?U.gap(context):C.gap(context,true);
+    return {...common,kind:'blank',head:blank.head,tail:blank.tail,answers:[blank.answer],ref:context.ja};
+   }
+   return {...common,kind:'guided',freshScene:true,refs:[context.ja,...context.alts]};
+  }
+ }
  if(m==='fill'&&r)return {...GroupData.objective(r,catalog.rows),id,m,row:r};
  if(m==='compose'&&r){
   const saved=run?.composeScenes;
@@ -89,8 +161,9 @@ function practiceFor(g,id,run){
 }
 function buildInfo(g){
  const avail=g.rows.length;
- const h=level+' 语法 · 第 '+g.number+' 组';
- return '<span class="kicker">10 条语法一组</span><h1 id="stage-title">'+h+'</h1><p class="muted">第 '+g.start+'–'+(g.start+avail-1)+' 条 · '+(avail===10?'本组 10 条':('末组 '+avail+' 条'))+'</p>';
+ const h=level+' · 第 '+g.number+' 组';
+ const peek=g.rows.slice(0,3).map(r=>'<span>'+esc(r.pattern)+'</span>').join('<i aria-hidden="true"> / </i>');
+ return '<span class="kicker">分组练习　/　'+avail+' 条语法</span><h1 id="stage-title">'+h+'</h1><p class="group-peek" lang="ja">'+peek+'</p>';
 }
 function overview(g,run){
  const p=per();
@@ -100,11 +173,11 @@ function overview(g,run){
  const button=!run?btn('start-learn','先看本组','primary')+btn('start-fill','直接开练'):
   run.stage==='done'?btn('show-summary','看本组结果')+btn('next-group',g.number<groups.length?'下一组':'从第一组再练','primary')+btn('restart','再练本组','ghost'):
   btn('resume','继续本组','primary')+btn('restart','从头再练','ghost');
- return '<section class="group-overview"><div class="overview-intro">'+buildInfo(g)+'<p class="lede">先看用法，再试着写出自己的句子。</p>'+steps('')+'</div><div class="overview-controls">'+
+ return '<section class="group-overview"><div class="overview-intro">'+buildInfo(g)+'<p class="lede">先看用法，再换个场景写一句。</p>'+'</div><div class="overview-controls">'+
   '<label for="select-group">选择小组</label><select id="select-group">'+option+'</select>'+
   phaseProgress('本等级已完成组数',done,groups.length)+
   (run&&run.stage!=='done'?'<p class="muted">上次停在：'+labels[run.stage]+(run.stage==='review'?'':' · 第 '+(run.i+1)+' 题')+'。</p>':'')+
-  nav(button+(p.previousRuns?.[g.id]?btn('restore-prior','恢复上一次练习','ghost'):''))+(p.previousRuns?.[g.id]?'<p class="muted">重新练习时，可找回最近的一轮。</p>':'')+'<details><summary>这组学什么</summary><ol class="list" start="'+g.start+'">'+g.rows.map(r=>'<li>'+ja(r.pattern)+tier(r.id)+' <small>'+esc(r.meaning)+'</small></li>').join('')+'</ol></details></div></section>';
+  nav(button+(p.previousRuns?.[g.id]?btn('restore-prior','恢复上一次练习','ghost'):''))+(p.previousRuns?.[g.id]?'<p class="muted">重新练习时，可找回最近的一轮。</p>':'')+'<details><summary>本组内容与练习顺序</summary>'+steps('')+'<ol class="list" start="'+g.start+'">'+g.rows.map(r=>'<li>'+ja(r.pattern)+tier(r.id)+' <small>'+esc(r.meaning)+'</small></li>').join('')+'</ol></details></div></section>';
 }
 function steps(mode,reading){
  const stages=modes.slice(0,-1),at=mode==='done'?stages.length:stages.indexOf(mode);
@@ -120,7 +193,9 @@ function steps(mode,reading){
 function heading(run,n){
  const active=run.stage,cap=active==='exam'?'题型练习':active==='review'?'错题回练':labels[active];
  const count=active==='review'?run.reviewTotal-run.queue.length+1:active==='done'?n:run.i+1;
- return '<div class="kicker">'+esc(level)+' · 第 '+selection().number+' 组</div><h1 id="stage-title">'+cap+'</h1>'+steps(active,run.reading)+phaseProgress(cap,count,n);
+ return '<div class="chapter-heading"><h1 id="stage-title">'+cap+'</h1><span class="kicker">'+esc(level)+' · 第 '+selection().number+' 组</span></div>'+
+  '<details class="chapter-progress"><summary>练习顺序</summary>'+steps(active,run.reading)+'</details>'+
+  (active==='done'?'':phaseProgress(active==='learn'?'本组进度':active==='review'?'待订正 '+run.queue.length+' 题':'本轮进度',count,n));
 }
 // Only the study example is annotated. The answer field and cloze stay plain.
 function exampleRuby(r){
@@ -137,12 +212,14 @@ function exampleRuby(r){
  return tokens.map(t=>token(t.x,t.y)+token(t.p,t.p.replace('対','たい').replace('予定','よてい'))).join('')+esc(r.ja.slice(-1));
 }
 function learn(g,run){
- const r=g.rows[run.i];
+ const r=g.rows[run.i],second=cardFor(run,r,'learn');
+ noteScene(second);
  return '<article class="card" data-stage="learn">'+heading(run,g.rows.length)+
  '<h2 class="keyline" lang="ja">'+esc(r.pattern)+tier(r.id)+'</h2><p>'+esc(r.meaning)+'</p><p class="rule"><b>接续</b> '+esc(r.connection)+'</p>'+
- '<div class="jp-example"><p class="jp" lang="ja">'+exampleRuby(r)+'</p><small>'+esc(r.zh)+'</small></div>'+
+ '<div class="jp-example"><p class="jp" lang="ja">'+exampleRuby(r)+'</p><details class="example-gloss"><summary>中文释义</summary><p>'+esc(r.zh)+'</p></details></div>'+
+ (second?'<div class="jp-example"><small>换个场景 · '+esc(second.scene)+'</small><p class="jp" lang="ja">'+contextText(second)+'</p>'+audioControls(second)+'<details class="example-gloss"><summary>中文释义</summary><p>'+esc(second.zh)+'</p></details></div>':'')+
  '<p class="note"><b>注意</b> '+esc(r.note)+'</p>'+
- nav(btn('learn-next',run.i+1===g.rows.length?'开始接续填空':'下一条语法','primary')+btn('skip-reading','开始本组练习','ghost'))+'</article>';
+ nav((run.i?btn('learn-prev','上一条','ghost'):'')+btn('learn-next',run.i+1===g.rows.length?'开始接续填空':'下一条语法　→','primary')+(run.i+1===g.rows.length?'':btn('skip-reading','跳到填空','ghost')))+'</article>';
 }
 function vocab(words,scoped=false){
  return '<h3>词库 <small>'+(scoped?'原形 · 参考句所需实词':'原形 · 不用全用')+'</small></h3><ul class="chips bank">'+words.map(w=>{
@@ -170,18 +247,19 @@ function feedback(q,run){
  if(!r)return '<div id="feedback" role="status"></div>';
  const answer=q.kind==='choice'?q.choices[q.answer]:q.kind==='order'?q.model||q.answer.map(i=>q.choices[i]).join(' '):(q.ref||'');
  return '<aside id="feedback" role="status" tabindex="-1" class="flash '+(['ok','self-ok'].includes(r.verdict)?'good':r.verdict==='self'?'':'miss')+'">'+(
- r.verdict==='self'?'<p><strong>对照后自评</strong>。这里只展示参考，不自动批改整句。</p>'+
-  q.refs.map(x=>'<p class="jp" lang="ja">'+(window.BiyoriRuby?.reference(x)??esc(x))+'</p>').join('')+
+ r.verdict==='self'?(q.context?'<p><strong>对照参考</strong>。'+(r.translation?'这句译法自然，但没有用到本题句型。':'本地题库无法判断这句，可能有其他自然说法。')+' 自评不计为独立答对。</p>':'<p><strong>对照后自评</strong>。这里只展示参考，不自动批改整句。</p>')+
+  q.refs.map(x=>'<p class="jp" lang="ja">'+(q.context?.band&&x===q.context.ja?contextText(q.context):window.BiyoriRuby?.reference(x)??esc(x))+'</p>').join('')+
   '<p class="muted">'+(q.kind==='open'?'这是同句型的例句，不是你这句的唯一答案。':'如果与参考句不同，仍可能是自然的正确说法。')+' 核对是否用了目标语法，接续、助词和语境是否合适。</p>':
  '<p><strong>'+({ok:'答对了',wrong:'和参考不一致，已记下',skipped:'已记为待练','self-ok':'已记为自评通过','self-wrong':'已加入待重写'})[r.verdict]+'</strong></p>'+
- (q.kind==='blank'||q.kind==='order'?'<p class="jp" lang="ja">'+(window.BiyoriRuby?.reference(answer)??(q.row?.ja===answer?exampleRuby(q.row):esc(answer)))+'</p>':q.kind==='choice'?'<p>'+esc(answer)+(q.model?' <small lang="ja">'+(window.BiyoriRuby?.reference(q.model)??esc(q.model))+'</small>':'')+(q.ref?' <small>'+esc(q.ref)+'</small>':'')+'</p>':''))+
- ((q.explain||q.note)?'<p>'+esc(q.explain||q.note)+'</p>':'')+'</aside>';
+ (q.kind==='guided'&&q.context?'<p class="jp" lang="ja">'+contextText(q.context)+'</p>':q.kind==='blank'||q.kind==='order'?'<p class="jp" lang="ja">'+(q.context?.band?contextText(q.context):window.BiyoriRuby?.reference(answer)??(q.row?.ja===answer?exampleRuby(q.row):esc(answer)))+'</p>':q.kind==='choice'?'<p>'+esc(answer)+(q.model?' <small lang="ja">'+(window.BiyoriRuby?.reference(q.model)??esc(q.model))+'</small>':'')+(q.ref?' <small>'+esc(q.ref)+'</small>':'')+'</p>':''))+
+ audioControls(q.context)+((q.explain||q.note)?'<p>'+esc(q.explain||q.note)+'</p>':'')+'</aside>';
 }
 function lessonPrompt(q,run,action){
  const {kind}=q;
+ const cues=q.context&&(kind==='guided'||kind==='open')?q.words.filter(w=>C.hintSafe(q.context,q.context.ja,w.word,w.kana,q.words.map(x=>[x.word,x.kana]))):[];
  let leading='';
  if(kind==='blank'){
-  leading='<p class="muted">补全这句例句，填写画线位置。不自动把其他写法视为错误语法。</p><p class="cloze" lang="ja">'+esc(q.head)+'<span class="blank" aria-label="空格">　　</span>'+esc(q.tail)+'</p><p>'+esc(q.prompt)+'</p>';
+  leading='<p class="muted">'+(q.context?'补全整个词组，不只写一个助词。':'补全这句例句，填写画线位置。不自动把其他写法视为错误语法。')+'</p><p class="cloze" lang="ja">'+esc(q.head)+'<span class="blank" aria-label="空格">　　</span>'+esc(q.tail)+'</p><p>'+esc(q.prompt)+'</p>';
   if(q.hint)leading+='<p class="muted">提示原形 '+ja(q.hint)+'</p>';
  }else if(kind==='choice'||kind==='order'){
   leading='<p>'+text(q.prompt)+'</p>'+(q.text?'<p class="cloze" lang="ja">'+text(q.text)+'</p>':'');
@@ -190,7 +268,7 @@ function lessonPrompt(q,run,action){
    (q.kind==='open'?'<p class="muted">自由造句。词库是本章的选词提示，不用全用，也可以用你自己的词。</p>':'')+
    (q.freshScene?'<p class="muted">新场景。用刚学的语法写一句，不用照搬讲解例句。</p>':
    '<details'+(q.kind==='open'?' open':'')+'><summary>句型提示</summary><p class="rule"><b>用这个语法</b>　'+ja(q.pattern)+'<br><small>'+esc(q.rule)+'</small></p></details>')+
-   '<details open><summary>造句词库</summary>'+vocab(q.words,q.freshScene)+'</details>';
+   (q.context?(cues.length?'<details data-context-hint><summary>查看生词提示</summary>'+vocab(cues,true)+'</details>':''):'<details open><summary>造句词库</summary>'+vocab(q.words,q.freshScene)+'</details>');
  }
  return '<div class="exercise-grid"><div class="exercise-prompt">'+leading+'</div><div class="exercise-answer">'+controls(q,run)+feedback(q,run)+nav(action)+'</div></div>';
 }
@@ -198,12 +276,13 @@ function renderQuestion(g,run){
  const stage=run.stage,review=stage==='review';
  const id=review?run.queue[0]:stage+':'+run.i,q=task=practiceFor(g,id,run);
  const result=run.result?.verdict;
+ noteScene(q.context);
  let action;
- if(result==='self')action=btn('self-pass','自评通过','primary')+btn('self-retry','我想再练','ghost');
+ if(result==='self')action=btn('self-pass',q.context?'已核对，继续':'自评通过','primary')+btn('self-retry','我想再练','ghost');
  else if(result){
   action=btn('advance',review?(result==='wrong'?(run.queue.length>1?'先练下一道':'回到这道题'):run.queue.length>1?'下一道错题':'完成这组'):result==='wrong'?'先继续，末尾重练':'继续','primary');
   if(result==='wrong')action+=btn('retry-here','现在再试一次','ghost');
- }else action=btn('answer',['blank','choice','order'].includes(q.kind)?'检查答案':'对照参考','primary')+
+ }else action=btn('answer',q.context||['blank','choice','order'].includes(q.kind)?'检查答案':'对照参考','primary')+
   (review?btn('defer','稍后回来练','ghost'):btn('skip','暂不会，加入回练','ghost'));
  const n=stage==='exam'?examTasks(g).length:review?run.reviewTotal:g.rows.length;
  return '<article class="card" data-stage="'+stage+'" data-kind="'+q.kind+'">'+heading(run,n)+
@@ -216,7 +295,7 @@ function summary(g,run){
  return '<section class="card" data-stage="done">'+heading(run,g.rows.length)+
  '<p><strong>这组已练完。</strong> 初次表现和回练分开记录。</p>'+
  '<ul><li>接续填空首次命中：'+sum('fill')+' / '+g.rows.length+'</li>'+
- '<li>造句首次自评通过：'+comp+' / '+g.rows.length+'</li>'+
+ (run.contexts?'<li>造句首次匹配参考：'+sum('compose')+' / '+g.rows.length+'　自评核对 '+comp+' 题</li>':'<li>造句首次自评通过：'+comp+' / '+g.rows.length+'</li>')+
  '<li>题型练习首次答对：'+sum('exam')+' / '+examTasks(g).length+'</li>'+
  '<li>错题回练：'+run.reviewTotal+' 道已处理</li></ul>'+
  nav(btn('next-group',g.number<groups.length?'开始下一组':'返回选组','primary')+btn('restart','再练本组','ghost'))+'</section>';
@@ -227,9 +306,10 @@ function references(){
  const isOfficial=url=>typeof url==='string'&&/^https:\/\/www\.jlpt\.jp\//.test(url);
  const safe=isOfficial(official)?official:'https://www.jlpt.jp/e/samples/sampleindex.html';
  const publish=isOfficial(sources.workbook)?' · <a href="'+esc(sources.workbook)+'" target="_blank" rel="noopener noreferrer">JLPT 官方问题集</a>':'';
- return '<footer class="foot"><a href="'+esc(safe)+'" target="_blank" rel="noopener noreferrer">JLPT 官方样题</a>'+publish+'<p>分组记录独立保存在当前浏览器，不改原语法或单词进度。</p></footer>';
+ return '<footer class="foot"><a href="'+esc(safe)+'" target="_blank" rel="noopener noreferrer">JLPT 官方样题</a>'+publish+'<p>分组进度保存在此浏览器。'+(level==='N5'||level==='N4'?'新场景的练习结果会计入今日小结。':'')+'</p></footer>';
 }
 function render(focus=false){
+ U?.stop();
  task=null;const g=selection(),run=currentRun(),active=per().active&&run;
  try{
   app.innerHTML=(active&&!(run.stage==='done'&&g.number===groups.length)?'<div class="row return-group">'+btn('leave','返回选组','ghost')+'</div>':'')+
@@ -281,12 +361,19 @@ function advance(run,g){
 }
 function flash(s){
  const box=$('feedback');
- if(box){box.className='flash miss';box.textContent=s}
+ if(box){box.className='flash miss';box.textContent=s;box.scrollIntoView?.({block:'nearest'})}
 }
 function mainAction(act,b){
  if(act==='reload')return open();
  if(app.getAttribute('aria-busy')==='true')return;
  const p=per(),g=selection(),run=currentRun();
+ let emission;
+ const record=verdict=>{
+  if(!task?.context)return;
+  const c=task.context,row=run.contexts[c.id];
+  emission={q:task,event:{verdict,fresh:task.fresh,helped:!!row.hint&&task.m==='compose',
+    repeated:run.first[task.id]!==undefined||run.stage==='review'}};
+ };
  if(act==='start-learn'||act==='start-fill'||act==='restart'){
   if(act==='restart'&&!b.dataset.armed){b.dataset.armed='1';b.textContent='确认重新练习';return}
   if(run&&act==='restart'){
@@ -304,6 +391,7 @@ function mainAction(act,b){
  else if(act==='next-group'){
   const next=groups[g.number]||(!p.active&&groups[0]);p.active=false;if(next){p.selected=next.id}
  }else if(!run||!p.active){return}
+ else if(act==='learn-prev'&&run.stage==='learn'&&run.i>0)run.i--;
  else if(act==='learn-next'&&run.stage==='learn')advance(run,g);
  else if(act==='skip-reading'&&run.stage==='learn'){run.reading='skipped';nextStage(run,g);clearEntry(run)}
  else if(!task){return}
@@ -323,7 +411,8 @@ function mainAction(act,b){
   save();render();app.querySelector('[data-act=arrange]:not(:disabled), [data-act=answer]')?.focus();return;
  }else if(act==='answer'||act==='skip'){
   if(run.result)return;
-  if(act==='skip'){run.result={verdict:'skipped'};trail(run,'skipped');advance(run,g)}
+  if(composing.has($('answer')))return flash('请先确认输入法选字。');
+  if(act==='skip'){record('skipped');run.result={verdict:'skipped'};trail(run,'skipped');advance(run,g)}
   else{
    if(task.kind==='choice'&&run.pick===null)return flash('请先选择一个答案。');
    if(task.kind==='order'&&run.order?.length!==task.choices.length)return flash('请先把所有词块排列完。');
@@ -332,15 +421,20 @@ function mainAction(act,b){
     const message=window.BiyoriGrammarEntry?.message(run.draft,task.prompt)
      ?? (/[ぁ-ヶ一-龥々]/.test(run.draft)?'':'请用日语写一句完整的话，再对照参考。');
     if(message)return flash(message);
-    run.result={verdict:'self'};
+    if(task.context){
+     const verdict=task.context.band?U.judge(task.context,run.draft):C.judge(task.context,run.draft,{readings:task.words.map(w=>[w.word,w.kana]),fixed:true});
+     if(verdict==='compare'&&(!/[ぁ-ゖァ-ヶ]/.test(run.draft)||C.clean(run.draft).length<3||C.clean(run.draft)===C.clean(task.context.answer)))return flash('请先用日语写出完整句子。');
+     const result=verdict==='ok'?'ok':verdict==='wrong'?'wrong':'self';
+     run.result={verdict:result,translation:verdict==='translation'};record(result);if(result!=='self')trail(run,result);
+    }else run.result={verdict:'self'};
    }else{
-    const ok=task.kind==='choice'?run.pick===task.answer:task.kind==='order'?run.order.every((v,i)=>v===task.answer[i]):task.answers.some(a=>GroupData.normal(a)===GroupData.normal(run.draft));
-    run.result={verdict:ok?'ok':'wrong'};trail(run,run.result.verdict);
+    const ok=task.kind==='choice'?run.pick===task.answer:task.kind==='order'?run.order.every((v,i)=>v===task.answer[i]):task.context?.band?U.gapCorrect(task.context,run.draft):task.answers.some(a=>task.context?C.spell(run.draft,a,task.words.map(w=>[w.word,w.kana])):GroupData.normal(a)===GroupData.normal(run.draft));
+    run.result={verdict:ok?'ok':'wrong'};record(run.result.verdict);trail(run,run.result.verdict);
    }
   }
  }else if(act==='self-pass'||act==='self-retry'){
   if(run.result?.verdict!=='self')return;
-  run.result.verdict=act==='self-pass'?'self-ok':'self-wrong';trail(run,run.result.verdict);advance(run,g);
+  run.result.verdict=act==='self-pass'?'self-ok':'self-wrong';record(run.result.verdict);trail(run,run.result.verdict);advance(run,g);
  }else if(act==='retry-here'){
   if(run.result?.verdict!=='wrong')return;
   clearEntry(run);
@@ -351,26 +445,50 @@ function mainAction(act,b){
  }else if(act==='advance'){
   if(!run.result||run.result.verdict==='self')return;advance(run,g);
  }else return;
- save();render(!['answer','retry-here'].includes(act));
+ const saved=save();
+ if(saved&&emission)emitGrade(emission.q,emission.event);
+ render(!['answer','retry-here'].includes(act));
  if(act==='answer'){
   const feedback=$('feedback');feedback?.focus({preventScroll:true});
+  feedback?.scrollIntoView?.({block:'nearest'});
   if(run.result?.verdict==='ok'||run.result?.verdict==='wrong')window.GrammarFeedback?.show(run.result.verdict==='ok',feedback);
  }
- if(act==='retry-here')$('answer')?.focus();
+ if(act==='retry-here')($('answer')||app.querySelector('.options button:not(:disabled)'))?.focus();
 }
-app.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)mainAction(b.dataset.act,b)});
+app.addEventListener('click',e=>{
+ const sound=e.target.closest('[data-upper-play]');
+ if(sound&&high()&&U){
+  const run=currentRun(),g=selection();if(!run||!g)return;
+  const c=run.stage==='learn'?cardFor(run,g.rows[run.i],'learn'):run.result?task?.context:null;
+  if(c?.ja)U.speak(c.ja,sound.dataset.upperPlay==='slow' ? .68 : .9,sound.parentElement.querySelector('.upperVoice'));
+  return;
+ }
+ const b=e.target.closest('[data-act]');if(b)mainAction(b.dataset.act,b)
+});
 app.addEventListener('change',e=>{
  if(e.target.id!=='select-group')return;
  if(groups.some(g=>g.id===e.target.value)){per().selected=e.target.value;per().active=false;save();render();$('select-group')?.focus()}
 });
+app.addEventListener('compositionstart',e=>{if(e.target.id==='answer')composing.add(e.target)});
+app.addEventListener('compositionend',e=>{composing.delete(e.target)});
+app.addEventListener('toggle',e=>{
+ if(!e.target.matches?.('details[data-context-hint]')||!e.target.open||!task?.context)return;
+ const run=currentRun();if(!run||run.result)return;
+ run.contexts[task.context.id].hint=true;save();
+},true);
 app.addEventListener('input',e=>{
  if(e.target.id!=='answer')return;
  const run=currentRun();if(!run||run.result)return;
  run.draft=e.target.value;
+ const feedback=$('feedback');if(feedback&&feedback.textContent){feedback.textContent='';feedback.className=''}
  clearTimeout(pending);pending=setTimeout(save,180);
 });
 app.addEventListener('keydown',e=>{
- if(e.key!=='Enter'||e.target.id!=='answer'||e.isComposing||e.keyCode===229||e.target.readOnly)return;
+ if(e.isComposing||composing.has(e.target)||e.keyCode===229||e.defaultPrevented)return;
+ if(e.key==='Enter'&&!e.repeat&&e.target.id==='feedback'){
+   const next=app.querySelector('[data-act=advance]');if(next){e.preventDefault();next.click()}return;
+ }
+ if(e.key!=='Enter'||e.target.id!=='answer'||e.target.readOnly)return;
  if(e.target.tagName==='TEXTAREA'&&!e.metaKey&&!e.ctrlKey)return;
  e.preventDefault();const b=app.querySelector('[data-act=answer]');if(b)mainAction('answer',b);
 });

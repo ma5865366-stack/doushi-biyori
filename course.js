@@ -1,4 +1,4 @@
-const $=s=>document.getElementById(s),app=$('app'),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),btn=(s,a,cls='')=>`<button class="${cls}" data-act="${esc(a)}">${s}</button>`,link=(s,to,c='btn')=>`<a class="${c}" href="#${to}">${s}</a>`,row=s=>'<div class="row">'+s+'</div>',grid=s=>'<div class="grid">'+s+'</div>',box=(name,s)=>'<section><h2>'+name+'</h2>'+s+'</section>',fold=(name,s,on=false)=>'<details '+(on?'open':'')+'><summary>'+name+'</summary><div>'+s+'</div></details>',ruby=(w,k,c='')=>`<ruby lang="ja" class="${c}">${esc(w)}<rt>${kana(k)===kana(w)?'':esc(k)}</rt></ruby>`,states=['未检测','基本掌握','稳定掌握','薄弱','需重学'],modes=['识别','接续','拼写','填空','造句'],priority=['vx','ix','ga','auto','trans','place','action','path','relative','node','u7916','u3604','u4779'],label=id=>by[id]?.name||wordBank[id]?.[0]||'专项',badge=id=>`<small class="t${state(id)}">● ${states[state(id)]}</small>`
+const $=s=>document.getElementById(s),app=$('app'),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),btn=(s,a,cls='')=>`<button class="${cls}" data-act="${esc(a)}">${s}</button>`,link=(s,to,c='btn')=>`<a class="${c}" href="#${to}">${s}</a>`,row=s=>'<div class="row">'+s+'</div>',grid=s=>'<div class="grid">'+s+'</div>',box=(name,s)=>'<section><h2>'+name+'</h2>'+s+'</section>',fold=(name,s,on=false)=>'<details '+(on?'open':'')+'><summary>'+name+'</summary><div>'+s+'</div></details>',ruby=(w,k,c='')=>`<ruby lang="ja" class="${c}">${esc(w)}<rt>${kana(k)===kana(w)?'':esc(k)}</rt></ruby>`,states=['未检测','基本掌握','稳定掌握','薄弱','需重学'],modes=['识别','接续','拼写','填空','造句'],priority=['vx','ix','ga','auto','trans','place','action','path','relative','node','u7916','u3604','u4779'],label=id=>by[id]?.name||wordBank[id]?.[0]||'专项',badge=id=>`<small class="t${state(id)}">● ${(history(id).some(l=>/^studio-context-/.test(l.kind))?window.BiyoriGrammarContext?.previous(id,'N'+by[id].ch[0])?.mastery:null)||states[state(id)]}</small>`
 let fallbackVoice,playNum=0
 function stop(){
  ++playNum; PagesVoice.stop()
@@ -101,6 +101,21 @@ function localTask(id,wordId){
  app.innerHTML=box('补全原词卡 · '+by[id].mean,'<div lang="ja">'+p+'</div>'+wordBank[wordId][2]+input())+
  '<div id="feedback" aria-live="polite"></div>';hook();scrollTo(0,0)
 }
+function contextSamples(a,es){
+ const bank=window.BiyoriGrammarContext?.bank(a.id,'N'+a.ch[0])||[]
+ const classic=es.map(e=>sample(e)).join('')
+ if(!bank.length)return box('例句 · 按学习记录匹配',es.slice(0,3).map(e=>sample(e)).join('')+fold('更多语境',es.slice(3).map(e=>sample(e)).join('')))
+ const line=c=>'<div class="line"><small>'+esc(c.scene)+'</small><div lang="ja">'+esc(c.ja)+'</div><p>'+esc(c.zh)+'</p>'+btn('朗读','contextSound '+a.id+' '+c.key)+'</div>'
+ // Only the opening examples are for reading. Keep reserves out of
+ // the DOM and avoid previewing an active practice answer.
+ let locked=[]
+ try{const ctx=JSON.parse(localStorage.getItem('biyori.grammar.studio.v1.'+a.id))?.ctx
+   if(window.BiyoriGrammarContext.valid(ctx,a.id))locked=ctx.deck
+ }catch{}
+ const distinct=[...new Map(bank.filter(c=>!locked.includes(c.key)).map(c=>[c.scene,c])).values()].slice(0,2)
+ for(const c of distinct)window.BiyoriGrammarContext.seen(a.id,c.key)
+ return box('场景例句',distinct.map(line).join('')+fold('原例句与拆句',classic))
+}
 function learn(a){
  // Merely opening a lesson in an older tab must never replace another
  // tab's active vocabulary group. Keep the lesson readable without writing.
@@ -108,7 +123,7 @@ function learn(a){
  if(!stale&&!db.g[a.id]?.read)save({...db,g:{...db.g,[a.id]:{...db.g[a.id],read:today()}}})
  const x=db.g[a.id]||{}
  let es=a.examples.slice().sort((b,c)=>rank(c,!!x.born)-rank(b,!!x.born)),h=history(a.id)
- app.innerHTML='<div class="gn-lesson">'+link('语法地图','map','gn-back')+(stale?'<p class="orange" role="alert">'+staleUnion+'</p>':'')+box('N'+a.ch[0]+' · '+a.ch.split(' ')[1],badge(a.id)+GrammarHome.focusBadge(a.id)+'<h1 class="red">'+a.name+'</h1><p>'+a.mean+'</p>'+GrammarStudio.launch(a)+row(btn(state(a.id)===2?'自主复测':'开始摸底','start '+a.id,'main')+modes.map((m,i)=>btn(m,'quiz '+a.id+' '+i)).join(''))+'<small>'+modes.map(m=>m+' '+h.filter(l=>l.mode===m&&l.ok).length+'/'+h.filter(l=>l.mode===m).length).join('　')+(x.due?'　下次 '+x.due:'')+'</small>')+rules(a,es)+box('例句 · 按学习记录匹配',es.slice(0,3).map(e=>sample(e)).join('')+fold('更多语境',es.slice(3).map(e=>sample(e)).join('')))+analysis(es[0])+contexts(a)+row(link('易混辨析','contrast')+link('今日任务','today'))+'</div>'
+ app.innerHTML='<div class="gn-lesson">'+link('语法地图','map','gn-back')+(stale?'<p class="orange" role="alert">'+staleUnion+'</p>':'')+box('N'+a.ch[0]+' · '+a.ch.split(' ')[1],badge(a.id)+GrammarHome.focusBadge(a.id)+'<h1 class="red">'+a.name+'</h1><p>'+a.mean+'</p>'+GrammarStudio.launch(a)+fold('单项练习与记录',row(btn(state(a.id)===2?'自主复测':'综合自测','start '+a.id,'main')+modes.map((m,i)=>btn(m,'quiz '+a.id+' '+i)).join(''))+'<small>'+modes.map(m=>m+' '+h.filter(l=>l.mode===m&&l.ok).length+'/'+h.filter(l=>l.mode===m).length).join('　')+(x.due?'　下次 '+x.due:'')+'</small>'))+rules(a,es)+contextSamples(a,es)+analysis(es[0])+contexts(a)+row(link('易混辨析','contrast')+link('今日任务','today'))+'</div>'
 }
 const exercise=(prompt,ans,reading)=>({prompt,ans,reading})
 let q,round=null
@@ -578,7 +593,7 @@ function restore(merge){
 }
 function plan(){
  let s=db.s
- app.innerHTML='<h1>计划与备份</h1>'+box('备考安排',grid(Object.entries({...fields,nfive:'N5 每日新词'}).map(([k,title])=>`<label>${title}<input type="number" id="${k}" value="${s[k]??stats().goal}"></label>`).join('')+`<label>目标等级<select id="goal">${['N5','N4','N3','N2'].map(n=>'<option '+(n===s.goal?'selected':'')+'>'+n+'</option>').join('')}</select></label><label>计划日期<input type="date" id="exam" value="${s.date}"></label>`)+'<small>日期可调整。剩余比例留给新词与拓展词。选句时还会根据错题与阶段调整。</small><p>语法与 N4 复习间隔（天）<input id="gap" value="'+s.gap.join(',')+'"></p><small>分档间隔复习，独立输入权重更高。N5 保持原有改编 SM-2。</small>'+row(btn('保存计划','save','main')+btn('N4 自动朗读 · '+(s.auto===false?'关':'开'),'auto')))+box('本机数据','记录只存在当前浏览器，不会跨设备同步。这里可以一起备份动词、N4 词汇、N3/N2 进阶词汇、N5–N2 的 10 点分组练习、N3/N2 语法库的掌握标记与辨析成绩，以及学习计划。<p>支持恢复旧版 JSON；旧备份不包含的模块会保留本机进度。本页不含语法精练的题内位置。N5 词汇分组和错题本请另到 <a href="n5.html">N5 长期计划</a> → 设置 → 导出进度。建议恢复前先备份并关闭其他学习标签页。</p>'+row(btn('导出 JSON','export'))+'<input type="file" id="file" accept=".json"><div id="preview" role="status"></div>')+progress()
+ app.innerHTML='<h1>计划与备份</h1>'+box('备考安排',grid(Object.entries({...fields,nfive:'N5 每日新词'}).map(([k,title])=>`<label>${title}<input type="number" id="${k}" value="${s[k]??stats().goal}"></label>`).join('')+`<label>目标等级<select id="goal">${['N5','N4','N3','N2'].map(n=>'<option '+(n===s.goal?'selected':'')+'>'+n+'</option>').join('')}</select></label><label>计划日期<input type="date" id="exam" value="${s.date}"></label>`)+'<small>日期可调整。剩余比例留给新词与拓展词（当前 '+Math.max(0,100-s.known-s.review)+'%）。选句时还会根据错题与阶段调整。</small><p>语法与 N4 复习间隔（天）<input id="gap" value="'+s.gap.join(',')+'"></p><small>分档间隔复习，独立输入权重更高。N5 保持原有改编 SM-2。</small>'+row(btn('保存计划','save','main')+btn('N4 自动朗读 · '+(s.auto===false?'关':'开'),'auto')))+box('本机数据','记录只存在当前浏览器，不会跨设备同步。这里可以一起备份动词、N4 词汇、N3/N2 进阶词汇、N5–N2 的 10 点分组练习、N3/N2 语法库的掌握标记与辨析成绩，以及学习计划。<p>支持恢复旧版 JSON；旧备份不包含的模块会保留本机进度。本页不含语法精练的题内位置。N5 词汇分组和错题本请另到 <a href="n5.html">N5 长期计划</a> → 设置 → 导出进度。建议恢复前先备份并关闭其他学习标签页。</p>'+row(btn('导出 JSON','export'))+'<input type="file" id="file" accept=".json"><div id="preview" role="status"></div>')+progress()
  $('file').onchange=async ev=>{pending=null;try{let file=ev.target.files[0];check(file.size<16000000);pending=validate(JSON.parse(await file.text()));$('preview').innerHTML='校验通过 · '+row(btn('合并','merge')+btn('恢复','restore'))}catch{$('preview').textContent='备份无效，原数据未变动。'}}
 }
 const pairs=['wa ga','place action path','auto trans','past vx','ipast ix','da nam owner','kara node','sorekara それで それに','result intent','u4664 u4779 てくれる','つもりだ ことにする ことになる','looks hear you rash mitai','u5733 ば なら と·条件','ために·目的 ように·目的','no koto','kIV uIV','cGV forced','only shika bakari','just recent','u4205 ようになる']
@@ -628,6 +643,7 @@ app.onclick=ev=>{
  let [a,id,i]=el.dataset.act?.split(' ')||[]
  switch(a){
  case 'resume':{let r=db.resume;round=r.round;return quiz(r.id,r.i,r.idx,r.kind,!r.focusAligned)}
+ case 'contextSound':{const a=by[id],c=a&&window.BiyoriGrammarContext?.bank(id,'N'+a.ch[0]).find(x=>x.key===i);if(c){window.BiyoriGrammarContext.seen(a.id,c.key);return speak(c.ja)}break}
  case 'audio':return speak(id)
  case 'n4card':return playN4Card(id)
  case 'n4example':return speak(N4Scenes[+id.slice(1)][0],id,true)
@@ -649,7 +665,7 @@ app.onclick=ev=>{
  case 'convert':$('answer').value=norm($('answer').value);break
  case 'key':{let t=$('answer'),p=t.selectionStart;t.setRangeText(id==='⌫'?'':id,id==='⌫'?Math.max(0,p-1):p,t.selectionEnd,'end');t.dispatchEvent(new Event('input'));break}
  case 'next':return next()
- case 'retry':{let l=db.log[id];round=null;if(/^studio-[0-4]$/.test(l.kind)&&by[l.id]?.examples[l.i]){location.hash='#studio/'+l.id+'/'+l.kind.slice(-1)+'-'+l.i;return}if(l.wordId){localTask(l.id,l.wordId);q.retry=l;return}if(l.mode==='词汇'&&N4Groups.retry(l))return;if(l.mode==='词汇')return spell(l.id,l.phase==='dictation'?'dictate':'manual');quiz(l.id,testModes.indexOf(l.mode),l.idx??l.i,l.kind,!l.focusAligned);q.retry=l;break}
+ case 'retry':{let l=db.log[id];round=null;if(/^studio-context-[0-5]$/.test(l.kind)&&Object.hasOwn(by,l.id)&&typeof l.exerciseId==='string'&&l.exerciseId.startsWith(l.id+'.')&&/^[a-z0-9]{1,8}$/.test(l.exerciseId.split('.')[1])){location.hash='#studio/'+l.id+'/ctx-'+l.kind.slice(-1)+'-'+l.exerciseId.split('.')[1];return}if(/^studio-[0-4]$/.test(l.kind)&&by[l.id]?.examples[l.i]){location.hash='#studio/'+l.id+'/'+l.kind.slice(-1)+'-'+l.i;return}if(l.wordId){localTask(l.id,l.wordId);q.retry=l;return}if(l.mode==='词汇'&&N4Groups.retry(l))return;if(l.mode==='词汇')return spell(l.id,l.phase==='dictation'?'dictate':'manual');quiz(l.id,testModes.indexOf(l.mode),l.idx??l.i,l.kind,!l.focusAligned);q.retry=l;break}
  case 'copy':return copy(q)
  case 'log':return copy(db.log[id])
  case 'filter':return N4View.filter(id)

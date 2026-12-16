@@ -59,21 +59,22 @@ const GrammarHome=(()=>{
   const {current,html}=primary();
   const labels=LEVELS.map(([n,title,target,help])=>{
    const here=current?.level===n?'<small class="gh-last">上次学习</small>':'';
-   const inner='<span class="gh-level-top"><strong>N'+n+'</strong>'+here+'</span><span class="gh-level-title">'+title+'</span><small>'+help+'</small>';
+   const inner='<strong>N'+n+'</strong><span class="book-level-label"><b>'+title+'</b>'+here+'<small>'+help+'</small></span><span class="book-next" aria-hidden="true">›</span>';
    return target[0]==='#'?'<button type="button" data-gh-level="'+n+'" class="gh-level">'+inner+'</button>':
     '<a href="'+target+'" class="gh-level">'+inner+'</a>';
   }).join('');
+  const point=(current&&by[current.id])||list.find(x=>x.ch[0]==='5')||list[0];
+  const start=point?'<div class="book-pick"><div class="book-tag">N'+e(point.ch[0])+'　·　'+(current?'上次的语法':'从这句开始')+'</div><h1 id="gh-title" lang="ja">'+e(point.name)+'</h1><p>'+e(point.mean)+'</p></div>':'<h1 id="gh-title">语法地图</h1>';
   app.innerHTML='<div class="gn-map gh-map">'+
-  '<section class="gh-map-start" aria-labelledby="gh-title"><div class="gh-map-copy"><span class="gh-kicker">動詞日和 <span aria-hidden="true">/</span> 文法ノート</span><h1 id="gh-title">语法地图<span>。</span></h1><p>从读懂一句话，到写出自己的句子。</p><div class="gh-choices">'+html+'<a href="grammar-group.html" class="gh-group">'+blocks+'<span><b>分组练习</b><small>每组 10 条 · 填空、造句和题型练习</small></span></a></div></div>'+
-  '<div class="gh-inkplate" aria-hidden="true"><div class="gh-plate-index"><span>文法ノート</span><span>N5 — N2</span></div><div class="gh-plate-letter" lang="ja">文<span>法</span></div><div class="gh-plate-caption"><i></i><span lang="ja">読む・書く・使う</span></div></div>'+
-  '</section>'+
-  '<section class="gh-levels" aria-labelledby="gh-lv-title"><div class="gh-head"><h2 id="gh-lv-title">按级别学习</h2><small>N5 至 N2</small></div><div class="gh-level-grid">'+labels+'</div></section>'+
+  '<section class="book-lead" aria-labelledby="gh-title">'+start+
+  '<div class="book-cta">'+html+'<a class="book-group" href="grammar-group.html">'+blocks+'分组练习 <small>每组最多 10 条</small></a></div></section>'+
+  '<section class="gh-levels" aria-labelledby="gh-lv-title"><div class="gh-head"><h2 id="gh-lv-title">语法目录</h2><small>按级别选择</small></div><div class="gh-level-grid">'+labels+'</div></section>'+
   '<details class="gh-tools"><summary>学习工具<span>造句、辨析、复习</span></summary>'+
   '<div class="gh-shortcuts">'+link('提示造句','compose')+link('综合练习','mix')+link('易混辨析','contrast')+link('动词变形表','forms')+link('全部薄弱点','wrong')+
   '<a class="btn" href="grammar-n32.html#mix">N3 / N2 易混辨析</a></div>'+GrammarStudio.lineLinks()+'</details>'+
   '<div class="gn-catalog" id="g-catalog" tabindex="-1"><div class="gh-head"><h2>基础语法目录</h2><small>N5 / N4</small></div>'+
   '<div class="gn-search"><input type="search" id="search" aria-label="搜索基础语法" placeholder="搜语法、接续、中文或例句" value="'+e(fQuery)+'"><select id="level" aria-label="按级别筛选"><option value="">全部级别</option><option value="5">N5</option><option value="4">N4</option></select><select id="filter" aria-label="按学习状态筛选"><option value="">全部状态</option>'+states.map((s,i)=>'<option value="'+i+'">'+e(s)+'</option>').join('')+'</select>'+(Object.keys(globalThis.GrammarPriorities?.byId||{}).length?'<select id="g-priority" aria-label="按学习优先级筛选"><option value="">全部优先级</option><option value="retest">优先复测</option>'+Object.entries(tiers).map(([p,l])=>'<option value="'+p+'">'+p+' · '+l+'</option>').join('')+'</select>':'')+'</div>'+
-  legend()+(globalThis.GrammarPriorities?.byId?'<p class="gh-legend-caption">SS / A / B 是学习优先级，不是掌握程度。原表未单列的条目暂标 A。</p>':'')+'<div id="results"></div></div>'+
+  legend()+(globalThis.GrammarPriorities?.byId?'<p class="gh-legend-caption">SS / A / B 是学习优先级，不是掌握程度。原表未单列的条目暂标 A。</p>':'')+'<div class="catalog-tools"><span role="status" id="g-count"></span><button type="button" id="g-reset" hidden>清除筛选</button></div><div id="results"></div></div>'+
   '<small class="gn-sources">分级是学习参考，非官方考纲。 <a href="https://jlptsensei.com/jlpt-n5-grammar-list/">JLPT Sensei</a> · <a href="https://bunpro.jp/grammar_points">Bunpro</a> · <a href="https://japanesetest4you.com/pdf/jt4u-infographic-n4-4-printable.pdf">JapaneseTest4You</a></small></div>';
   $('level').value=fLevel;$('filter').value=fStatus;if($('g-priority'))$('g-priority').value=fPriority;
   function update(){
@@ -85,13 +86,22 @@ const GrammarHome=(()=>{
     if(!sets.has(a.ch))sets.set(a.ch,[]);
     sets.get(a.ch).push(a);
    }
-   $('results').innerHTML=sets.size?[...sets].map(([c,rows])=>fold('N'+c[0]+'　'+e(c.split(/\s+/).slice(1).join(' '))+' · '+rows.length,grid(rows.map(item).join('')),!!(term||fStatus||fPriority))).join(''):'<p class="gh-empty" role="status">没有匹配项，试试清除筛选。</p>';
+   const filtered=!!(term||fLevel||fStatus||fPriority);
+   const count=Array.from(sets.values()).reduce((total,rows)=>total+rows.length,0);
+   $('g-count').textContent=(fLevel?'N'+fLevel+' · ':'')+count+' 条语法';
+   $('g-reset').hidden=!filtered;
+   for(const el of app.querySelectorAll('[data-gh-level]'))el.setAttribute('aria-pressed',String(el.dataset.ghLevel===fLevel));
+   $('results').innerHTML=sets.size?[...sets].map(([c,rows])=>fold('N'+c[0]+'　'+e(c.split(/\s+/).slice(1).join(' '))+' · '+rows.length,grid(rows.map(item).join('')),!!(term||fStatus||fPriority||fLevel&&c===sets.keys().next().value))).join(''):'<p class="gh-empty" role="status">没有匹配项，试试清除筛选。</p>';
   }
   for(const k of ['search','level','filter','g-priority'])$(k)?.addEventListener('input',update);
   update();
   // This event lives on the replaced subtree rather than in the app router.
   const root=app.querySelector('.gh-map');
   root.addEventListener('click',ev=>{
+   if(ev.target.closest('#g-reset')){
+    for(const id of ['level','filter','g-priority','search']){const field=$(id);if(field)field.value='';}
+    update();$('search').focus();return;
+   }
    const b=ev.target.closest('button[data-gh-level]');
    if(!b)return;
    $('level').value=b.dataset.ghLevel;$('filter').value='';if($('g-priority'))$('g-priority').value='';$('search').value='';update();
@@ -99,4 +109,17 @@ const GrammarHome=(()=>{
   });
  }
  return {map,focusBadge};
+})();
+
+// Keep navigation a single row; dismiss the route picker on selection or Escape.
+(()=>{
+ const menu=document.getElementById('book-nav-menu');
+ if(!menu)return;
+ document.addEventListener('click',event=>{
+   if(menu.open&&(!menu.contains(event.target)||event.target.closest('a')))menu.open=false;
+ });
+ document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&menu.open){menu.open=false;menu.querySelector('summary')?.focus();}
+ });
+ window.addEventListener('hashchange',()=>{menu.open=false;});
 })();

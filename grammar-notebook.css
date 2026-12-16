@@ -1,0 +1,239 @@
+/* 文法 · paper edition. Only the shared bunpo navigation touches word routes. */
+body:is(.grammar-base,.grammar-group,.grammar-reader) {
+ --book-bg:var(--db-bg,#faf7f0); --book-paper:var(--db-surface,#fffefa); --book-fill:var(--db-fill,#f1ede5);
+ --book-ink:var(--db-ink,#272940); --book-muted:var(--db-muted,#626171); --book-line:var(--db-border,#e1dbd0);
+ --book-blue:var(--db-accent,#414476); --book-tint:var(--db-tint,#efedf7);
+ --book-red:var(--db-danger,#a7353e); --book-green:var(--db-success,#306451);
+ --book-terra:var(--db-terra,#a34b35); --book-warm:var(--db-apricot,#f8e8dd);
+ --book-heading:var(--db-serif,"Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP","Songti SC",serif);
+}
+body.grammar-base:has(.gh-map,.gn-lesson,.gh-studio),body.grammar-reader,body.grammar-group {
+ color-scheme:light;
+ --bg:var(--book-bg); --surface:var(--book-paper); --card:var(--book-paper); --raised:var(--book-fill);
+ --line:var(--book-line); --soft:var(--book-fill); --ink:var(--book-ink); --text:var(--book-ink);
+ --gray:var(--book-muted); --muted:var(--book-muted); --blue:var(--book-blue); --brand:var(--book-blue);
+ --green:var(--book-green); --mint:var(--book-green); --red:var(--book-red); --orange:var(--book-terra);
+ --focus:var(--db-focus,#504d8a); --shadow:0 4px 24px #3b311306;
+ background:var(--book-bg); color:var(--book-ink);
+ font-family:var(--db-sans,-apple-system,"PingFang SC",system-ui,sans-serif);
+}
+:is(.gh-map,.gn-lesson,#gs.gh-studio,.notebook-nav,.grammar-group,.grammar-reader) :is(a,button,summary,input,textarea,select):focus-visible {
+ outline:3px solid var(--db-focus,#504d8a); outline-offset:2px;
+}
+:is(.grammar-group,.grammar-reader,.gh-map,.gn-lesson,#gs.gh-studio) :is(select,input,textarea) {font-size:max(16px,1rem)}
+:is(.grammar-reader,.grammar-group) #mainTitle:focus,.grammar-group #stage-title:focus {outline:none}
+body.grammar-base .notebook-nav {position:relative;z-index:6;background:var(--book-paper);border-color:var(--book-line)}
+body.grammar-base .notebook-nav nav {
+ display:flex;flex-wrap:nowrap;gap:clamp(4px,2vw,20px);align-items:center;
+ min-height:56px;overflow:visible;padding-block:0;white-space:nowrap;
+}
+body.grammar-base .notebook-nav nav :is(a,summary) {
+ display:inline-flex;flex:none;align-items:center;justify-content:center;min-height:44px;min-width:44px;
+ color:var(--book-muted);background:none;padding:0 4px;width:auto;font-size:15px;text-decoration:none;font-weight:600;
+}
+body.grammar-base .notebook-nav nav .book-brand {
+ margin-right:auto;justify-content:start;font:700 clamp(16px,4.8vw,19px)/1.2 var(--book-heading);color:var(--book-ink);
+ padding:0;gap:6px;
+}
+.notebook-nav .book-brand img {width:27px;height:27px}
+body.grammar-base .notebook-nav nav a:is(.active,[aria-current=page]) {color:var(--book-blue);box-shadow:inset 0 -2px var(--book-blue);border-radius:0}
+#book-nav-menu {position:relative;padding:0;margin:0;border:0;background:transparent;overflow:visible}
+#book-nav-menu summary {list-style:none}
+#book-nav-menu summary::-webkit-details-marker {display:none}
+#book-nav-menu summary::after {content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);margin-left:8px}
+#book-nav-menu[open] summary::after {transform:translateY(2px) rotate(225deg)}
+#book-nav-menu>div {
+ position:absolute;right:0;top:calc(100% + 4px);display:grid;grid-template-columns:repeat(2,1fr);width:min(315px,calc(100vw - 28px));
+ padding:10px;background:var(--book-paper);border:1px solid var(--book-line);border-radius:15px;box-shadow:0 12px 35px #41342920;
+}
+body.grammar-base .notebook-nav #book-nav-menu a {margin:0;width:100%;color:var(--book-blue);border-radius:8px}
+
+/* Grammar map: a single bookmark and a text index, not four competing calls to action. */
+.grammar-base :is(.gh-map,.gn-lesson,#gs.gh-studio) {
+ --gh-ink:var(--book-ink); --gh-muted:var(--book-muted); --gh-paper:var(--book-paper); --gh-stroke:var(--book-line);
+ --gh-brand:var(--book-blue); --gh-on:#fff; --gh-hover:var(--book-tint);
+ --gh-red:var(--book-red); --gh-blue:#335584; --gh-green:var(--book-green); --gh-orange:var(--book-terra);
+ --gh-red-bg:#fdf1ef; --gh-blue-bg:var(--book-tint); --gh-green-bg:#edf3ed; --gh-orange-bg:var(--book-warm);
+ --gh-hero:var(--book-paper); --gh-shadow:0 4px 24px #3b311306;
+}
+.gh-map .book-lead {
+ display:grid;position:relative;grid-template-columns:minmax(0,1fr) minmax(245px,.71fr);align-items:center;
+ gap:clamp(18px,4vw,44px);padding:clamp(22px,4vw,42px);margin:0;overflow:hidden;
+ border:1px solid var(--gh-stroke);border-radius:20px;background:var(--gh-paper);box-shadow:var(--gh-shadow);
+}
+.book-pick,.book-cta {min-width:0}
+.book-tag {
+ display:flex;align-items:center;gap:12px;color:var(--book-terra);font-size:14px;font-weight:650;letter-spacing:.045em;
+}
+.book-tag::before {content:"";width:26px;height:2px;background:currentColor}
+.gh-map #gh-title {
+ font:700 clamp(36px,5vw,51px)/1.36 var(--book-heading);letter-spacing:.02em;color:var(--gh-ink);
+ margin:14px 0 6px;overflow-wrap:anywhere;text-wrap:balance;
+}
+.book-pick p {font-size:clamp(17px,2.1vw,20px);color:var(--gh-muted);margin:0;line-height:1.65;text-wrap:pretty}
+.book-cta {display:grid;gap:5px}
+.book-cta :is(.gh-start,.book-group) {
+ display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;margin:0;text-decoration:none;
+ font-size:16px;background:transparent;color:var(--gh-brand);line-height:1.45;
+}
+.book-cta .gh-start {width:100%;font-size:17px;min-height:52px;background:var(--gh-brand);color:#fff;border:0;border-radius:13px;padding:11px 15px}
+.book-cta .gh-start::after {content:"→";font-size:20px}
+.book-cta .gh-start small {display:none}
+.book-cta .book-group small {color:var(--book-muted);font-size:13px}
+.gh-map .gh-levels {margin:clamp(25px,4vw,36px) 0 20px}
+.gh-map .gh-level-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}
+.gh-map .gh-level-grid .gh-level {
+ width:100%;display:flex;flex-direction:row;gap:clamp(14px,2.4vw,22px);align-items:center;justify-content:start;min-height:81px;
+ background:none;border:0;border-radius:0;border-bottom:1px solid var(--gh-stroke);padding:13px 4px;
+}
+.gh-map .gh-level strong {font:700 26px/1.25 var(--book-heading);color:var(--gh-brand);min-width:45px}
+.gh-map .gh-level[aria-pressed=true] strong {color:var(--book-terra)}
+.book-level-label {min-width:0}
+.gh-map .book-level-label b {font-size:17px;font-weight:640}
+.gh-map .book-level-label .gh-last {margin-left:8px;font-size:12px}
+.gh-map .book-level-label small:not(.gh-last) {display:block;font-size:14px;margin-top:4px;padding:0}
+.book-next {font:400 27px/1 system-ui;color:var(--gh-muted);margin-left:auto;padding-right:3px}
+.gh-map .gh-tools {border:0;background:var(--book-fill);margin:14px 0 32px}
+.gh-map .catalog-tools {display:flex;justify-content:space-between;align-items:center;color:var(--gh-muted);font-size:14px;min-height:44px}
+.gh-map .catalog-tools button {background:transparent;border:0;color:var(--gh-brand);margin:0;padding:6px;min-height:44px;font-size:15px}
+.gh-map #results .block {background:none;border:0;border-radius:0;border-top:1px solid var(--book-line);margin:0;padding-block:15px}
+.gh-map #results .gh-card-label b {font:700 19px/1.5 var(--book-heading)}
+.grammar-base :is(.gs,.gs-launch) {
+ --gs-accent:var(--book-blue);--gs-tint:var(--book-tint);--gs-stroke:var(--book-line);--gs-solid:var(--book-blue);
+}
+.grammar-base .gn-lesson .gs-launch {background:var(--book-blue);color:#fff;border-color:transparent;border-radius:14px}
+.grammar-base .gn-lesson .gs-launch small {color:#f4f2fb}
+.grammar-base :is(.gn-lesson,.gh-studio) h1 {font-family:var(--book-heading)}
+.grammar-base :is(.gn-lesson,.gh-studio) .main {background:var(--book-blue);color:#fff}
+.grammar-base :is(.gn-lesson,.gh-studio) section {border-radius:18px}
+.grammar-base .gn-lesson details {border-radius:12px}
+.grammar-base .gn-lesson summary {padding:13px 16px;color:var(--book-blue);min-height:46px}
+@media(max-width:650px){
+ .gh-map .book-lead,.gh-map .gh-level-grid {grid-template-columns:minmax(0,1fr)}
+ .gh-map .book-lead {padding:22px 21px 9px}
+ .gh-map .gh-level-grid .gh-level {min-height:74px}
+ .gh-map .gh-level-grid {padding-inline:4px}
+}
+@media(hover:hover) {
+ .gh-map .gh-level-grid .gh-level:hover,.gh-map #results .block:hover,#book-nav-menu a:hover {background:var(--book-tint)}
+ .book-cta .gh-start:hover {background:var(--db-accent-pressed,#32355f)}
+}
+
+/* Group readers: the section order is available, not repeated above each prompt. */
+body.grammar-group {
+ --action:var(--book-blue); --on-action:#fff; --on:#fff; --control:var(--book-paper); --field:var(--book-paper);
+ --step:var(--book-tint); --track:var(--book-line); --example:#f0f5ef; --note:var(--book-warm); --rule:var(--book-blue);
+ --danger-surface:#fdf1ef; --good:#edf3ed; --good-line:var(--book-green); --miss:#fdf1ef; --miss-line:var(--book-red);
+ --shadow:#3b311312;
+}
+.grammar-group .top .bound {min-height:56px}
+.grammar-group .brand,.grammar-reader .brand {font-family:var(--book-heading)}
+.grammar-group #map {color:var(--muted);font-size:15px;text-decoration:none}
+.grammar-group .levels,.grammar-reader nav {background:none;display:flex;flex-wrap:nowrap;align-items:center;gap:clamp(5px,2vw,20px);padding:0;border:0;border-radius:0}
+.grammar-group .levels {margin:.65rem 0 1rem;border-bottom:1px solid var(--line)}
+.grammar-group .levels a,.grammar-reader nav a {
+ border:0;min-height:44px;background:none;color:var(--muted);box-shadow:none;border-radius:0;padding:6px 9px;
+}
+.grammar-group .levels a[aria-current=page],.grammar-reader nav a[aria-current=page] {
+ background:transparent;color:var(--book-blue);box-shadow:inset 0 -2px var(--book-blue);
+}
+.grammar-group .group-overview {align-items:center;gap:clamp(18px,3.2vw,40px)}
+.grammar-group .overview-intro {border-radius:0;background:transparent;padding:0}
+.grammar-group .overview-intro h1 {font:700 clamp(26px,3.9vw,36px)/1.4 var(--book-heading);margin:.35em 0 .5em}
+.grammar-group .kicker {color:var(--book-terra);font-size:14px;letter-spacing:.04em}
+.grammar-group .group-peek {font:600 clamp(20px,3vw,25px)/1.75 var(--book-heading);margin:0;color:var(--brand);text-wrap:balance}
+.grammar-group .group-peek span {display:inline-block;max-width:100%;overflow-wrap:anywhere}
+.grammar-group .group-peek i {font-style:normal;font-weight:400;color:var(--book-terra)}
+.grammar-group .lede {color:var(--muted);font-size:16px;margin:.7rem 0 0}
+.grammar-group .overview-controls label {margin-top:0}
+.grammar-group .chapter-heading {display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+.grammar-group .chapter-heading h1 {margin:0;font-size:clamp(21px,2.6vw,25px)}
+.grammar-group .chapter-progress {padding:0;margin:0}
+.grammar-group summary {min-height:44px;line-height:1.5;padding:10px 0;margin:0;font-size:15px;font-weight:580}
+.grammar-group .progress-top {margin:.15rem 0 .35rem;font-size:14px;color:var(--muted)}
+.grammar-group .progress-top b {color:var(--ink)}
+.grammar-group progress {height:6px}
+.grammar-group .keyline {font-family:var(--book-heading);margin-block:1rem .45rem}
+.grammar-group .rule,.grammar-group .jp-example,.grammar-group .note {padding:.65rem .9rem;border-radius:2px 12px 12px 2px}
+.grammar-group .rule {background:var(--book-tint);color:var(--book-blue)}
+.grammar-group .jp-example .jp {font-size:clamp(21px,3vw,26px);line-height:2;margin:0}
+.grammar-group .jp-example .example-gloss {margin:0}
+.grammar-group .example-gloss summary {color:var(--book-green);padding-block:10px}
+.grammar-group .example-gloss p {margin:0}
+.grammar-group .exercise-prompt .bank,.grammar-reader .compose-bank {
+ list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+}
+.grammar-group .exercise-prompt .bank li,.grammar-reader .compose-bank li {min-width:0;overflow-wrap:anywhere;border-radius:10px;padding:.65rem .6rem}
+.grammar-group .actions .primary {min-height:48px}
+.grammar-group .flash {scroll-margin-block:20px}
+.grammar-group .return-group button {font-size:15px;min-height:44px;padding-block:7px;color:var(--brand);background:transparent;border:0}
+.grammar-group :is(.exercise-answer, .exercise-prompt) textarea {font-size:18px}
+@media(max-width:660px){
+ .grammar-group .levels {margin:.25rem 0 .7rem}
+ .grammar-group .levels a {flex:1;min-width:0}
+ .grammar-group .overview-controls {border-top:1px solid var(--line);padding-top:1rem}
+ .grammar-group .card[data-stage=learn] .actions [data-act=learn-next] {flex:1 1 100%;order:-1}
+ .grammar-group .return-group {margin:-8px 0 4px;justify-content:end}
+ .grammar-group .exercise-grid {gap:.6rem;margin-top:.65rem}
+}
+@media(min-width:660px){
+ .grammar-group #content>.return-group {top:0}
+ .grammar-group .levels {padding-right:110px}
+}
+
+/* N3/N2: preserve the existing color semantics and ruby layout. */
+body.grammar-reader {
+ --accent:var(--book-blue); --accentInk:var(--book-blue); --tint:var(--book-tint); --rule:#335584; --on:#fff;
+ --faint:#797789; --alert:var(--book-terra); --right:var(--book-green); --wrong:var(--book-red);
+ --soft-alert:var(--book-warm); --soft-error:#fdf1ef; --serif:var(--book-heading);
+}
+.grammar-reader .bar {min-height:58px}
+.grammar-reader .badge {width:33px;height:33px;border-radius:10px}
+.grammar-reader #headline {margin:20px auto 16px}
+.grammar-reader .panel {border-radius:17px}
+.grammar-reader #reader .topline {align-items:center}
+.grammar-reader #reader .kicker {color:var(--book-terra);font-size:14px;letter-spacing:.015em}
+.grammar-reader #reader .title {margin:12px 0 4px;line-height:1.45}
+.grammar-reader .focusLabel {background:var(--book-warm);color:var(--book-terra);font:600 13px/1.6 var(--db-sans,system-ui,sans-serif)}
+.grammar-reader #reader .rule {background:var(--book-tint)!important;color:#335584!important;margin:17px 0 12px;padding:12px 16px;border-radius:11px}
+.grammar-reader #reader .ja {color:var(--book-green);line-height:1.95;font-weight:530}
+.grammar-reader #reader .note b {color:var(--book-terra)}
+.grammar-reader #reader .note {font-size:16px;line-height:1.8}
+.grammar-reader #reader select {min-height:44px;font-size:16px;border:0;background:var(--book-fill)}
+.grammar-reader #reader textarea {font-size:18px}
+.grammar-reader #reader summary {min-height:44px;padding-block:9px}
+.grammar-reader #card .foot {background:var(--surface);padding-block:13px}
+.grammar-reader #card .foot button {min-height:46px}
+.grammar-reader #card .foot .next {border:0;color:var(--accent);background:var(--book-tint)}
+.grammar-reader .group-entry {background:none;padding:.25rem 0;margin:.85rem 0;flex-direction:row;border:0;border-top:1px solid var(--line);border-radius:0}
+.grammar-reader .group-entry a {width:auto;margin:0;background:none;border:0;padding:6px 2px;font-size:15px;font-weight:600}
+.grammar-reader .group-entry .back-map {justify-content:flex-start}
+.grammar-reader .filters :is(input,select) {font-size:16px}
+.grammar-reader .counter .text {min-height:44px}
+.grammar-reader .counter {padding-block:0}
+.grammar-reader #reader .compose-bank li {line-height:1.6;background:var(--book-bg);border:0}
+.grammar-reader #reader .compose-bank li [lang=ja] {font-size:19px}
+@media(max-width:780px) {
+ .grammar-reader #headline {gap:6px;margin:13px auto 12px}
+ .grammar-reader #headline h1 {font-size:22px}
+ .grammar-reader #headline .sub {margin-top:2px;font-size:14px}
+ .grammar-reader #reader {padding:15px 17px}
+ .grammar-reader #reader .title {margin:7px 0 0;font-size:34px}
+ .grammar-reader #reader .note {margin-top:12px;padding-top:12px}
+ .grammar-reader #reader .rule {margin:12px 0 6px;padding:10px 12px}
+ .grammar-reader #card .foot {padding-inline:12px}
+ .grammar-reader #tools {min-width:44px}
+ .grammar-reader nav {gap:4px;min-width:0}
+ .grammar-reader nav a {white-space:nowrap;min-width:0;padding-inline:8px}
+}
+@media(max-width:375px) {
+ .grammar-reader nav a {padding-inline:5px;font-size:13px}
+ .grammar-reader #card .foot {gap:5px;padding-inline:9px}
+ .grammar-reader #card .foot button {padding-inline:7px;font-size:14px}
+ .grammar-reader #card .foot .prev {width:42px}
+}
+@media(min-width:781px) and (max-width:1000px) {
+ .grammar-reader #card .foot .prevText {display:none}
+ .grammar-reader #card .foot {padding-inline:15px}
+ .grammar-reader #reader {padding:22px}
+}
