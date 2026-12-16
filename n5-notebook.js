@@ -16,45 +16,41 @@ globalThis.N5Notebook=(()=>{
     check(modeOK(mode)&&object(r))
     const {count,answer,firstAt,lastAt,correctedAt}=r
     check(Number.isSafeInteger(count)&&count>0&&typeof answer==='string'&&answer.length<=256)
-    check(stamp(firstAt)&&stamp(lastAt)&&(correctedAt===null||stamp(correctedAt)))
+    check(stamp(firstAt)&&stamp(lastAt)&&firstAt<=lastAt&&(correctedAt===null||stamp(correctedAt)&&lastAt<=correctedAt))
     copy[id][mode]={count,answer,firstAt,lastAt,correctedAt}
    }
   }
   return copy
  }
- let data={},blocked=false,unsaved=false
+ let data={},blocked=false
+ function load(raw){return validate(JSON.parse(raw??'{}'))}
  function read(){
-  if(unsaved||blocked)return
-  try{data=validate(JSON.parse(localStorage.getItem(key)??'{}'))}
+  try{data=load(localStorage.getItem(key));blocked=false}
   catch{blocked=true}
  }
- function save(){
-  if(blocked)return
-  try{localStorage.setItem(key,JSON.stringify(data));unsaved=false}
-  catch{unsaved=true}
- }
  function snapshot(){read();return validate(data)}
- function replace(raw){data=validate(raw);blocked=false;save();return !unsaved}
+ function stageReplace(tx,raw){tx.set(key,validate(raw))}
  function report(id,phase,ok,retry=false,hint=false){
   const mode={spelling:'拼写',dictation:'听写',meaning:'选义',reverse:'选词',recall:'默写',context:'语境'}[phase]
   globalThis.BiyoriEvidence?.append({kind:'word',level:'N5',source:'n5',id,mode,exerciseId:id+'.'+phase.slice(0,8),
     result:ok?'correct':'incorrect',ok,hint,independent:ok&&!retry&&!hint,repeat:retry,fresh:false,revealed:!ok,errorType:ok?'':phase==='dictation'?'听辨':'拼写'})
  }
- function wrong(id,value,mode){
-  if(!wordOK(id)||!modeOK(mode))return
-  read()
-  const t=new Date().toISOString(),entry=data[id]??={},prev=entry[mode]
-  entry[mode]={count:Math.min(Number.MAX_SAFE_INTEGER,(prev?.count||0)+1),
-   answer:String(value??'').trim().slice(0,256),firstAt:prev?.firstAt||t,lastAt:t,correctedAt:null}
-  save();if(!blocked&&!unsaved)report(id,mode,false)
- }
- function pass(id,mode,hint=false){
-  if(!wordOK(id)||!modeOK(mode))return
-  read()
-  const item=data[id]?.[mode]
+ // The page, daily review and groups stage the notebook change in the same
+ // transaction as their record. Evidence runs only after a verified write.
+ function stage(tx,id,mode,ok,value='',hint=false){
+  if(!wordOK(id)||!modeOK(mode))throw Error('无法记录这道 N5 词汇题。')
+  const next=load(tx.read(key)),item=next[id]?.[mode]
   const retry=!!item&&item.correctedAt===null
-  if(retry){item.correctedAt=new Date().toISOString();save()}
-  if(!blocked&&!unsaved)report(id,mode,true,retry,hint)
+  const t=new Date(Math.max(Date.now(),(Date.parse(item?.lastAt)||0)+1,(Date.parse(item?.correctedAt)||0)+1)).toISOString()
+  if(ok){
+   if(retry){item.correctedAt=t;tx.set(key,next)}
+  }else{
+   const entry=next[id]??={}
+   entry[mode]={count:Math.min(Number.MAX_SAFE_INTEGER,(item?.count||0)+1),
+    answer:String(value??'').trim().slice(0,256),firstAt:item?.firstAt||t,lastAt:t,correctedAt:null}
+   tx.set(key,next)
+  }
+  return ()=>{data=next;blocked=false;report(id,mode,ok,retry,hint)}
  }
  function add(parent,tag,text){
   const node=document.createElement(tag)
@@ -91,7 +87,7 @@ globalThis.N5Notebook=(()=>{
   const top=add(dialog,'div');top.className='row'
   add(top,'h2','N5 错题本').id='n5NotebookTitle'
   add(top,'button','关闭').onclick=()=>dialog.close()
-  if(blocked||unsaved)add(dialog,'p',blocked?'无法读取本机错题本。未覆盖原记录，新错题仅暂存在本页。':'本机保存失败，新增记录仅暂存在本页。').setAttribute('role','alert')
+  if(blocked)add(dialog,'p','无法读取本机错题本，没有覆盖原记录。').setAttribute('role','alert')
   const tabs=add(dialog,'div');tabs.className='row'
   const list=add(dialog,'section');list.tabIndex=0
   const rows=Object.entries(data).map(([id,item])=>({
@@ -128,5 +124,5 @@ globalThis.N5Notebook=(()=>{
   render(!pending.length&&done.length?1:0)
   if(!dialog.open)dialog.showModal()
  }
- return {wrong,pass,open,snapshot,validate,replace}
+ return {stage,stageReplace,open,snapshot,validate}
 })()

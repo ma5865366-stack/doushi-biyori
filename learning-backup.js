@@ -106,7 +106,15 @@ const words=catalog.verbs.map(([,w])=>({w}));
 function validVerb(d){
  const id=i=>Number.isInteger(i)&&!!words[i],ids=a=>Array.isArray(a)&&a.every(id),q=x=>id(x.id)&&[0,1,2,3,4].includes(x.mode)&&(x.mode===1?allowed(words[x.id]).includes(x.f):x.f===-1)
  let s=d.session,b=d.quiz,p=d.practice
- return d.version===1&&['5','4','3','mix','again','star'].includes(d.pack)&&ids(d.again)&&ids(d.known)&&ids(d.stars)&&d.mistakes.every(q)&&Number.isFinite(d.rate)&&(!d.repeats||[1,2,3].includes(d.repeats))&&Object.values(d.days).every(Number.isInteger)&&[0,1,2,3,4].includes(p.mode)&&[3,5,10].includes(p.amount)&&typeof p.range==='string'&&typeof p.form==='string'&&s&&ids(s.list)&&Number.isInteger(s.idx)&&id(s.list[s.idx])&&s.answers&&(!b||(b.items.every(q)&&b.wrong.every(q)&&(!b.singleSpell||(b.singleSpell===true&&b.items.length===1&&b.items[0].mode===4&&!b.retry))&&(!b.singleMiss||(b.items[b.idx]?.mode===4&&typeof b.singleMiss==='string'))&&(!Object.hasOwn(b,'corrected')||(Number.isInteger(b.corrected)&&b.corrected>=0&&b.corrected<=b.items.length))&&Number.isInteger(b.score)&&Number.isInteger(b.idx)&&b.idx>=0&&b.idx<=b.items.length&&(!b.answer||['string','number'].includes(typeof b.answer.val))&&(b.idx===b.items.length||(b.items[b.idx].mode!==0||ids(b.choices))&&(b.items[b.idx].mode!==2||ids(b.picked)&&ids(b.order)))))
+ const clock=v=>Number.isSafeInteger(v)&&v>=Date.UTC(2015,0,1)&&v<=Date.now()+86400000;
+ const ledger=d.resolvedMistakes;
+ const history=(ledger===undefined||backupMap(ledger,1500,(key,v)=>{
+  const [i,mode,f]=key.split('_').map(Number),question={id:i,mode,f};
+  return [i,mode,f].join('_')===key&&q(question)&&backupObject(v)&&clock(v.at)&&
+   (v.missAt===null||clock(v.missAt)&&v.at>v.missAt);
+ }))&&d.mistakes.every(q=>q.missAt===undefined||clock(q.missAt))&&
+ (!b||((b.audioAid===undefined||typeof b.audioAid==='boolean')&&(b.assisted===undefined||backupInteger(b.assisted,b.items.length))));
+ return d.version===1&&history&&['5','4','3','mix','again','star'].includes(d.pack)&&ids(d.again)&&ids(d.known)&&ids(d.stars)&&d.mistakes.every(q)&&Number.isFinite(d.rate)&&(!d.repeats||[1,2,3].includes(d.repeats))&&Object.values(d.days).every(Number.isInteger)&&[0,1,2,3,4].includes(p.mode)&&[3,5,10].includes(p.amount)&&typeof p.range==='string'&&typeof p.form==='string'&&s&&ids(s.list)&&Number.isInteger(s.idx)&&id(s.list[s.idx])&&s.answers&&(!b||(b.items.every(q)&&b.wrong.every(q)&&(!b.singleSpell||(b.singleSpell===true&&b.items.length===1&&b.items[0].mode===4&&!b.retry))&&(!b.singleMiss||(b.items[b.idx]?.mode===4&&typeof b.singleMiss==='string'))&&(!Object.hasOwn(b,'corrected')||(Number.isInteger(b.corrected)&&b.corrected>=0&&b.corrected<=b.items.length))&&Number.isInteger(b.score)&&Number.isInteger(b.idx)&&b.idx>=0&&b.idx<=b.items.length&&(!b.answer||['string','number'].includes(typeof b.answer.val))&&(b.idx===b.items.length||(b.items[b.idx].mode!==0||ids(b.choices))&&(b.items[b.idx].mode!==2||ids(b.picked)&&ids(b.order)))))
 }
 const items=Array(40).fill(1);
 function validNewyear(x){return x&&Number.isInteger(x.i)&&items[x.i]&&[x.known,x.star,x.again].every(a=>Array.isArray(a)&&a.length<=40&&a.every(i=>Number.isInteger(i)&&items[i]))&&Array.isArray(x.miss)&&x.miss.length<=80&&x.miss.every(k=>typeof k==='string'&&/^[ms]([0-9]|[1-3][0-9])$/.test(k))&&[.75,.85,.95,1,1.1].includes(x.rate)&&[1,2,3].includes(x.repeat)&&['auto','ruby'].every(k=>typeof x[k]==='boolean')}
@@ -121,21 +129,25 @@ const init=()=>({g:{},v:{},log:[],s:{cap:150,newV:15,newG:3,minutes:90,goal:'N2'
 function validateN5Plan(p){
  const {g,mode,filter,id,round}=p.pos;
  check(obj(p.prefs)&&int(g,17)&&int(mode,1)&&int(filter,3)&&(id===-1||nit(id,673)&&(!g||Math.floor(id/40)+1===g))&&
-  Array.isArray(round)&&round.length<=673&&round.every(i=>nit(i,673)));
+  Array.isArray(round)&&round.length<=673&&round.every(i=>nit(i,673))&&(p.pos.spellingAid===undefined||typeof p.pos.spellingAid==='boolean'));
+}
+function validDeferred(a){
+ return (!has(a,'unheard')||a.phase==='context'&&arr(a.unheard,a.ids.length,i=>a.ids.includes(i))&&a.unheard.length>0)&&
+  (!has(a,'contextDone')||a.phase==='dictation'&&a.contextDone===true);
 }
 function validateN5Group(t){
  const ids=x=>arr(x,673,i=>nit(i,673));
  check(int(t.size,673,1)&&ids(t.done));
  const a=t.active;if(a===null)return;
  check(obj(a)&&ids(a.ids)&&a.ids.length&&ids(a.queue)&&ids(a.missed)&&
-  (a.pick==null?a.ids.every(i=>!t.done.includes(i)):int(a.pick,Math.ceil(673/t.size),1)&&a.ids.every(i=>Math.floor(i/t.size)+1===a.pick))&&
+  (a.pick==null?a.ids.every(i=>!t.done.includes(i)):int(a.pick,Math.ceil(673/t.size),1)&&a.ids.length===Math.min(t.size,673-(a.pick-1)*t.size)&&a.ids.every(i=>Math.floor(i/t.size)+1===a.pick))&&
   [...a.queue,...a.missed].every(i=>a.ids.includes(i))&&[...phases,'ready'].includes(a.phase)&&nit(a.cursor,a.ids.length)&&
-  (phases.slice(1).includes(a.phase)===!!a.queue.length));
+  validDeferred(a)&&(phases.slice(1).includes(a.phase)===!!a.queue.length));
 }
 function validateN5Book(t){
  check(dict(t,673,(id,o)=>numberKey(id,673)&&keys(o).length&&dict(o,6,(mode,r)=>
   phases.slice(1).includes(mode)&&obj(r)&&int(r.count,Number.MAX_SAFE_INTEGER,1)&&small(r.answer,256)&&stampOK(r.firstAt)&&stampOK(r.lastAt)&&
-  (r.correctedAt===null||stampOK(r.correctedAt)))));
+  r.firstAt<=r.lastAt&&(r.correctedAt===null||stampOK(r.correctedAt)&&r.correctedAt>=r.lastAt))));
 }
 function validateAdvanced(t){
  check(validAdvancedBackup(t));
@@ -162,7 +174,7 @@ function validateUnion(t){
  const done=t.n4Done??[],a=t.n4Group;
  check((t.n4Size==null||int(t.n4Size,637,1))&&arr(done,637,i=>word4(i)&&t.v[i]?.born));
  if(a!=null){
-  check(obj(a)&&arr(a.ids,637,word4)&&a.ids.length&&(a.pick==null?a.ids.every(i=>!done.includes(i)):int(a.pick,Math.ceil(637/t.n4Size),1)&&a.ids.length<=t.n4Size)&&
+  check(obj(a)&&arr(a.ids,637,word4)&&a.ids.length&&(a.pick==null?a.ids.every(i=>!done.includes(i)):int(a.pick,Math.ceil(637/t.n4Size),1)&&a.ids.length===Math.min(t.n4Size,637-(a.pick-1)*t.n4Size))&&validDeferred(a)&&
    nit(a.cursor,a.ids.length)&&phases.includes(a.phase)&&[a.queue,a.missed].every(part=>arr(part,a.ids.length,id=>a.ids.includes(id)))&&
    (a.phase==='study'?!a.queue.length&&!a.missed.length:a.queue.length&&a.cursor===a.ids.length-1));
  }
@@ -280,6 +292,145 @@ const isRaw=k=>k===paths.groups.level||k===advanced+'last';
 const decode=(k,raw)=>isRaw(k)?raw:parse(raw);
 const encode=(k,x)=>isRaw(k)?x:JSON.stringify(x);
 const keyOf=(m,id)=>(m==='upper'?advanced:studio)+id;
+// A backup stores typed references, never raw launcher storage, URLs, or
+// drafts. Reconstruct every reference from the selected module's own state.
+// A submitted question may already have moved the queue before "Next".
+const launcher='biyori.resume.v2',bookmarks=new WeakMap();
+function localRoutes(raw){
+ try{
+  const x=parse(raw);
+  if(x?.v===2&&Array.isArray(x.entries))return x.entries.slice(0,30).filter(r=>
+   obj(r)&&typeof r.kind==='string'&&int(r.at,Date.now()+60000,1));
+ }catch{}
+ return [];
+}
+function route(m,x){
+ if(!obj(x))return;
+ const {kind,id,phase,lane,slot,level,group}=x;
+ switch(kind){
+  case 'n5-group':case 'n4-group':{
+   const a=kind==='n5-group'?m.n5?.groups?.active:m.n4?.plan?.n4Group;
+   if(a&&a.phase!=='ready'&&a.ids.includes(id)&&phases.includes(phase))
+    return {kind,id:a.phase==='study'?a.ids[a.cursor]:a.queue[0],phase:a.phase};
+   break;
+  }
+  case 'n5-card':{
+   const p=m.n5?.position?.pos;
+   if(p&&id===p.id&&id>=0&&!p.round.includes(id)&&(!p.filter||p.filter-1===(m.n5.record?.[id]?.s||0)||p.mode===1&&p.spellingAid===true))return {kind,id};
+   break;
+  }
+  case 'n5-day':
+   if(nit(id,673)&&m.n5?.daily?.cards[id]&&m.n5.record?.[id]?.date===m.n5.daily.cards[id].born)
+    return {kind,id,review:x.review===true};
+   break;
+  case 'n5-retry':
+   if(nit(id,673)&&phases.slice(1).includes(phase)&&m.n5?.notebook?.[id]?.[phase]?.correctedAt===null)return {kind,id,phase};
+   break;
+  case 'n4-card':case 'n4-spell':case 'n4-retry':{
+   const p=m.n4?.plan;
+   if(!p||!word4(id))break;
+   if(kind==='n4-retry'&&phases.slice(1).includes(phase)&&p.log.some(l=>l.err===id&&l.phase===phase&&!l.fixed))return {kind,id,phase};
+   if(phase==='new'&&(p.n4Group?.ids.includes(id)||p.v[id]?.born))break;
+   if(phase==='due'&&(!p.v[id]?.due||p.v[id].due>ev.ymd()||p.n4Group?.ids.includes(id)))break;
+   if(kind==='n4-card'&&['card','new'].includes(phase)||kind==='n4-spell'&&['new','manual','dictate','due'].includes(phase))
+    return {kind,id,phase};
+   break;
+  }
+  case 'adv':{
+   if(!['all','n2','n3','other'].includes(lane))break;
+   const base=m.words?.cards;
+   if(!base)break;
+   const p=lane==='all'?base:base.lanes?.[lane];
+   if(slot==='browse'){
+    // Opening the first card in a level doesn't persist a lane yet. Its
+    // default is the shared last word if in level, otherwise the first one.
+    const inLane=i=>(catalog.tags[i]==='2'?'n2':catalog.tags[i]==='3'?'n3':'other')===lane;
+    const last=p?.last??(inLane(base.last)?base.last:catalog.words.findIndex((_,i)=>inLane(i)));
+    if(nit(id,advancedDeckSize)&&id===last&&(phase==='card'||phase==='spell'&&![1209,2706].includes(id)))
+     return {kind,lane,slot,id,phase};
+    break;
+   }
+   if(!p||!['active','drill','review'].includes(slot))break;
+   const r=p[slot];
+   if(r?.ids.includes(id)&&phases.includes(phase))return {kind,lane,slot,id:r.queue[0],phase:r.phase};
+   break;
+  }
+  case 'upper':
+   if(backupGrammarId(id)&&m.upper?.cursors?.[id]?.id===id)return {kind,id};
+   break;
+  case 'lower':
+   if(point(id)&&m.lower?.cursors?.[id]?.queue?.length&&(!x.sub||x.sub==='line'))return {kind,id};
+   break;
+  case 'legacy':
+   if(point(id)&&m.lower?.plan?.resume?.id===id)return {kind,id};
+   break;
+  case 'groups':{
+   if(!backupLevels.includes(level))break;
+   const s=m.groups?.course?.levels?.[level];
+   if(typeof group==='string'&&s&&has(s.runs,group)&&s.runs[group].stage!=='done')return {kind,level,group};
+   break;
+  }
+  case 'verb-quiz':{
+   const q=m.verbs?.cards?.quiz;
+   if(q?.items[q.idx])return {kind};
+   break;
+  }
+  case 'verb-card':if(m.verbs?.cards?.session)return {kind};break;
+  case 'season':if(phase==='read'&&nit(id,40)&&m.extra?.newyear?.i===id)return {kind,id,phase};break;
+  case 'sentence':
+   if(nit(id,140)&&(id<100?m.verbs?.cards:m.extra?.newyear)&&['read','write'].includes(phase))return {kind,id,phase};
+   break;
+ }
+}
+function safeRoutes(m,list){
+ const out=[];
+ if(Array.isArray(list))for(const x of list.slice(0,30)){
+  const r=route(m,x);
+  if(r&&!out.some(y=>y.kind===r.kind))out.push(r);
+ }
+ return out;
+}
+// Before bookmarks existed, many backups had a default shelf position
+// alongside an unfinished session. Prefer real queues; use the last timestamp
+// where available, and never treat a default verb card as recent progress.
+function legacyRoute(m){
+ const options=[];
+ function offer(x,at=0){
+  const r=route(m,x);if(r)options.push({r,at:int(at,Date.now()+60000)?at:0});
+ }
+ const five=m.n5?.groups?.active,four=m.n4?.plan?.n4Group;
+ for(const [kind,a] of [['n5-group',five],['n4-group',four]])if(a){
+  const id=a.phase==='study'?a.ids[a.cursor]:a.queue[0];
+  let at=0;
+  if(kind==='n5-group'){
+   for(const i of a.ids)for(const item of Object.values(m.n5.notebook?.[i]||{}))
+    at=Math.max(at,Date.parse(item.correctedAt||item.lastAt));
+  }else for(const log of m.n4.plan.log)if(a.ids.includes(log.id))at=Math.max(at,log.time);
+  offer({kind,id,phase:a.phase},at);
+ }
+ for(const kind of ['upper','lower']){
+  const c=m[kind]?.cursors;
+  if(c?.last)offer({kind,id:c.last},c[c.last]?.at);
+  if(c)for(const [id,s] of entries(c))if(obj(s))offer({kind,id},s.at);
+ }
+ const l=m.lower?.plan;
+ if(l?.resume)offer({kind:'legacy',id:l.resume.id},l.log.reduce((at,x)=>x.id===l.resume.id?Math.max(at,x.time):at,0));
+ const g=m.groups?.course;
+ if(g)for(const level of [m.groups.level,g.last,...keys(g.levels)]){
+  const s=g.levels[level];if(s?.active)offer({kind:'groups',level,group:s.selected});
+ }
+ const a=m.words?.cards;
+ if(a)for(const [lane,p] of entries({...a.lanes,all:a}))for(const slot of ['active','drill','review']){
+  const r=p[slot];if(r)offer({kind:'adv',id:r.queue[0],phase:r.phase,lane,slot});
+ }
+ offer({kind:'verb-quiz'});
+ if(!options.length){
+  const s=m.verbs?.cards?.session;
+  if(s&&(s.idx||s.done||keys(s.answers).length))offer({kind:'verb-card'});
+  offer({kind:'n5-card',id:m.n5?.position?.pos.id});
+ }
+ return options.sort((a,b)=>b.at-a.at)[0]?.r;
+}
 function snapshot(selected){
  const modules={};
  for(const m of selected){
@@ -307,7 +458,8 @@ function snapshot(selected){
    for(const m of ['lower','n4'])if(selected.includes(m))put(modules,m,'plan',parts[m]);
   }
  }
- return {app:schema,version:1,createdAt:Date.now(),modules};
+ const resume=safeRoutes(modules,localRoutes(localStorage.getItem(launcher)));
+ return {app:schema,version:1,createdAt:Date.now(),modules,...(resume.length?{resume}:{})};
 }
 function normalize(payload){
  check(obj(payload));const modules={};
@@ -339,6 +491,7 @@ function normalize(payload){
  }else if(payload.version===1&&payload.practice&&payload.session)add('verbs','cards',payload);
  else check(false);
  check(keys(modules).length);
+ if(payload.app===schema)bookmarks.set(modules,safeRoutes(modules,payload.resume));
  return modules;
 }
 // A merge is a union, never a restore-over-local. In particular, do not
@@ -369,7 +522,56 @@ function mergePlan(local,parts){
  out.log.sort((a,b)=>a.time-b.time);validateUnion(out);
  return out;
 }
-function mergeRegular(m,f,a,b){
+const verbTicket=q=>[q.id,q.mode,q.f].join('_');
+function legacyVerbCorrection(q,journals,observe){
+ // Old wrongbook rows didn't carry a time. Treat an exact shared journal
+ // prefix with a later unassisted retry of the same question as proof.
+ const suffix='v'+q.mode+(q.f>=0?q.f:'');
+ const match=r=>r[1]===4&&r[2]===q.id&&r[3]===suffix; // v1 verb evidence code
+ for(const [segment,old] of entries(journals||{})){
+  const miss=old.findLastIndex(r=>match(r)&&r[5]===2); // v1 incorrect
+  if(miss<0)continue;
+  const key='biyori.evidence.v1.'+segment,raw=observe(key);
+  if(raw===null)continue;
+  const local=parse(raw);
+  // Validate the locally saved continuation with the same journal schema.
+  ev.inspect({app:'biyori.learning-evidence',version:1,createdAt:Date.now(),journals:{[segment]:local},contexts:{}});
+  if(local.length<=old.length||JSON.stringify(local.slice(0,old.length))!==JSON.stringify(old))continue;
+  const follow=local.slice(old.length).filter(match).at(-1);
+  if(follow?.[5]===1&&(follow[6]&16)!==0&&(follow[6]&4)===0)return true;
+ }
+ return false;
+}
+function joinVerbMistakes(a,b,journals,observe){
+ const local=a.resolvedMistakes||{},incoming=b.resolvedMistakes||{};
+ const proven=(q,done)=>q.missAt!==undefined&&done?.missAt===q.missAt&&done.at>q.missAt;
+ // Never remove a currently pending local miss without its exact stable
+ // timestamp. Old archives without evidence do not override local history.
+ const pending=new Map(a.mistakes.filter(q=>!proven(q,incoming[verbTicket(q)])).map(q=>[verbTicket(q),q]));
+ for(const q of b.mistakes){
+  const id=verbTicket(q);
+  if(proven(q,local[id])||q.missAt===undefined&&legacyVerbCorrection(q,journals,observe))continue;
+  if(!pending.has(id))pending.set(id,q);
+  else if(q.missAt!==undefined&&pending.get(id).missAt!==undefined&&q.missAt>pending.get(id).missAt)pending.set(id,q);
+ }
+ a.mistakes=[...pending.values()];
+ const ledger={...local};
+ for(const [id,proof] of entries(incoming))if(!ledger[id]||proof.at>ledger[id].at)ledger[id]=proof;
+ if(keys(ledger).length)a.resolvedMistakes=ledger;
+}
+function joinN5Notebook(a,b){
+ for(const [id,modes] of entries(b))for(const [mode,incoming] of entries(modes)){
+  const book=a[id]??={},local=book[mode];
+  if(!local){book[mode]=incoming;continue}
+  const sameMistake=local.firstAt===incoming.firstAt&&local.lastAt===incoming.lastAt&&
+    local.count===incoming.count&&local.answer===incoming.answer;
+  // Backup creation time alone is not a correction. Only the same word,
+  // drill and exact last incorrect attempt can be resolved by a dated pass.
+  if(sameMistake&&incoming.correctedAt&&(!local.correctedAt||incoming.correctedAt>local.correctedAt))
+   book[mode]={...local,correctedAt:incoming.correctedAt};
+ }
+}
+function mergeRegular(m,f,a,b,{journals,observe}){
  if(a===null)return b;
  if(f==='cursors'||f==='level'||f==='position')return a;
  switch(m+'.'+f){
@@ -377,15 +579,14 @@ function mergeRegular(m,f,a,b){
    backupRatings(a,b);
    for(const k of m==='verbs'?['stars']:['star','miss'])a[k]=join(a[k],b[k]);
    if(m==='verbs'){
-    const id=x=>[x.id,x.mode,x.f].join('/'),seen=new Set(a.mistakes.map(id));
-    for(const x of b.mistakes)if(!seen.has(id(x))){a.mistakes.push(x);seen.add(id(x))}
+    joinVerbMistakes(a,b,journals,observe);
     fromMissing(a.days,b.days);
    }
    break;
   }
   case 'n5.daily':for(const id of b.order)if(!has(a.cards,id)){a.order.push(id);a.cards[id]=b.cards[id]}break;
   case 'n5.groups':joinGroup(a,b,'size','done','active');break;
-  case 'n5.notebook':for(const [id,item] of entries(b))fromMissing(a[id]??={},item);break;
+  case 'n5.notebook':joinN5Notebook(a,b);break;
   case 'words.cards':
    fromMissing(a.seen,b.seen);fromMissing(a.cards,b.cards);
    if(b.lanes)fromMissing(a.lanes??={},b.lanes);
@@ -406,31 +607,41 @@ function mergeRegular(m,f,a,b){
  return a;
 }
 function plan(modules,selected){
- const writes=[],parts={},rows=[];
+ const writes=[],parts={},rows=[],effective={},observed=new Map();
+ const observe=key=>{
+  if(!observed.has(key))observed.set(key,localStorage.getItem(key));
+  return observed.get(key);
+ };
+ const metadata={journals:modules.daily?.evidence?.journals,observe};
  const queue=(key,old,raw)=>{
   if(raw!==old)writes.push({key,old,raw});
  };
  for(const [m,t] of entries(modules)){
   if(!selected.includes(m))continue;
-  const details=[];
+  const details=[],view=effective[m]={};
   for(const [f,v] of entries(t)){
    if(f==='plan'){parts[m]=v;details.push(v.log.length+' 次作答');continue}
    if(f==='evidence'){
     const p=(m==='upper'?upper:ev).preview(v);
-    writes.push(...p.writes);details.push('新增 '+p.added+' 次作答');continue;
+    writes.push(...p.writes);for(const row of p.writes)observed.set(row.key,row.old);details.push('新增 '+p.added+' 次作答');continue;
    }
    if(f==='cursors'){
-    let n=0;
+    let n=0;view.cursors={};
     for(const [id,x] of entries(v)){
-     const k=keyOf(m,id),old=localStorage.getItem(k);if(old!==null)continue;
+     const k=keyOf(m,id),old=observe(k);
+     if(old!==null){
+      try{const local=decode(k,old);validateCursor(m,id,local);view.cursors[id]=local}catch{}
+      continue;
+     }
+     view.cursors[id]=x;
      queue(k,old,encode(k,x));n++;
     }
     if(n)details.push('补入 '+n+' 处位置');
     continue;
    }
-   const key=paths[m][f],old=localStorage.getItem(key),a=old===null?null:decode(key,old);
+   const key=paths[m][f],old=observe(key),a=old===null?null:decode(key,old);
    if(old!==null)validate(m,f,a);
-   const next=mergeRegular(m,f,a,v);validate(m,f,next);
+   const next=mergeRegular(m,f,a,v,metadata);validate(m,f,next);view[f]=next;
    // Ignore whitespace differences in local JSON when no key was added.
    const raw=encode(key,next);
    if(old===null||raw!==encode(key,decode(key,old)))queue(key,old,raw);
@@ -443,16 +654,31 @@ function plan(modules,selected){
   rows.push(names[m]+(details.length?'：'+details.join('，'):''));
  }
  if(keys(parts).length){
-  const old=localStorage.getItem(union),a=old===null?null:parse(old);if(a)validateUnion(a);
-  const b=mergePlan(a,parts),raw=JSON.stringify(b);
+  const old=observe(union),a=old===null?null:parse(old);if(a)validateUnion(a);
+  const b=mergePlan(a,parts),raw=JSON.stringify(b),split=splitUnion(b);
+  for(const m of keys(parts))effective[m].plan=split[m];
   if(old===null||raw!==JSON.stringify(parse(old)))queue(union,old,raw);
  }
+ // Use only selected, successfully merged progress. The same transaction
+ // and cross-tab checks cover the launcher; duplicate imports do not bump it.
+ const prior=observe(launcher);
+ if(!localRoutes(prior).length){
+  const next=safeRoutes(effective,bookmarks.get(modules));
+  if(!next.length){
+   const fallback=legacyRoute(effective);
+   if(fallback)next.push(fallback);
+  }
+  if(next.length){
+   const at=Date.now();
+   queue(launcher,prior,JSON.stringify({v:2,entries:next.map((r,i)=>({...r,at:at-i}))}));
+  }
+ }
  check(new Set(writes.map(v=>v.key)).size===writes.length);
- return {writes,rows};
+ return {writes,rows,observed};
 }
-function apply(writes){
+function apply({writes,observed}){
  const current=({key,old})=>localStorage.getItem(key)===old;
- if(!writes.every(current))return '记录已在其他页面更新。请重新选择文件，本次没有覆盖。';
+ if([...observed].some(([key,old])=>localStorage.getItem(key)!==old)||!writes.every(current))return '记录已在其他页面更新。请重新选择文件，本次没有覆盖。';
  const done=[];
  try{
   for(const row of writes){
@@ -477,7 +703,7 @@ function apply(writes){
 }
 box.innerHTML='<p>只在本机读写。换设备或从旧站迁移时，先在原浏览器导出，再在这里选文件。旧版动词、N5、计划、进阶语法和小结文件也能分次导入。</p>'+
  '<fieldset><legend>选择备份或恢复范围</legend>'+entries(names).map(([m,label])=>'<label><input type="checkbox" checked value="'+m+'">'+label+'</label>').join('')+'</fieldset>'+
- '<p>文件可能含已提交的答案与错题。未提交的输入、本机语音设置和另一个网站的数据不会自动转移。</p>'+
+ '<p>文件可能含已提交的答案与错题。新设备会尝试恢复首页续学位置。未提交的输入、本机语音设置和另一个网站的数据不会自动转移。</p>'+
  '<div class="controls"><button type="button" id="all-select">取消全选</button><button type="button" id="all-export">导出全部记录</button><button type="button" id="all-import">选择备份并预览</button>'+
  '<input type="file" accept=".json,application/json" id="all-file" hidden></div><p id="all-stamp"></p>'+
  '<p role="status" aria-live="polite" id="all-status"></p><div class="controls"><button type="button" id="all-apply" hidden>确认合并所选记录</button><button type="button" id="all-cancel" hidden>退出预览</button></div>';
@@ -501,8 +727,8 @@ function ui(){
  try{
   const result=plan(file,chosen);
   status('文件预览 · '+result.rows.length+' 个模块\n'+result.rows.join('\n')+
-   (result.writes.length?'\n只补入缺失记录。已有进度、同一题记录和当前练习以本机为准。':'\n没有需要补入的记录；本机未改动。'));
-  if(result.writes.length){pending=result.writes;$('apply').hidden=false}
+   (result.writes.length?'\n只补入缺失记录和可核对的错题订正。其它已有进度和当前练习以本机为准。':'\n没有需要补入的记录；本机未改动。'));
+  if(result.writes.length){pending=result;$('apply').hidden=false}
  }catch{status('无法安全合并这份备份，请核对本机记录和文件格式。未改动学习进度。')}
 }
 function clear(){
@@ -546,10 +772,12 @@ $('file').onchange=async e=>{
  }
 };
 $('cancel').onclick=()=>{clear();status('已退出预览，没有修改记录。')};
-$('apply').onclick=()=>{
+$('apply').onclick=async()=>{
  if(!pending||!file)return;
- const writes=pending;clear();
- try{status(apply(writes))}catch{status('暂时无法访问本机存储，请检查浏览器设置并保留备份。')}
+ const confirmation=pending;clear();$('apply').disabled=true;
+ try{status(await BiyoriStudyWrite.run(()=>apply(confirmation)))}
+ catch{status('暂时无法安全访问本机存储，请检查浏览器设置并保留备份。')}
+ finally{$('apply').disabled=false}
 };
 stampTime();ui();
 })();

@@ -70,20 +70,9 @@ function cardFor(run,r,stage){
  if(!c)throw Error('此题的场景资料暂时不可用');
  return c;
 }
-let lexicon;
 function contextWords(c){
- if(c.band)return U.cues(c).map(([word,kana,zh])=>({word,kana,zh}));
- if(!lexicon){
-  lexicon=new Map();
-  for(const rows of Object.values(window.BiyoriCompositionData?.byId||{})){
-   for(const [,,words] of rows)for(const [w,k,zh,n,pos] of words){
-    if(n>=4&&w&&k&&zh&&/(?:[一-龥々]|[ァ-ヶー]{2})/.test(w)&&!lexicon.has(w))lexicon.set(w,{word:w,kana:k,zh,n,pos});
-   }
-  }
- }
- const entries=[...lexicon.values()].filter(x=>x.n>=Number(level[1])&&c.ja.includes(x.word)&&x.word!==c.answer&&x.word!=='私');
- const words=entries.filter(x=>!entries.some(y=>x!==y&&y.word.includes(x.word))).slice(0,6);
- return C.shuffle(words,c.key);
+ const entries=c.band?U.cues(c):C.shuffle(window.BiyoriContextHints?.get(c)||[],c.key);
+ return entries.map(([word,kana,zh])=>({word,kana,zh}));
 }
 function emitGrade(q,event){
  if(!q?.context||!event)return;
@@ -92,7 +81,7 @@ function emitGrade(q,event){
  const detail={source:'grammar-group',level,id:c.id,exerciseId:c.key,mode,result,ok,
   independent:ok===true&&fresh&&!event.helped,fresh,hint:event.helped,
   revealed:event.repeated||['reveal','self','skip'].includes(result),repeat:event.repeated||!event.fresh,
-  errorType:ok===false||result==='skip'?(C.isParticle(c.answer)?'助词':mode==='造句'?'造句':'接续'):''};
+  errorType:event.spelling?'拼写':ok===false||result==='skip'?(C.isParticle(c.answer)?'助词':mode==='造句'?'造句':'接续'):''};
  if(c.band){if(!U.gradeGroup(c,detail))warning('场景复习记录暂未更新。分组进度仍可继续。')}
  else C.emit(detail);
 }
@@ -255,6 +244,7 @@ function controls(q,run){
 function feedback(q,run){
  const r=run.result;
  if(!r)return '<div id="feedback" role="status"></div>';
+ const readingNote=r.verdict==='wrong'&&q.kind==='guided'&&q.context&&C.readingIssue?.(q.context,run.draft);
  const answer=q.kind==='choice'?q.choices[q.answer]:q.kind==='order'?q.model||q.answer.map(i=>q.choices[i]).join(' '):(q.ref||'');
  return '<aside id="feedback" role="status" tabindex="-1" class="flash '+(['ok','self-ok'].includes(r.verdict)?'good':r.verdict==='self'?'':'miss')+'">'+(
  r.verdict==='self'?(q.context?'<p><strong>对照参考</strong>。'+(r.translation?'这句译法自然，但没有用到本题句型。':'本地题库无法判断这句，可能有其他自然说法。')+' 自评不计为独立答对。</p>':'<p><strong>对照后自评</strong>。这里只展示参考，不自动批改整句。</p>')+
@@ -262,7 +252,7 @@ function feedback(q,run){
   '<p class="muted">'+(q.kind==='open'?'这是同句型的例句，不是你这句的唯一答案。':'如果与参考句不同，仍可能是自然的正确说法。')+' 核对是否用了目标语法，接续、助词和语境是否合适。</p>':
  '<p><strong>'+({ok:'答对了',wrong:'和参考不一致，已记下',skipped:'已记为待练','self-ok':'已记为自评通过','self-wrong':'已加入待重写'})[r.verdict]+'</strong></p>'+
  (q.kind==='guided'&&q.context?'<p class="jp" lang="ja">'+contextText(q.context)+'</p>':q.kind==='blank'||q.kind==='order'?'<p class="jp" lang="ja">'+(q.context?contextText(q.context):window.BiyoriRuby?.reference(answer)??(q.row?.ja===answer?exampleRuby(q.row):esc(answer)))+'</p>':q.kind==='choice'?'<p>'+esc(answer)+(q.model?' <small lang="ja">'+(window.BiyoriRuby?.reference(q.model)??esc(q.model))+'</small>':'')+(q.ref?' <small>'+esc(q.ref)+'</small>':'')+'</p>':''))+
- audioControls(q.context)+((q.explain||q.note)?'<p>'+esc(q.explain||q.note)+'</p>':'')+'</aside>';
+ audioControls(q.context)+((readingNote||q.explain||q.note)?'<p>'+esc(readingNote||q.explain||q.note)+'</p>':'')+'</aside>';
 }
 function lessonPrompt(q,run,action){
  const {kind}=q;
@@ -390,6 +380,7 @@ function mainAction(act,b){
   if(!task?.context)return;
   const c=task.context,row=run.contexts[c.id];
   emission={q:task,event:{verdict,fresh:task.fresh,helped:!!row.hint&&task.m==='compose',
+    spelling:verdict==='wrong'&&task.m==='compose'&&!!C.readingIssue?.(c,run.draft),
     repeated:run.first[task.id]!==undefined||run.stage==='review'}};
  };
  if(act==='start-learn'||act==='start-fill'||act==='restart'){

@@ -575,18 +575,9 @@ const GrammarStudio = (() => {
     try{affinity=Number(window.BiyoriEvidence?.affinity?.(text))||0}catch{}
     return (scores.length?scores.reduce((a,b)=>a+b,0)/scores.length:0)+Math.min(3,affinity)
   }
-  function wordsFor(c){
-    const out=[],seen=new Set()
-    function add(w,k,m){
-      if(!w||!k||!m||seen.has(w)||/^(この|その|あの|これ|それ|あれ|私|わたし|する|いる|ある)$/.test(w))return
-      if(c.answer===w&&c.answer.length<=2&&!/[一-龥]/.test(w))return
-      seen.add(w);out.push([w,k,m])
-    }
-    for(const w of c.words)if(Array.isArray(w))add(w[0],w[1],w[2]);else if(w&&typeof w==='object')add(w.ja||w.w||w.word,w.kana||w.k,w.zh||w.m)
-    for(const [word,ids] of Object.entries(lookup)){
-      if(ids.length===1&&word!==c.answer&&/(?:[一-龥々]|[ァ-ヶー]{2})/.test(word)&&c.ja.includes(word))add(...wordBank[ids[0]])
-    }
-    return out.filter(([w])=>!out.some(([v])=>w!==v&&v.includes(w))).slice(0,6)
+  function wordsFor(c,hidden=[]){
+    // Never infer an occurrence by a substring (e.g. 空 in 空いて, 箱 in ごみ箱).
+    return window.BiyoriContextHints?.get(c,hidden)||[]
   }
   function readingPairs(c){
     const aligned=C.readingsFor(c);if(aligned.length)return aligned
@@ -643,7 +634,7 @@ const GrammarStudio = (() => {
     const bank=cards.filter(c=>c.origin==='bank')
     const prior=C.previous(id,level)
     function fresh(){
-      const last=prior.stage===3?prior.lastReviewMode:prior.lastMode
+      const last=prior.stage===3?prior.lastReviewMode:prior.stage===1?(prior.focusMode||prior.lastMode):prior.lastMode
       const index=['纠错','日译中'].includes(last)?5:modesCtx.indexOf(last)
       const dueMode=prior.stage>=14?4:prior.stage>=7?5:prior.stage>=3?(index===3?2:3):index<0?3:index
       // Keep v1 six-slot snapshots addressable, but never require six
@@ -651,7 +642,7 @@ const GrammarStudio = (() => {
       let queue=original?[+original[1]]:due?[dueMode]:[0,1,2,3,4,5]
       // Automated spaced review deliberately differs from voluntary retry.
       // Never spend a new review on a pending original if a different exercise exists.
-      const avoid=new Set([prior.lastExerciseId,...(prior.unresolved||[]).map(e=>e.exerciseId)])
+      const avoid=new Set([prior.lastExerciseId,prior.focusExerciseId,...(prior.unresolved||[]).map(e=>e.exerciseId)])
       const choose=pool=>C.plan(id,level,pool,{model:model.ja,modes:queue,extra:short?0:2,affinity:contextAffinity,varyProduction:!short})
       const ctx=due?choose(bank.filter(c=>!avoid.has(c.key)))||choose(bank.filter(c=>c.key!==prior.lastExerciseId))||choose(bank):choose(cards)
       if(!ctx)return null
@@ -712,7 +703,7 @@ const GrammarStudio = (() => {
       }
       if(m===3)ans=blank.answer
       if(m===4)ans=c.ja
-      if(m===5){mixed=C.mixed(c,cards);ans=mixed.answer;choices=mixed.choices}
+      if(m===5){mixed=window.BiyoriGrammarContrast?.mixed(a,c,cards)||C.mixed(c,cards);ans=mixed.answer;choices=mixed.choices}
       const saved=field(draftKey)
       if(saved?.seed===s.ctx.seed&&saved.key===c.key&&saved.m===m){
         if(m===2&&Array.isArray(saved.picks)&&new Set(saved.picks).size===saved.picks.length&&
@@ -747,7 +738,7 @@ const GrammarStudio = (() => {
         '<div lang="ja" class="gs-bank">'+chips.map((x,i)=>action(esc(x),'pick:'+i,'',picks.includes(i)?'disabled':'')).join('')+'</div>'
     }
     function hintBank(){
-      const bank=C.shuffle(wordsFor(c).filter(([w,k])=>C.hintSafe(c,ans,w,k,readings)),c.key)
+      const bank=C.shuffle(wordsFor(c,m===3?[ans]:[]).filter(([w,k])=>C.hintSafe(c,ans,w,k,readings)),c.key)
       if(!bank.length)return '<div class="gs-hint"><b>想一想</b> 先找出谁做什么，再核对时间、肯否和语气。</div>'
       return '<div class="gs-hint"><b>原形提示</b><div class="gs-lexemes">'+bank.map(([w,k,z])=>'<span><span lang="ja">'+studioRuby(w,k)+'</span><small>'+esc(z)+'</small></span>').join('')+'</div></div>'
     }
@@ -772,6 +763,7 @@ const GrammarStudio = (() => {
         if(m===3)body+=contextSentence(c,gap,blank)
         body+='<p class="gs-zh">'+esc(c.zh)+'</p>'
         if(fixedStyle[id])body+='<small>本题用'+esc(fixedStyle[id])+'</small>'
+        else if(m===3&&C.potentialRegister?.(c,ans,blank.head.length))body+='<small>普通体、礼貌体均可，时态和肯否不变。</small>'
         const label=m===3?'补全词组，不只填助词':'日语作答'
         body+='<label class="gs-write"><span>'+label+'</span><textarea id="gs-input" rows="'+(m===3?1:3)+'" maxlength="240" autocomplete="off" autocapitalize="off" autocorrect="off" lang="ja" spellcheck="false" enterkeyhint="done"></textarea></label>'+
           '<div class="gs-between">'+action(hints?'收起提示':'看提示','hint','gs-skip')+action('清空','clear','gs-skip')+'</div>'+
@@ -925,6 +917,9 @@ const GrammarStudio = (() => {
         compare=verdict;C.emit(evidence('reveal'));return draw()
       }
       const ok=verdict==='ok',event=evidence(ok?'correct':skip?'skip':self?'self':'incorrect')
+      const readingNote=verdict==='wrong'&&m===4&&C.readingIssue?.(c,norm(val))
+      const numberNote=verdict==='wrong'&&(m===3||m===4)&&C.numberJoinIssue?.(c,m===3?blank.head+norm(val)+blank.tail:norm(val))
+      if(readingNote||numberNote)event.errorType=numberNote?'数值':'拼写'
       const pending=!(ok||self),ctx={...s.ctx}
       const next={...s,ctx,queue:s.queue.slice(1),independent:s.independent+Number(event.independent)}
       if(pending){
@@ -939,7 +934,7 @@ const GrammarStudio = (() => {
         ctx.limit=5
         next.queue.push(ctx.bonus)
       }
-      const why=self?'不同表达，保留待核对，不计错。':m===2?'对照语序：'+c.chunks.join(' → '):
+      const why=readingNote||numberNote?readingNote||numberNote:self?'不同表达，保留待核对，不计错。':m===2?'对照语序：'+c.chunks.join(' → '):
         m===3?'这里要写完整词组：'+ans+'。'+spellRule(a):
         m===5&&mixed.kind==='fix'?'把「'+mixed.wrong+'」改成「'+ans+'」。'+a.mean:
         a.mean+'。'+(c.note||note(a))
@@ -1278,6 +1273,8 @@ const GrammarStudio = (() => {
     start()
   }
   function contextMeanings(a,c){
+    const contrast=window.BiyoriGrammarContrast?.recognize(a,c)
+    if(contrast)return contrast
     const id=a.id,ans=a.mean
     const sibling=list.filter(x=>x.id!==id&&x.ch===a.ch&&!overlap[id]?.includes(x.id)&&x.mean!==ans)
     const pool=meaningChoices[id]||C.shuffle(sibling,c.key).map(x=>x.mean)

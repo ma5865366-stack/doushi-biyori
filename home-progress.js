@@ -52,17 +52,21 @@ const HomeProgress=(()=>{
     return true;
    }catch{notice('write',failed);return false}
   }
-  function write(state){
-   if(!canWrite())return false;
+  async function write(state){
    try{
+    // Capture this interaction before the lock request. The next save may
+    // already be queued in this tab; the order of lock requests is preserved.
     const encoded=JSON.stringify(state);
-    // Repeat the check immediately after encoding: work may finish in another
-    // tab between showing this card and saving it.
-    if(!canWrite())return false;
-    if(encoded!==expected)localStorage.setItem(key,encoded);
-    expected=encoded;
-    if(message)notice('','');
-    return true;
+    return await BiyoriStudyWrite.run(()=>{
+     if(!canWrite())return false;
+     if(encoded!==expected){
+      localStorage.setItem(key,encoded);
+      if(localStorage.getItem(key)!==encoded){notice('write',failed);return false}
+     }
+     expected=encoded;
+     if(message)notice('','');
+     return true;
+    });
    }catch{notice('write',failed);return false}
   }
   window.addEventListener('storage',e=>{if((e.key===key||e.key===null)&&!damaged)canWrite()});

@@ -5,24 +5,44 @@ function validRecord(obj){
    String(+k)===k && all.includes(+k) && v && [1,2].includes(v.s) &&
    typeof v.date==='string' && /^\d{4}-\d{2}-\d{2}$/.test(v.date))
 }
-function readRecord(){
- const x=JSON.parse(localStorage.getItem(key)||'{}')
+function readRecord(raw=localStorage.getItem(key)){
+ const x=JSON.parse(raw??'{}')
  if(!validRecord(x))throw Error('无法读取进度')
  return x
 }
 try{record=readRecord()}catch{volatile=true}
 const state=i=>record[i]?.s||0,groupOf=i=>Math.floor(i/40)+1,labels=['未筛','已会','待复习']
-function persist(){
- if(!volatile)try{localStorage.setItem(key,JSON.stringify(record));return true}catch{volatile=true}
- $('tips').textContent='进度仅保留在当前页面，请导出备份。'
- return false
+const sameCard=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
+const writeNotice=(e,host=$('tips'))=>{host.textContent=/^(当前浏览器|学习记录|未能保存|这张词卡)/.test(e.message)?e.message:
+ '无法安全读取或保存学习记录，本次未推进。原记录没有覆盖。'}
+let working=false
+async function shelfWrite(action,after,host=$('tips')){
+ if(working)return
+ working=true
+ try{
+  const saved=await BiyoriStudyWrite.transaction(action)
+  if(saved){record=saved.record;N5Daily?.accept(saved.daily);saved.report?.();return after(saved)}
+ }catch(e){writeNotice(e,host)}
+ finally{working=false}
 }
-function mark(s){
- if(!volatile){
-  try{const latest=readRecord();if(JSON.stringify(latest)!==JSON.stringify(record)){record=latest;undo=[]}}catch{volatile=true}
+function stageMark(tx,n,s,attempt){
+ const record=readRecord(tx.read(key)),daily=N5Daily.fromTx(tx,record),old=record[n],oldDaily=daily.cards[n]&&{...daily.cards[n]}
+ if(old?.s!==s){
+  record[n]={s,date:old?.date||today()}
+  N5Daily.changeMark(daily,record,n,s)
+  tx.set(key,record);N5Daily.stage(tx,daily)
  }
- if(state(id)===s)return
- undo.push([id,record[id],g,filter,round.slice(),globalThis.N5Daily?.beforeMark(id,s)]);record[id]={s,date:record[id]?.date||today()};persist()
+ const next=record[n],nextDaily=daily.cards[n]
+ const receipt=old?.s!==s?{n,old,oldDaily,next,nextDaily,...attempt}:null
+ return {record,daily,receipt}
+}
+async function markAndAdvance(s){
+ const n=id,anchor=$('known'),ctx={group:g,filt:filter,visited:round.slice()}
+ if(locked)return advance()
+ await shelfWrite(tx=>anchor.isConnected?stageMark(tx,n,s,ctx):null,saved=>{
+  if(saved.receipt)undo.push(saved.receipt)
+  if(anchor.isConnected)advance();else stats()
+ })
 }
 function pool(){return all.filter(i=>(!g||groupOf(i)===g)&&(!filter||state(i)===filter-1))}
 function first(){const a=pool();return (filter?a[0]:a.find(i=>!state(i))??a.find(i=>state(i)===2)??a[0])??-1}
@@ -31,14 +51,17 @@ try{const x=JSON.parse(localStorage.getItem('n5.plan.v2'));if(x){Object.assign(p
 const sentenceRates=[1,.9,.8,.65]
 if(![1,.8,.65].includes(prefs.rate))prefs.rate=1
 if(!sentenceRates.includes(prefs.sentenceRate))prefs.sentenceRate=Math.min(.9,prefs.rate)
-function position(){return {g,mode,filter,id,round}}
+function position(){return {g,mode,filter,id,round,...(mode&&assisted&&!locked?{spellingAid:true}:{})}}
 function remember(){try{localStorage.setItem('n5.plan.v2',JSON.stringify({prefs,pos:position()}))}catch{volatile=true}}
 function restore(x){
  g=Number.isInteger(x.g)&&x.g>=0&&x.g<18?x.g:0;mode=x.mode===1?1:0;filter=[1,2,3].includes(x.filter)?x.filter:0
  round=Array.isArray(x.round)?[...new Set(x.round.filter(n=>all.includes(n)&&(!g||groupOf(n)===g)))]:[]
  const available=pool()
  if(x.id===-1 && round.length && !available.some(i=>!round.includes(i)&&(filter||state(i)!==1)))return show(-1)
- if(available.includes(x.id)&&!round.includes(x.id))return show(x.id)
+ // An answered-wrong spelling card can leave its original filter. It is
+ // still the active card until the learner deliberately advances or changes filters.
+ const exactSpelling=mode&&all.includes(x.id)&&(!g||groupOf(x.id)===g)&&x.spellingAid===true
+ if((available.includes(x.id)||exactSpelling)&&!round.includes(x.id))return show(x.id,exactSpelling)
  const next=available.filter(i=>!round.includes(i))
  show((filter?next[0]:next.find(i=>!state(i))??next.find(i=>state(i)===2))??(round.length?-1:first()))
 }
@@ -255,8 +278,8 @@ function bindRecognition(groups=globalThis.N5Groups){
  known.textContent='认识，下一词'
 }
 let n5Ready=false,dropCard
-function show(n){
- waitingWord=null;stop();id=n;locked=false;assisted=false;stats();remember();$('tips').textContent=volatile?'当前浏览器无法保存进度。':''
+function show(n,priorAid=false){
+ waitingWord=null;stop();id=n;locked=false;assisted=priorAid;stats();remember();$('tips').textContent=volatile?'当前浏览器无法保存进度。':''
  if(n<0){
   const scope=all.filter(i=>!g||groupOf(i)===g)
   const remaining=scope.filter(i=>!state(i)).length,miss=scope.filter(i=>state(i)===2).length
@@ -272,16 +295,29 @@ function show(n){
  const [w,k,z,a,u]=bank[n]
  const word=mode?z:w
  $('stage').innerHTML='<div class="sheet fcCard '+(mode?'fcSpell':'fcStudy')+'"><div class="head"><span>第 '+groupOf(n)+' 组　·　'+(n+1)+' / 673</span><span>'+labels[state(n)]+'</span></div><div class="entry"><div class="term">'+(mode?'<small>看中文，写日语</small>':'<div class="kana" lang="ja">'+k+'</div>')+'<h2 class="'+(word.length>4?'long':'')+'" lang="'+(mode?'zh':'ja')+'">'+word+'</h2>'+(mode?'':'<p>'+z+'</p>'+(a?'<small>也读 '+a+'</small>':''))+'<button class="speak" id="audio">'+soundIcon+(u?'真人读音':'日语朗读')+'</button></div>'+(mode?'':art(n))+'</div><div id="wordVoiceTip" class="n5VoiceTip" role="status"></div>'+(mode?'':artCaption(n))+(mode?'<form id="spell"><input id="answer" lang="ja" placeholder="输入假名或日语写法" aria-label="拼写答案" aria-describedby="feedback" enterkeyhint="done" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off"><button id="check">检查</button></form><div id="feedback" role="status"></div>':'')+'<div id="example" class="example" '+(mode?'hidden':'')+'>'+example(n)+'</div></div><div class="actions"><button class="againBtn" id="again">待复习</button><button class="main" id="known">'+(mode?'已会，跳过':'认识，下一词')+'</button></div>'+(mode?'':'<button id="singleKnown" hidden>用这个词开始 10 词练习</button>')
- $('audio').onclick=e=>play(e.currentTarget,clip(n))
+ $('audio').onclick=e=>{
+  const button=e.currentTarget
+  play(button,clip(n),'word',()=>{
+   if(mode&&!locked&&button.isConnected&&id===n){
+    assisted=true;remember();$('known').textContent='稍后重练'
+   }
+   planNext()
+  })
+ }
  $('sentence').onclick=e=>play(e.currentTarget,clip(n,true),'sentence')
  $('tr').onclick=()=>setExampleTranslation(!prefs.trans)
- $('again').onclick=()=>{mark(2);advance()}
+ $('again').onclick=()=>markAndAdvance(2)
  // A corrected word remains in review, even if the learner skips a retry.
- $('known').onclick=()=>{if(!locked)mark(mode&&assisted?2:1);advance()}
+ $('known').onclick=()=>markAndAdvance(mode&&assisted?2:1)
  if(!mode)bindRecognition()
  if(mode){
  $('spell').onsubmit=e=>{e.preventDefault();if(locked)advance();else Spelling.submit($('answer'),()=>grade(true),()=>{$('feedback').textContent='请先确认日语输入法的候选词，再点检查。'})}
- $('answer').oninput=e=>{clearTimeout(errTimer);$('answer').className='';$('answer').removeAttribute('aria-invalid');$('feedback').textContent=''}
+ $('answer').oninput=e=>{
+  clearTimeout(errTimer)
+  const el=e.currentTarget
+  if(!e.isComposing&&!Spelling.busy(el)&&wrongSubmissions.has(el)&&Spelling.kana(el.value)!==wrongSubmissions.get(el))wrongSubmissions.delete(el)
+  el.className='';el.removeAttribute('aria-invalid');$('feedback').textContent=''
+ }
  }
  if(!mode){
   const link=document.createElement('a')
@@ -292,7 +328,7 @@ function show(n){
  if(n5Ready)window.BiyoriResume?.mark('n5-card',{id:n})
  if(mode){
   dropCard=window.BiyoriResume?.bind($('answer'),'n5-card',{id:n},[g,n,filter,round.length],100)
-  if($('answer').value&&state(n)===2)assisted=true
+  if(assisted)$('known').textContent='稍后重练'
  }
  queueWord()
  const el=$('rows').querySelector('.sel');if(el)$('rows').scrollTop=Math.max(0,el.offsetTop-95)
@@ -335,39 +371,49 @@ function syncNotebookSpelling(n,phase,val){
  locked=true;el.value=val
  renderSpellingPass(el,alt&&Spelling.kana(val)===Spelling.kana(alt)?alt:k,'notebook')
 }
-function grade(manual){
+const wrongSubmissions=new WeakMap()
+async function grade(manual){
  clearTimeout(errTimer)
- const el=$('answer');if(!el||locked||Spelling.busy(el))return
- const t=Spelling.kana(el.value),[w,k,z,a]=bank[id],targets=[k,a].filter(Boolean).map(Spelling.kana)
+ const el=$('answer');if(!el||locked||working||Spelling.busy(el))return
+ const n=id,val=el.value,t=Spelling.kana(val),[w,k,,a]=bank[n],targets=[k,a].filter(Boolean).map(Spelling.kana)
  const fb=$('feedback')
  if(manual)Spelling.cancel(el)
  if(!t){if(manual)fb.textContent='请先输入答案。';return}
- if(n5Accepts(w,el.value,k,a)){
-  globalThis.N5Notebook?.pass(id,'spelling',assisted)
-  dropCard?.()
-  locked=true
-  mark(assisted?2:1)
-  const accepted=a&&targets[1]===t?a:k
-  renderSpellingPass(el,accepted,assisted?'assisted':'independent')
-  if(!manual&&prefs.auto)Spelling.proceed($('check'),()=>prefs.auto&&!$('dayDialog').open&&$('groupDialog')?.hidden!==false&&!$('prefs').open&&!document.querySelector('.speaking'))
-  else if(!document.querySelector('.speaking'))planNext()
+ const ok=n5Accepts(w,val,k,a)
+ if(!ok&&!manual)return
+ if(!ok&&!/^[ぁ-ゖー一-龯々]+$/.test(t)){
+  el.className='wrong';el.setAttribute('aria-invalid','true');fb.textContent='请用日语汉字或假名作答。';return
+ }
+ if(!ok&&wrongSubmissions.get(el)===t){
+  if(!fb.textContent)fb.textContent='这份答案已经检查过。请修改后再试，或翻到下一词。'
   return
  }
- if(!manual)return
- const written=/[一-龯々]/.test(t)
- const fail=()=>{
-  if(!el.isConnected||el.value.trim()===''||Spelling.busy(el)||Spelling.kana(el.value)!==t||locked)return
+ const aid=assisted,ctx={group:g,filt:filter,visited:round.slice()}
+ await shelfWrite(tx=>{
+  if(!el.isConnected||id!==n||el.value!==val||locked)return null
+  const saved=stageMark(tx,n,ok&&!aid?1:2,ctx)
+  saved.report=N5Notebook.stage(tx,n,'spelling',ok,val,aid)
+  return saved
+ },saved=>{
+  if(saved.receipt)undo.push(saved.receipt)
+  if(!el.isConnected)return stats()
+  if(ok){
+   dropCard?.();locked=true
+   renderSpellingPass(el,a&&targets[1]===t?a:k,aid?'assisted':'independent')
+   if(!manual&&prefs.auto)Spelling.proceed($('check'),()=>prefs.auto&&!$('dayDialog').open&&$('groupDialog')?.hidden!==false&&!$('prefs').open&&!document.querySelector('.speaking'))
+   else if(!document.querySelector('.speaking'))planNext()
+   return
+  }
+  wrongSubmissions.set(el,t);assisted=true;remember()
   el.className='wrong';el.setAttribute('aria-invalid','true')
-
-  if(!/^[ぁ-ゖー一-龯々]+$/.test(t)){fb.textContent='请用日语汉字或假名作答。';return}
+  const written=/[一-龯々]/.test(t)
   const prefix=x=>{let j=0;while(x[j]&&x[j]===t[j])j++;return j}
   const target=written?Spelling.kana(w):targets.sort((x,y)=>prefix(y)-prefix(x))[0]
-  assisted=true;$('known').textContent='稍后重练';fb.innerHTML=Ten.feedback(false,manual?'还没答对 · 看看写法':'检查一下这个位置')+errorHint(t,target)
+  $('known').textContent='稍后重练';fb.innerHTML=Ten.feedback(false,'还没答对 · 看看写法')+errorHint(t,target)
   if(w==='開ける'&&['開く','あく'].includes(t))fb.innerHTML+='<p>「窓が開く」是窗户开了。这题要表达把窗户打开，用「窓を開ける」。</p>'
   if(w==='開く'&&['開ける','あける'].includes(t))fb.innerHTML+='<p>「窓を開ける」是把窗户打开。这题要表达窗户开了，用「窓が開く」。</p>'
-  if(manual){globalThis.N5Notebook?.wrong(id,el.value,'spelling');if(state(id)!==2)mark(2);fb.innerHTML+='<p>正确写法　'+w+'（'+k+(a?' / '+a:'')+'） · 已加入待复习</p>';el.select();stats()}
- }
- fail()
+  fb.innerHTML+='<p>正确写法　'+w+'（'+k+(a?' / '+a:'')+'） · 已加入待复习</p>';el.select();stats()
+ },fb)
 }
 Spelling.watch(document,'#answer',()=>{if(!$('dayDialog').open&&$('groupDialog')?.hidden!==false&&!$('prefs').open)grade(false)})
 $('group').innerHTML='<option value="0">全部 17 组</option>'+Array.from({length:17},(_,i)=>'<option value="'+(i+1)+'">第 '+(i+1)+' 组 · '+(i*40+1)+'–'+Math.min((i+1)*40,673)+'</option>').join('')
@@ -387,7 +433,21 @@ $('n5Back').onclick=focusN5Card
 $('filters').onclick=e=>{if(e.target.dataset.f!=null){filter=+e.target.dataset.f;round=[];$('search').value='';show(first())}}
 $('modes').onclick=e=>{if(e.target.dataset.m!=null){if(mode===+e.target.dataset.m)return;mode=+e.target.dataset.m;show(id);$('answer')?.focus({preventScroll:true})}}
 $('rows').onclick=e=>{let b=e.target.closest('button');if(b){round=[];show(+b.dataset.i);if(innerWidth<781)focusN5Card()}}
-$('undo').onclick=()=>{if(!undo.length)return;let [n,old,group,f,visited,card]=undo.pop();globalThis.N5Daily?.undo(n,card);if(old)record[n]=old;else delete record[n];g=group;filter=f;round=visited;$('search').value='';persist();show(n)}
+$('undo').onclick=()=>{
+ const previous=undo.at(-1);if(!previous)return
+ const {n,old,oldDaily,next,nextDaily,group,filt,visited}=previous
+ shelfWrite(tx=>{
+  const record=readRecord(tx.read(key)),daily=N5Daily.fromTx(tx,record)
+  if(!sameCard(record[n],next)||!sameCard(daily.cards[n],nextDaily))
+   throw Error('这张词卡已在其他练习更新，未撤销。')
+  if(old)record[n]=old;else delete record[n]
+  if(oldDaily)daily.cards[n]=oldDaily
+  Study.sync(daily,record,today())
+  tx.set(key,record);N5Daily.stage(tx,daily);return {record,daily}
+ },()=>{
+  undo=undo.filter(x=>x!==previous);g=group;filter=filt;round=visited;$('search').value='';show(n)
+ })
+}
 for(const [key,delta] of [['prev',-1],['next',1]])$(key).onclick=()=>{
  const a=pool();if(!a.length)return
  round=[];show(a[(a.indexOf(id)+delta+a.length)%a.length])
@@ -430,20 +490,29 @@ $('file').onchange=async e=>{
  if(x.groups)globalThis.N5Groups?.validate(x.groups)
  if(x.notebook)globalThis.N5Notebook?.validate(x.notebook)
  if(current()){
-  pending=x;importResult('备份包含 '+Object.keys(x.record).length+' 条记录，恢复将替换当前 N5 进度。',true)
+  pending={value:x,base:new Map([key,'biyori.n5.daily.v1','biyori.n5.groups.v1','biyori.n5.notebook.v1'].map(k=>[k,localStorage.getItem(k)]))};importResult('备份包含 '+Object.keys(x.record).length+' 条记录，恢复将替换当前 N5 进度。',true)
  }
  }catch{if(current())importResult('请选择本项目导出的 N5 备份。',false)}
 }
-$('confirm').onclick=()=>{
- if(!pending)return
- const failed=()=>importResult('未能完整保存备份，请勿关闭页面。请检查浏览器可用空间后重试。',true)
- if(pending.groups&&!globalThis.N5Groups.restore(pending.groups))return failed()
- if(pending.notebook&&!globalThis.N5Notebook.replace(pending.notebook))return failed()
- record=pending.record;volatile=false
- if(!persist()||!globalThis.N5Daily.restore(pending.daily))return failed()
- undo=[];$('search').value='';restore(pending.pos)
- if(volatile)return failed()
- pending=null;$('prefs').close()
+$('confirm').onclick=async()=>{
+ const selected=pending;if(!selected||working)return
+ const x=selected.value;working=true;$('confirm').disabled=true
+ try{
+  const saved=await BiyoriStudyWrite.transaction(tx=>{
+   for(const [k,v] of selected.base)if(tx.read(k)!==v)
+    throw Error('学习记录在其他页面更新。请重新选择备份，本次没有覆盖。')
+   const daily=Study.load(x.daily);Study.sync(daily,x.record,today())
+   tx.set(key,x.record);N5Daily.stage(tx,daily)
+   if(x.groups)N5Groups.stageRestore(tx,x.groups)
+   if(x.notebook)N5Notebook.stageReplace(tx,x.notebook)
+   return {record:x.record,daily}
+  })
+  record=saved.record;N5Daily.accept(saved.daily)
+  if(x.groups)N5Groups.acceptRestore()
+  volatile=false;undo=[];$('search').value='';restore(x.pos)
+  if(pending===selected){pending=null;$('prefs').close()}
+ }catch(e){if(pending===selected)importResult(e.message||'未能保存备份，本次没有覆盖。',true)}
+ finally{working=false;$('confirm').disabled=false}
 }
 $('foot').ontoggle=()=>{if($('foot').open)$('credits').innerHTML=bank.map(([w,k,z,a,u]) =>u==='existing'?'<a href="credits.html">'+w+'</a>':u?'<a href="https://github.com/tofugu/japanese-vocabulary-pronunciation-audio/blob/9725e0e7d628ab616e8b14e126d3daa33eba8d36/lib/mp3/'+u+'">'+w+'</a>':'').filter(Boolean).join(' · ')}
 document.addEventListener('change',event=>{
@@ -456,9 +525,9 @@ document.addEventListener('change',event=>{
 $('dayDialog').addEventListener('close',speakVisibleWord)
 window.addEventListener('pagehide',stop)
 window.addEventListener('storage',e=>{
- if(volatile||!([key,'biyori.n5.daily.v1'].includes(e.key)))return
- globalThis.N5Daily?.reload()
- try{record=readRecord();undo=[];stats()}catch{volatile=true;$('tips').textContent='进度读取失败，请先导出备份。'}
+ if(e.key!==null&&![key,'biyori.n5.daily.v1'].includes(e.key))return
+ try{record=readRecord();globalThis.N5Daily?.reload();stats()}
+ catch{volatile=true;$('tips').textContent='进度读取失败，请先导出备份。'}
 })
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){stop();return}

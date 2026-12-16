@@ -35,6 +35,8 @@
       if(upperLevels.get(row.id)===row.level)return 'grammar-n32.html?review=due&lesson='+row.id+'#'+row.id+'/practice';
       if(ownLower(row))return 'bunpo.html#studio/'+row.id+'/due';
     }
+    if(row.kind==='word'&&row.level==='N5'&&row.source==='n5-calendar'&&Number.isInteger(row.id)&&catalog.n5[row.id])
+      return 'n5.html?review=due';
     if(row.kind==='word'&&Object.hasOwn(lanes,row.level)&&validWord(row.id,lanes[row.level]))
       return advancedURL(lanes[row.level],'transfer='+row.id);
     return './';
@@ -79,8 +81,20 @@
     }
     return {counts,events,profiles};
   }
+  function n5Due(today){
+    try{
+      const stored=read('biyori.n5.v1');
+      if(!stored||typeof stored!=='object'||Array.isArray(stored))return [];
+      const screened=Object.fromEntries(Object.entries(stored).filter(([id,x])=>
+        String(+id)===id&&Number.isInteger(+id)&&!!catalog.n5[id]&&date(x?.date)&&[1,2].includes(x.s)));
+      const daily=Study.load(read('biyori.n5.daily.v1'));
+      Study.sync(daily,screened,today);
+      return Study.lists(daily,today).due.map(id=>({
+        id,kind:'word',level:'N5',source:'n5-calendar',dueAt:daily.cards[id].due||daily.cards[id].born,lastAt:0}));
+    }catch{return []}
+  }
   function actionable(items,today,upper=upperRecords(today)){
-    return [...items.filter(x=>x.due&&x.kind!=='verb'&&(x.kind!=='word'||Object.hasOwn(lanes,x.level))),...upper.counts]
+    return [...items.filter(x=>x.due&&x.kind!=='verb'&&(x.kind!=='word'||Object.hasOwn(lanes,x.level))),...upper.counts,...n5Due(today)]
       .sort((a,b)=>a.dueAt.localeCompare(b.dueAt)||b.lastAt-a.lastAt||a.id.toString().localeCompare(b.id.toString()));
   }
   // Only canonical IDs, enums and validated suffixes can become navigation.

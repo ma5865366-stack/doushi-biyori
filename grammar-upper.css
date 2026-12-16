@@ -43,3 +43,8 @@ body[data-mode="upper"] #layout{margin-block:clamp(14px,4vw,38px)}
 .gu .gu-options button,.gu .gu-pieces button,.gu .gu-slots button{overflow-wrap:anywhere}
 @media(max-width:520px){#reader.gu{padding:18px}.gu .gu-example{margin-top:10px}.gu .gu-actions .primary{padding-inline:17px}.gu .gu-actions{gap:8px}.gu-audio{gap:8px}.gu .gu-input textarea{font-size:18px}.gu .gu-prompt{margin-top:14px}}
 
+
+.gu .gu-levels{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:4px;margin-top:18px;padding:4px;border-radius:16px;background:var(--soft)}
+.gu .gu-levels button{padding:7px 3px;min-height:44px;font-size:.93rem;font-weight:550;border:1px solid transparent;background:transparent;border-radius:12px}
+.gu .gu-levels button[aria-pressed=true]{background:var(--tint);border-color:var(--accentInk);color:var(--accentInk);font-weight:700}
+.gu .gu-level-note{margin:8px 0 0;line-height:1.65;color:var(--muted)}

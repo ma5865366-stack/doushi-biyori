@@ -32,23 +32,43 @@ globalThis.N5Groups=(()=>{
   if(typeof bindRecognition==='function')bindRecognition({canStart,recognize});
   $('learnGroupLabel').textContent=a?'继续本组':'选组练习';
  }
- // Commit first. A rejected write must leave the displayed question, the
- // retry queue and the notebook on the same attempt, including on the last word.
- function save(next){
-  try{const raw=JSON.stringify(next);localStorage.setItem(storage,raw);savedRaw=raw}
-  catch{
-   const warning='未能保存分组，本次未推进。请腾出浏览器空间后重试。'
-   $(dlg.hidden?'tips':'groupTip').textContent=warning;return false
-  }
-  if(!next.active)window.BiyoriResume?.clear('n5-group');
-  data=next;$('groupTip').textContent='';refreshButton();return true;
+ let writing=false
+ // Commit before moving the displayed queue, including the final answer.
+ // Record/daily/notebook and the group state share the N5 write lock.
+ async function write(build){
+  if(writing)return
+  writing=true
+  const expected=savedRaw
+  try{
+   const result=await BiyoriStudyWrite.transaction(tx=>{
+    if(tx.read(storage)!==expected)throw Error('学习记录已在另一个页面更新。本页没有覆盖，请刷新后继续。')
+    const out=build(tx);if(!out)return
+    if(out.group)tx.set(storage,validate(out.group))
+    return out
+   })
+   if(!result)return
+   if(result.group){
+    const persisted=validate(result.group)
+    savedRaw=JSON.stringify(persisted);data=persisted
+    if(!data.active)window.BiyoriResume?.clear('n5-group')
+    refreshButton()
+   }
+   if(result.records){
+    record=result.records.record;N5Daily.accept(result.records.daily);undo=[];stats()
+   }
+   result.report?.();$('groupTip').textContent=''
+   return result
+  }catch(e){writeNotice(e,$(dlg.hidden?'tips':'groupTip'))}
+  finally{writing=false}
  }
- function restore(raw){
-  const restored=validate(raw);if(dlg.hidden===false)close();
-  if(!save(restored))return false
-  loadFailed=false;refreshButton();return true
+ async function save(next){return !!await write(()=>({group:next}))}
+ function stageRestore(tx,raw){tx.set(storage,validate(raw))}
+ function acceptRestore(){
+  if(dlg.hidden===false)close()
+  try{data=read();loadFailed=false}catch{loadFailed=true}
+  refreshButton()
  }
- function begin(size,seed){
+ async function begin(size,seed){
   if(!sizeOK(size)||data.active||!sameSave())return false;
   const done=new Set(data.done);
   const available=all.filter(i=>!done.has(i)&&i!==seed);
@@ -56,42 +76,68 @@ globalThis.N5Groups=(()=>{
   const ids=[...(word(seed)?[seed]:[]),...available.filter(i=>!state(i)),...available.filter(i=>state(i)===2),...available.filter(i=>state(i)===1)].slice(0,size);
   if(!ids.length)return false;
   const only=word(seed)&&ids.length===1
-  return save({...data,size,active:{ids,cursor:word(seed)&&!only?1:0,phase:only?'meaning':'study',queue:only?ids.slice():[],missed:[]}})
+  return await save({...data,size,active:{ids,cursor:word(seed)&&!only?1:0,phase:only?'meaning':'study',queue:only?ids.slice():[],missed:[]}})
  }
- function beginTest(s,phase){
+ async function beginTest(s,phase){
   const next={...s,phase,queue:Ten.shuffle(s.ids,s.ids[s.cursor])}
-  if(!save({...data,active:next}))return false
-  Object.assign(s,next);return true
+  return await save({...data,active:next})
  }
  function canStart(i){return !loadFailed&&!data.active&&word(i)&&!data.done.includes(i)}
- function recognize(i){
+ async function recognize(i){
   if(!canStart(i))return setup()
-  if(begin(10,i))show()
+  if(await begin(10,i))show()
  }
- function grade(s,ok){
+ function scored(s,ok){
   let next={...s,queue:s.queue.slice(),missed:s.missed.slice()}
   const i=next.queue.shift();
   if(!ok){next.queue.push(i);if(!next.missed.includes(i))next.missed.push(i)}
   if(!next.queue.length){
    next=Ten.advance(next,i)||{...next,phase:'ready'};if(next.phase==='ready')delete next.contextDone;
   }
-  if(!save({...data,active:next}))return false
-  Object.assign(s,next);return true
+  return next
  }
- function complete(){
+ function finalize(tx,a){
+  const records=N5Daily.enrollGroup(tx,a.ids,a.missed)
+  const group={...data,done:[...new Set([...data.done,...a.ids])],active:null}
+  return {group,records,finished:a}
+ }
+ async function complete(){
   const a=data.active;
   if(!a||a.phase!=='ready'||!sameSave())return false;
-  if(!globalThis.N5Daily?.enrollGroup(a.ids,a.missed)){ $('groupTip').textContent='暂时无法保存复习安排，请勿关闭页面，可在「设置」中导出进度。';return false }
-  return save({...data,done:[...new Set([...data.done,...a.ids])],active:null});
+  return !!await write(tx=>finalize(tx,a))
  }
  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- function page(title,html){
+ // The shelf and numbered practice share the page but never own the
+ // keyboard, buttons, or launcher at the same time. Guard queued/synthetic
+ // events as well as hiding the controls, without resetting the shelf.
+ const workspace=dlg.closest('.workspace');
+ const shelf=[...workspace.querySelectorAll('.toolbar,#n5ShelfScope,#stage,.foot,#aside')];
+ function showGroup(open){
+  dlg.hidden=!open;
+  workspace.classList.toggle('group-active',open);
+  for(const el of shelf){
+   el.hidden=open;
+   el.toggleAttribute('inert',open);
+  }
+ }
+ for(const event of ['click','input','change','submit'])workspace.addEventListener(event,e=>{
+  if(dlg.hidden||!shelf.some(el=>el.contains(e.target)))return;
+  if(e.target===$('group'))$('group').value=g;
+  e.preventDefault();e.stopImmediatePropagation();
+ },true);
+ function page(title,html,retryOnly=false){
   stop();shown=null;studyIndex=null;
-  $('groupTitle').textContent=title;$('groupTip').textContent='';
+  const a=retryOnly?null:data.active;
+  $('groupTitle').textContent=a?.pick&&a.phase!=='study'?'第 '+a.pick+' 组'+(title==='练习'?'':' · ')+title:title;
+  $('groupTip').textContent='';
   body.innerHTML=html;
   const opening=dlg.hidden;
-  dlg.hidden=false;$('stage').hidden=true;dlg.closest('.workspace').classList.add('group-active');
-  if(opening||dlg.getBoundingClientRect?.().top<0)dlg.scrollIntoView({block:'start'});
+  $('n5GroupScope').textContent=retryOnly?'N5 · 错题本':!a?'学习小组':
+   a.pick?'学习小组 · 按 '+data.size+' 词分组'+(a.ids.length<data.size?' · 本组 '+a.ids.length+' 词':''):
+   '学习小组 · 本组 '+a.ids.length+' 词';
+  showGroup(true);
+  const top=dlg.getBoundingClientRect().top,header=document.querySelector('header').getBoundingClientRect().bottom;
+  if(opening||top<header)window.scrollBy(0,top-header-8);
  }
  function knownPool(){return all.filter(i=>state(i)===1&&!data.done.includes(i))}
  function setup(){
@@ -103,21 +149,21 @@ globalThis.N5Groups=(()=>{
    GroupPicker.form(data.size,673)+(knownCount?'<button id="tenKnown">用已会词直接练 · '+knownCount+' 词</button>':'')+
    (done?'<button id="groupReview">查看复习任务</button>':''));
   if(done)$('groupReview').onclick=review
-  if(knownCount)$('tenKnown').onclick=()=>{
+  if(knownCount)$('tenKnown').onclick=async()=>{
    if(data.active)return show()
    if(!sameSave())return
    const ids=Ten.shuffle(knownPool()).slice(0,10)
    if(!ids.length)return setup()
-   if(beginTest({ids,cursor:ids.length-1,missed:[]},'meaning'))show()
+   if(await beginTest({ids,cursor:ids.length-1,missed:[]},'meaning'))show()
   };
   // The shelf numbers in N5 are original word IDs + 1. Mix within the
   // selected range so a 40-word group still matches the existing 17 groups.
   GroupPicker.bind({shelf:bank.map((_,i)=>i),done:data.done,label:i=>bank[i][0],scope:()=>+$('group').value,
    arrange(ids){const selected=new Set(ids);return all.filter(i=>selected.has(i))},
-   start(size,pick,ids){
+   async start(size,pick,ids){
     if(data.active)return show()
     if(!sameSave())return
-    const started=pick?save({...data,size,active:{pick,ids,cursor:0,phase:'study',queue:[],missed:[]}}):begin(size)
+    const started=pick?await save({...data,size,active:{pick,ids,cursor:0,phase:'study',queue:[],missed:[]}}):await begin(size)
     if(started)show()
    }
   })
@@ -155,17 +201,17 @@ globalThis.N5Groups=(()=>{
   const switchGroup=$('changeN5Group')
   if(switchGroup){
    switchGroup.hidden=retryOnly||a.phase==='ready'
-   switchGroup.onclick=()=>{
+   switchGroup.onclick=async()=>{
     if(!data.active||retryOnly||!sameSave())return
     if(!confirm('重选分组会结束当前未完成的练习，不能恢复这组的答题位置。已通过的组、错题本和复习记录都会保留。确定重选吗？'))return
-    if(sameSave()&&save({...data,active:null}))setup()
+    if(sameSave()&&await save({...data,active:null}))setup()
    }
   }
   if(a.phase==='ready'){
    page('整组通过','<p>本组 '+a.ids.length+' 词已通过全部练习，其中 '+a.missed.length+' 词是订正后通过。</p><button class="main" id="groupFinish">加入间隔复习</button>');
-   $('groupFinish').onclick=()=>{
-    if(!complete())return;
-    finishScreen(a)
+   $('groupFinish').onclick=async()=>{
+    if(!await complete())return;
+    if(!dlg.hidden)finishScreen(a)
    };
    // Final correct answer is sufficient; the button is an idempotent retry when storage fails.
    $('groupFinish').click();
@@ -176,10 +222,10 @@ globalThis.N5Groups=(()=>{
    page(a.pick?'第 '+a.pick+' 组词卡':'本组词卡',Ten.track('study')+'<p>'+ (a.cursor+1) +' / '+a.ids.length+'　先认读，不计入通过</p><div class="entry tenCard"><div class="term"><div class="kana" lang="ja">'+esc(k)+'</div><h2 lang="ja">'+esc(w)+'</h2><p>'+esc(z)+'</p><button class="speak" id="groupAudio">'+soundIcon+'听读音</button></div>'+art(i)+'</div><p id="groupSentence" class="jp" lang="ja">'+sentenceMarkup(i)+'</p><p id="groupCn" lang="zh-CN" '+(prefs.trans?'':'hidden')+'>'+esc(scenes[i][4])+'</p><div class="row tenCn"><button id="groupTrans" aria-controls="groupCn"></button><button id="tenExample">听例句</button>'+sentenceSpeed()+'</div><div class="row"><button id="groupBack" '+(!a.cursor?'disabled':'')+'>上一词</button><button class="main" id="groupAdvance">'+(a.cursor+1===a.ids.length?'认识，开始选词':'认识，下一词')+'</button></div>');
    studyIndex=i;translate(prefs.trans);$('groupTrans').onclick=()=>setExampleTranslation(!prefs.trans)
    bindSound(i,true,$('tenExample'));$('tenExample').onclick=e=>play(e.currentTarget,clip(i,true),'sentence');
-   function move(delta){
+   async function move(delta){
     if(a!==data.active||!sameSave()||a.cursor+delta<0)return
     const cursor=a.cursor+delta
-    if(cursor===a.ids.length?beginTest(a,'meaning'):save({...data,active:{...a,cursor}}))show()
+    if(cursor===a.ids.length?await beginTest(a,'meaning'):await save({...data,active:{...a,cursor}}))show()
    }
    $('groupBack').onclick=()=>move(-1)
    $('groupAdvance').onclick=()=>move(1)
@@ -187,61 +233,65 @@ globalThis.N5Groups=(()=>{
   }
   const phase=a.phase,i=a.queue[0],[w,k,z,alt]=bank[i],hear=phase==='dictation';
   // Notebook practice never consumes a word or schedules a review in a live group.
-  function record(ok,val){
-   if(!retryOnly&&(a!==data.active||a.phase!==phase||a.queue[0]!==i||!sameSave()||!grade(a,ok)))return false
-   if(ok){
-    globalThis.N5Notebook?.pass(i,phase,phase==='spelling')
-    if(retryOnly){window.BiyoriResume?.clear(token,meta);syncNotebookSpelling(i,phase,val)}
-   }
-   else globalThis.N5Notebook?.wrong(i,val,phase);
-   return true
+  async function gradeAttempt(ok,val){
+   if(dlg.hidden||!retryOnly&&(a!==data.active||a.phase!==phase||a.queue[0]!==i||!sameSave()))return
+   const grade=await write(tx=>{
+    const report=N5Notebook.stage(tx,i,phase,ok,val,phase==='spelling')
+    if(retryOnly)return {report}
+    const next=scored(a,ok)
+    return next.phase==='ready'?{...finalize(tx,next),report}:{group:{...data,active:next},report}
+   })
+   if(!grade)return
+   if(retryOnly&&ok){window.BiyoriResume?.clear(token,meta);syncNotebookSpelling(i,phase,val)}
+   return grade
   }
-  const retryNext=ok=>ok?()=>{close();globalThis.N5Notebook.open()}:()=>retry(i,phase)
+ const retryNext=ok=>ok?()=>{close();globalThis.N5Notebook.open()}:()=>retry(i,phase)
   const retryLabel=ok=>ok?'返回错题本':'再试一次'
   if(Ten.choice(phase)){
    const item=Ten.question(a,all,n=>bank[n])
-   page(retryOnly?'错题复练':'分组练习',item.html)
-   let finished=false
-   item.bind((ok,val)=>{
-    if(!record(ok,val))return
+   page(retryOnly?'错题复练':a.pick?'练习':'分组练习',item.html,retryOnly)
+   let result
+   item.bind(async (ok,val)=>{
+    result=await gradeAttempt(ok,val)
+    if(!result)return
     stop()
-    if(retryOnly){
-     const target=$('tenResult')
-     queueMicrotask(()=>{if(target.isConnected&&target===$('tenResult'))$('groupAfter').onclick=retryNext(ok)})
-     return {error:'还没答对，可以再试一次。',done:'<button class="main" id="groupAfter">'+retryLabel(ok)+'</button>'}
-    }
-    // Do not make credit depend on manually advancing past the final feedback.
-    if(a.phase==='ready')finished=complete()
-    return {phase:a.phase}
-   },()=>finished?finishScreen(a):show(),b=>play(b,clip(i)),b=>play(b,clip(i,true),'sentence'))
+    if(retryOnly)return {error:'还没答对，可以再试一次。',
+     done:'<button class="main" id="groupAfter">'+retryLabel(ok)+'</button>',after:retryNext(ok)}
+    return {phase:result.finished?'ready':data.active.phase}
+   },()=>result?.finished?finishScreen(result.finished):show(),b=>play(b,clip(i)),b=>play(b,clip(i,true),'sentence'))
    return
   }
-  page((retryOnly?'错题复练 · ':'')+Ten.names[phase],Ten.track(phase)+(retryOnly?'':'<p>本组 '+a.ids.length+' 词 · 本轮还剩 '+a.queue.length+' 词</p>')+(!hear?'<div class="clue"><h3>'+esc(z)+'</h3>'+(phase==='spelling'?Ten.hint(k):'')+'</div>':'<p>听读音写日语，同音词请用假名。</p><button id="groupAudio">播放单词</button>')+'<form id="groupForm"><input id="groupInput" lang="ja" aria-label="本组答案" placeholder="输入假名或日语写法" maxlength="100" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off"><button id="groupCheck" class="main">检查</button></form><button id="groupForget">想不起来</button><div id="groupFeedback" role="status" aria-live="polite"></div>');
+  page((retryOnly?'错题复练 · ':'')+Ten.names[phase],Ten.track(phase)+(retryOnly?'':'<p>本组 '+a.ids.length+' 词 · 本轮还剩 '+a.queue.length+' 词</p>')+(!hear?'<div class="clue"><h3>'+esc(z)+'</h3>'+(phase==='spelling'?Ten.hint(k):'')+'</div>':'<p>听读音写日语，同音词请用假名。</p><button id="groupAudio">播放单词</button>')+'<form id="groupForm"><input id="groupInput" lang="ja" aria-label="本组答案" placeholder="输入假名或日语写法" maxlength="100" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off"><button id="groupCheck" class="main">检查</button></form><button id="groupForget">想不起来</button><div id="groupFeedback" role="status" aria-live="polite"></div>',retryOnly);
   let heard=false;
   if(hear){
    const b=$('groupAudio');
    b.onclick=()=>play(b,clip(i),'word',()=>{heard=true});
-   if(!retryOnly)Ten.defer(a,next=>{if(a===data.active&&sameSave()&&save({...data,active:next}))show()});
+   if(!retryOnly)Ten.defer(a,async next=>{if(a===data.active&&sameSave()&&await save({...data,active:next}))show()});
    if(prefs.autoWord)b.onclick();
   }
   const el=$('groupInput');shown=el;
   const drop=window.BiyoriResume?.bind(el,token,meta,[a.pick,a.ids,phase,i,a.queue.length,retryOnly],100);
-  function answer(forgot=false,auto=false){
+  async function answer(forgot=false,auto=false){
    if(shown!==el||el.readOnly||Spelling.busy(el))return;
    const val=el.value,fb=$('groupFeedback');
    if(hear&&!heard){fb.textContent='还没播完读音，不记错。请播放后再作答。';return}
    if(!forgot&&!Spelling.kana(val)){fb.textContent='请先输入答案。';return}
    const ok=!forgot&&n5Accepts(w,val,k,hear?null:alt);
-   if(!record(ok,forgot?'':val))return;
-   drop?.();$('groupDefer')?.remove();
-   if(a.phase==='ready'&&!auto)return show();
+   const result=await gradeAttempt(ok,forgot?'':val)
+   if(!result)return
+   drop?.()
+   if(shown!==el||!el.isConnected)return
+   $('groupDefer')?.remove()
+   const next=result.finished?'ready':(data.active?.phase||phase)
+   if(result.finished&&!auto)return finishScreen(result.finished)
+
    stop();el.readOnly=true;el.className=ok?'ok':'wrong';$('groupCheck').hidden=$('groupForget').hidden=true;
    fb.className=ok?'ok':'wrong';
    const typed=Spelling.kana(val),detail=!ok&&!forgot&&/^[ぁ-ゖ一-龯々ー]+$/.test(typed)?errorHint(typed,/[一-龯々]/.test(typed)?w:Spelling.kana(k)):'';
-   fb.innerHTML=Ten.feedback(ok,ok?'通过':retryOnly?'还没答对，可以再试一次。':'已记入错题本，稍后再考这词。')+detail+'<p lang="ja">'+esc(w)+'（'+esc(k+(alt?(hear?'；另读 '+alt+'，本题按录音判定':' / '+alt):''))+'） · '+esc(z)+'</p><div class="row"><button id="groupReplay">听单词</button><button id="groupReplayScene">听完整例句</button><button class="main" id="groupAfter">'+(retryOnly?retryLabel(ok):a.phase==='ready'?'查看结果':a.phase!==phase?'开始'+Ten.names[a.phase]:'下一题')+'</button></div>';
+   fb.innerHTML=Ten.feedback(ok,ok?'通过':retryOnly?'还没答对，可以再试一次。':'已记入错题本，稍后再考这词。')+detail+'<p lang="ja">'+esc(w)+'（'+esc(k+(alt?(hear?'；另读 '+alt+'，本题按录音判定':' / '+alt):''))+'） · '+esc(z)+'</p><div class="row"><button id="groupReplay">听单词</button><button id="groupReplayScene">听完整例句</button><button class="main" id="groupAfter">'+(retryOnly?retryLabel(ok):result.finished?'查看结果':next!==phase?'开始'+Ten.names[next]:'下一题')+'</button></div>';
    $('groupReplay').onclick=e=>play(e.currentTarget,clip(i))
    $('groupReplayScene').onclick=e=>play(e.currentTarget,clip(i,true),'sentence')
-   $('groupAfter').onclick=retryOnly?retryNext(ok):()=>{show();if(shown)shown.focus({preventScroll:true})};$('groupAfter').focus({preventScroll:true});
+   $('groupAfter').onclick=retryOnly?retryNext(ok):()=>{if(result.finished)finishScreen(result.finished);else show();if(shown)shown.focus({preventScroll:true})};$('groupAfter').focus({preventScroll:true});
    if(ok&&prefs.auto&&!retryOnly)Spelling.proceed($('groupAfter'),()=>prefs.auto&&!dlg.hidden&&!$('prefs').open&&!fb.querySelector('.speaking'))
    else fb.scrollIntoView?.({block:'nearest'})
   }
@@ -251,9 +301,12 @@ globalThis.N5Groups=(()=>{
  }
  $('learnGroup').onclick=setup;
  $('openN5Notebook').onclick=()=>{stop();globalThis.N5Notebook.open()};
- function close(){shown=null;stop();dlg.hidden=true;$('stage').hidden=false;dlg.closest('.workspace').classList.remove('group-active');$('learnGroup').focus({preventScroll:true})}
- $('closeGroup').onclick=close;
- window.addEventListener('storage',e=>{if(e.key===storage&&dlg.hidden){try{data=read();loadFailed=false;refreshButton()}catch{loadFailed=true}}});
+ function close(){shown=null;stop();showGroup(false);$('learnGroup').focus({preventScroll:true})}
+ $('closeGroup').onclick=()=>{
+  close();
+  if(word(id))window.BiyoriResume?.mark('n5-card',{id});
+ };
+ window.addEventListener('storage',e=>{if((e.key===storage||e.key===null)&&dlg.hidden){try{data=read();loadFailed=false;refreshButton()}catch{loadFailed=true}}});
  refreshButton();
 
  if(!loadFailed&&window.BiyoriResume?.requested('n5-group')&&data.active)show();
@@ -261,5 +314,5 @@ globalThis.N5Groups=(()=>{
   const pos=window.BiyoriResume.current('n5-retry');
   if(pos&&globalThis.N5Notebook?.snapshot()?.[pos.id]?.[pos.phase]?.correctedAt===null)retry(pos.id,pos.phase);
  }
- return {snapshot:()=>JSON.parse(JSON.stringify(data)),validate,restore,canStart,recognize,retry,close,syncStudy};
+ return {snapshot:()=>JSON.parse(JSON.stringify(data)),validate,stageRestore,acceptRestore,canStart,recognize,retry,close,syncStudy};
 })();

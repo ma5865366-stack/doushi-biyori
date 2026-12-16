@@ -17,7 +17,7 @@
     showProgress('words',n.passed,n.wordTotal,'已通过');
     showProgress('grammar',n.marked,n.grammarTotal,'已自评');
     $('scope').textContent='本站学习进度，不是考试预测。'+n.pending+' 个待核定词不参与判分，语法自评不等于稳定掌握。';
-    $('examples').replaceChildren();$('retry').hidden=true;
+    $('examples').replaceChildren();$('retry').hidden=true;$('retry-n5').hidden=true;
     let data;
     try{data=day.timeline()}
     catch{
@@ -60,10 +60,12 @@
     const delta=count-before.independent.length;
     $('comparison').textContent=!before.attempts?'还没有昨天的作答记录。':!now.attempts?'昨天独立答对 '+before.independent.length+' 项。':
       '昨天独立答对 '+before.independent.length+' 项，今天'+(delta===0?'与昨天持平。':(delta>0?'多 ':'少 ')+Math.abs(delta)+' 项。');
+    const n5=due.filter(x=>x.source==='n5-calendar'),other=due.find(x=>x.source!=='n5-calendar');
+    if(n5.length){$('retry-n5').href=day.dueURL(n5[0]);$('retry-n5').textContent='N5 间隔复习 · '+n5.length+' 词 ›';$('retry-n5').hidden=false}
     const notes=[data.pendingCount?'待订正 '+data.pendingCount+' 题':'',now.corrected?'原题订正 '+now.corrected+' 题':'',due.length?'到期复习 '+due.length+' 项':'',
       deferredCount?deferredCount+' 项留到明天再练':''].filter(Boolean);
-    $('review').textContent=notes.join(' · ')||'语法与进阶词汇暂无到期复习。';
-    if(due.length){$('retry').href=day.dueURL(due[0]);$('retry').textContent=due[0].kind==='grammar'?'换个场景复习 ›':'再练一题 ›';$('retry').hidden=false}
+    $('review').textContent=notes.join(' · ')||'暂无到期复习。';
+    if(other){$('retry').href=day.dueURL(other);$('retry').textContent=other.kind==='grammar'?'换个场景复习 ›':'再练一题 ›';$('retry').hidden=false}
   }
   if(!ev||!day){
     $('metric').textContent='小结组件没有完整加载。';
@@ -116,7 +118,7 @@
   window.addEventListener('biyori:upper-merged',paint);
   window.addEventListener('biyori:merged',paint);
   window.addEventListener('storage',e=>{
-    if(e.key===null||e.key==='biyori.union.1'||e.key==='biyori.advanced.v1'||e.key==='doushi-biyori:grammar-n32:standalone:1'||e.key?.startsWith('biyori.evidence.v1.')||e.key?.startsWith('biyori.grammar.upper.v1.')||e.key?.startsWith('biyori.grammar.defer.v1.'))paint();
+    if(e.key===null||e.key==='biyori.union.1'||e.key==='biyori.n5.v1'||e.key==='biyori.n5.daily.v1'||e.key==='biyori.advanced.v1'||e.key==='doushi-biyori:grammar-n32:standalone:1'||e.key?.startsWith('biyori.evidence.v1.')||e.key?.startsWith('biyori.grammar.upper.v1.')||e.key?.startsWith('biyori.grammar.defer.v1.'))paint();
   });
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint()});
   paint();

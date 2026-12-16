@@ -69,12 +69,13 @@ const Ten=(()=>{
   function bind(grade,advance,playWord,playScene){
    const buttons=opts.map((_,n)=>$('tenOpt'+n)),skip=$('tenSkip'),result=$('tenResult')
    let locked=false
-   function choose(i){
+   async function choose(i){
     if(locked||skip.isConnected===false)return
     const ok=i===id,forgot=i===undefined
     locked=true
-    const state=grade(ok,forgot?'':label(i),forgot)
-    if(!state){locked=false;return}
+    const attempt=grade(ok,forgot?'':label(i),forgot)
+    const state=attempt?.then?await attempt:attempt
+    if(!state||!skip.isConnected){locked=false;return}
     const {phase,done}=state
     buttons.forEach((b,n)=>{
      b.disabled=true
@@ -89,7 +90,7 @@ const Ten=(()=>{
      (done||'<button class="main" id="groupAfter">'+(phase==='ready'?'完成本组':phase===p?'下一题':'开始'+names[phase])+'</button>')
     $('tenWord').onclick=e=>playWord(e.currentTarget)
     if(s)$('tenScene').onclick=e=>playScene(e.currentTarget)
-    if(!done){$('groupAfter').onclick=advance;$('groupAfter').focus({preventScroll:true})}
+    if(!done||state.after){$('groupAfter').onclick=state.after||advance;$('groupAfter').focus({preventScroll:true})}
     result.scrollIntoView?.({block:'nearest'})
    }
    buttons.forEach((btn,n)=>btn.onclick=()=>choose(opts[n]))

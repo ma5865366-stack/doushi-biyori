@@ -29,6 +29,21 @@
   if(rest.length!==saved.length)update(rest);
  }
  const requested=kind=>new URLSearchParams(location.search).get('resume')===kind;
+ // Same-tab reloads need the exact exercise before the first render. This
+ // local view marker is not part of the transferable launcher history.
+ const pinKey=kind=>'biyori.resume.tab.v1.'+kind,tabKinds=['n4-spell','adv'];
+ function pin(kind,meta){
+  if(!tabKinds.includes(kind))return;
+  try{sessionStorage.setItem(pinKey(kind),JSON.stringify({path:location.pathname+location.search+location.hash,meta}));}catch{}
+ }
+ function unpin(kind){try{if(tabKinds.includes(kind))sessionStorage.removeItem(pinKey(kind))}catch{}}
+ function pinned(kind){
+  if(!tabKinds.includes(kind)||performance.getEntriesByType('navigation')[0]?.type!=='reload')return;
+  try{
+   const x=JSON.parse(sessionStorage.getItem(pinKey(kind)));
+   if(x?.path===location.pathname+location.search+location.hash)return x.meta;
+  }catch{}
+ }
  // Never mix two exercises, two attempts of the same word, or two independent
  // tabs' drafts. Local typed text has no grading side effect and isn't exported.
  const bindings=new WeakMap();
@@ -172,5 +187,5 @@
   if(requested('legacy')&&current('legacy'))window.resumeLegacy?.();
   if(requested('alt')&&current('alt'))window.resumeUpperAlt?.();
  }),{once:true});
- window.BiyoriResume=Object.freeze({key:KEY,mark,clear,current,requested,bind,target});
+ window.BiyoriResume=Object.freeze({key:KEY,mark,clear,current,requested,bind,target,pin,pinned,unpin});
 })();

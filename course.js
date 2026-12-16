@@ -286,12 +286,16 @@ const SceneSingle=(()=>{
    if(C.clean(chips.join(''))===C.clean(c.ja))chips.push(chips.shift())
    prompt=esc(window.BiyoriGrammarOrder?.prompt(c)||'请按照原句顺序排列')+intro+'<div id="picked" class="jp"></div>'
   }else if(i===6){
-   ans=c.zh
-   prompt='<p>读日语，选出最贴切的中文。</p>'+sentence(c)
-   const pool=C.shuffle(bank(a).filter(v=>v.key!==c.key),c.key+'-alt').slice(0,3)
-   choices=C.shuffle([c,...pool],c.key+'-read').map(x=>[x.zh,''])
+   const contrast=window.BiyoriGrammarContrast?.question(a,c,seed)
+   ans=contrast?.answer||c.zh
+   prompt='<p>'+esc(contrast?.title||'读日语，选出最贴切的中文。')+'</p>'+sentence(c)
+   if(contrast)choices=contrast.choices.map(x=>[x,''])
+   else{
+    const pool=C.shuffle(bank(a).filter(v=>v.key!==c.key),c.key+'-alt').slice(0,3)
+    choices=C.shuffle([c,...pool],c.key+'-read').map(x=>[x.zh,''])
+   }
   }else{
-   const m=C.mixed(c,bank(a));ans=m.answer
+   const m=window.BiyoriGrammarContrast?.mixed(a,c,bank(a))||C.mixed(c,bank(a));ans=m.answer
    prompt='<p>'+esc(m.title)+'</p>'+(m.kind==='translate'?sentence(c):
     '<div lang="ja">'+esc(m.head??C.gap(c).head)+'<mark>'+esc(m.wrong||'　')+'</mark>'+esc(m.tail??C.gap(c).tail)+'</div>'+intro)
    choices=m.choices.map(x=>[x,''])
@@ -359,9 +363,10 @@ const SceneSingle=(()=>{
    $('feedback').textContent=v==='empty'?'请先输入答案。':'请用日语写出完整句子。';return
   }
   const ok=check?null:v==='ok',d=today(),independent=ok===true&&fresh&&!hint
-  const type=mode==='排序'?'语序':['识别','阅读','辨析'].includes(mode)?'辨义':
+  const readingNote=v==='wrong'&&mode==='造句'&&C.readingIssue?.(c,norm(val))
+  const type=readingNote?'拼写':mode==='排序'?'语序':['识别','阅读','辨析'].includes(mode)?'辨义':
    C.isParticle(c.answer)?'助词':mode==='接续'?'接续':mode==='造句'?'造句':'拼写'
-  const why=ok?'回答正确':v==='translation'?'意思相近，但目标句型不同。保留待核对，不计错。':
+  const why=readingNote?readingNote:ok?'回答正确':v==='translation'?'意思相近，但目标句型不同。保留待核对，不计错。':
    check?'与参考不同，已保留待核对，不计错。':mode==='排序'?'对照语序：'+c.chunks.join(' → '):a.rule+'。'+(c.note||a.note)
   const event={source:'legacy',level:level(a),id,mode:mode==='阅读'?'日译中':mode,exerciseId:c.key,
    result:ok===true?'correct':ok===false?'incorrect':'self',ok,fresh,hint,repeat:!fresh,revealed:check,independent,errorType:ok===false?type:''}
@@ -650,6 +655,7 @@ function spell(id,kind){
  hook()
  const el=$('answer'),question=q,meta={id,phase:kind}
  window.BiyoriResume?.mark('n4-spell',meta)
+ window.BiyoriResume?.pin('n4-spell',meta)
  question.drop=window.BiyoriResume?.bind(el,'n4-spell',meta,[id,kind,db.log.length],100)
  if(hear)speak(k,id,false,false,false,()=>{question.heard=true})
  Spelling.watch($('form'),'#answer',()=>{
@@ -673,6 +679,7 @@ function scoreV(val){
  log.push({id,phase,mode:'词汇',type:'词汇',err:ok?null:id,raw:m,val,ans:k,d,time:Date.now(),wordId:q.wordId,ok,why:ok?'读音正确':'读音应为 '+k})
  if(!save({...db,v:{...db.v,[id]:x},log}))return
  q.drop?.()
+ window.BiyoriResume?.unpin('n4-spell')
  if(ok)window.BiyoriResume?.clear('n4-spell',{id,phase:q.kind})
  q.done=true;$('answer').disabled=true;$('form').hidden=true
  if(isN4){
@@ -849,7 +856,16 @@ function combine(p,old){
   else if(i===4||i===5){
    backupRatings(a,b)
    for(let f of i===4?['stars']:['star','miss'])a[f]=join(a[f],b[f])
-   if(i===4)a.mistakes=Array.from(new Map([...a.mistakes,...b.mistakes].map(m=>[JSON.stringify(m),m])).values())
+   if(i===4){
+    const key=x=>[x.id,x.mode,x.f].join('_'),local=a.resolvedMistakes||{},other=b.resolvedMistakes||{};
+    const covers=(q,m)=>Number.isSafeInteger(q.missAt)&&m?.missAt===q.missAt&&Number.isSafeInteger(m.at)&&m.at>q.missAt;
+    const misses=new Map(a.mistakes.filter(q=>!covers(q,other[key(q)])).map(q=>[key(q),q]));
+    for(const q of b.mistakes)if(!covers(q,local[key(q)])&&!misses.has(key(q)))misses.set(key(q),q);
+    a.mistakes=[...misses.values()];
+    const ledger={...local};
+    for(const [id,t] of Object.entries(other))if(!ledger[id]||t.at>ledger[id].at)ledger[id]=t;
+    if(Object.keys(ledger).length)a.resolvedMistakes=ledger;
+   }
   }else if(k===n32Backup){
    for(const field of ['marks','last','drills'])for(const [id,entry] of Object.entries(b[field])){
     if(!Object.hasOwn(a[field],id)||a[field][id].at<entry.at)a[field][id]=entry
@@ -868,7 +884,7 @@ function combine(p,old){
  return Object.keys(out.data).length?validate(out):out
 }
 let pending
-function restore(merge){
+async function restore(merge){
  if(!pending)return
  let p,old,changes
  try{
@@ -877,15 +893,18 @@ function restore(merge){
  }catch{return alert('备份无法恢复。原来的学习记录没有更改。')}
  if(!changes.length){$('preview').textContent='没有需要更新的学习记录。';return}
  if(!confirm(merge?'合并学习记录？冲突优先本机，语法掌握状态优先最近一次。建议先关闭其他学习标签页。':'用备份替换其中有数据的模块？备份没有数据的模块不变。建议先关闭其他学习标签页。'))return
+ let committed
+ try{committed=await BiyoriStudyWrite.run(()=>{
  const applied=[]
  try{
   // Detect changes even if another tab saved while confirmation was open.
-  if(changes.some(k=>localStorage.getItem(k)!==old.data[k]))return alert('另一个页面刚更新了学习记录。没有覆盖，请刷新后重试。')
+  if(changes.some(k=>localStorage.getItem(k)!==old.data[k]))return '另一个页面刚更新了学习记录。没有覆盖，请刷新后重试。'
   // Shrink first; if a later write hits quota, rollback in reverse order.
   changes.sort((a,b)=>(p.data[a].length-(old.data[a]?.length||0))-(p.data[b].length-(old.data[b]?.length||0)))
   for(const k of changes){
    if(localStorage.getItem(k)!==old.data[k])throw Error('stale')
    localStorage.setItem(k,p.data[k]);applied.push(k)
+   if(localStorage.getItem(k)!==p.data[k])throw Error('stale')
   }
  }catch{
   let rolledBack=true
@@ -894,8 +913,11 @@ function restore(merge){
    if(old.data[k]===null)localStorage.removeItem(k)
    else localStorage.setItem(k,old.data[k])
   }catch{rolledBack=false}
-  return alert(rolledBack?'没有完成恢复，先前进度仍保留。请检查存储空间、关闭其他学习标签页后重试。':'恢复未完成，部分记录可能已改变。请保留原备份，关闭其他学习标签页后再试。')
+  return rolledBack?'没有完成恢复，先前进度仍保留。请检查存储空间、关闭其他学习标签页后重试。':'恢复未完成，部分记录可能已改变。请保留原备份，关闭其他学习标签页后再试。'
  }
+ return true
+ })}catch{return alert('无法安全访问学习记录，没有执行恢复。')}
+ if(committed!==true)return alert(committed)
  location.reload()
 }
 function plan(){
@@ -910,6 +932,7 @@ function contrasts(){
 }
 app.addEventListener('click',ev=>{let a=ev.target.closest('a');if(a?.hash&&a.hash===location.hash){ev.preventDefault();route()}})
 function route(){
+ window.BiyoriResume?.unpin('n4-spell')
  stop();round=null;q=null
  let parts
  try{parts=decodeURIComponent(location.hash.slice(1)).split('/')}catch{parts=['map']}
@@ -921,6 +944,7 @@ function route(){
   if(active)a.setAttribute('aria-current','location')
   else a.removeAttribute('aria-current')
  }
+ if(n4RouteOnBoot){const x=n4RouteOnBoot;n4RouteOnBoot=null;return spell(x.id,x.phase)}
  if(tab==='studio'&&Object.hasOwn(by,id))GrammarStudio.open(id,i)
  else if(tab==='learn'&&Object.hasOwn(by,id))learn(by[id])
  else if(tab==='word'&&Object.hasOwn(wordBank,id))word(id)
@@ -946,7 +970,7 @@ async function copy(l){
  let t='请批改日语，区分词汇、助词、变形与语义。\n题目　'+l.raw+'\n我的回答　'+l.val+'\n参考　'+l.ans
  try{await navigator.clipboard.writeText(t);$('copytext').textContent='已复制'}catch{$('copytext').innerHTML='<textarea readonly>'+esc(t)+'</textarea>'}
 }
-app.onclick=ev=>{
+app.onclick=async ev=>{
  let el=ev.target.closest('button');if(!el)return
  let [a,id,i]=el.dataset.act?.split(' ')||[]
  switch(a){
@@ -1002,8 +1026,10 @@ app.onclick=ev=>{
  if(!currentUnion())return alert(staleUnion)
  let s={...db.s,date:$('exam').value,goal:$('goal').value,gap:$('gap').value.split(/[,，]/).map(Number)}
  for(let k in fields)s[k]=+$(k).value
- validSettings(s);let p=Study.load(read(n5,null));p.goal=+$('nfive').value;check(Study.goal(p.goal));localStorage.setItem(n5,JSON.stringify(p));p5=p;if(save({...db,s}))location.hash='today'
- }catch{alert('请检查目标、词量、比例和五个递增的复习间隔。')}break
+ validSettings(s);let goal=+$('nfive').value;check(Study.goal(goal));
+ p5=await BiyoriStudyWrite.transaction(tx=>{const p=Study.load(JSON.parse(tx.read(n5)??'null'));p.goal=goal;tx.set(n5,p);return p})
+ if(save({...db,s}))location.hash='today'
+ }catch(e){alert(e.message==='数据格式不符'?'请检查目标、词量、比例和五个递增的复习间隔。':'无法保存计划，请检查浏览器存储后重试。')}break
  case 'export':{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(snapshot())],{type:'application/json'}));a.download='動詞日和-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);break}
  case 'merge':return restore(true)
  case 'restore':return restore(false)
@@ -1011,12 +1037,18 @@ app.onclick=ev=>{
 }
 if(db.order?.length===637&&new Set(db.order).size===637&&db.order.every(id=>order.includes(id)))order.splice(0,637,...db.order)
 window.addEventListener('hashchange',route);window.addEventListener('pagehide',stop)
-route()
-if(window.BiyoriResume?.requested('n4-spell')){
- const x=BiyoriResume.current('n4-spell')
- if(x&&Object.hasOwn(wordBank,x.id)&&(['manual','dictate'].includes(x.phase)||
-   x.phase==='due'&&vlist().due.includes(x.id)&&stats().remain&&!db.n4Group?.ids.includes(x.id)))spell(x.id,x.phase)
+let n4RouteOnBoot=null;
+const reloadN4Spelling=window.BiyoriResume?.pinned('n4-spell');
+const n4Spell=window.BiyoriResume?.requested('n4-spell')?BiyoriResume.current('n4-spell'):reloadN4Spelling;
+if(n4Spell&&typeof n4Spell.id==='string'&&Object.hasOwn(wordBank,n4Spell.id)&&(
+ ['manual','dictate'].includes(n4Spell.phase)||
+ n4Spell.phase==='new'&&n4Spell.id.startsWith('b')&&canStudyN4(n4Spell.id)&&vlist().count<db.s.newV||
+ n4Spell.phase==='due'&&vlist().due.includes(n4Spell.id)&&stats().remain&&!db.n4Group?.ids.includes(n4Spell.id)
+)){
+ // A direct refresh of an open prompt never paints the answer card first.
+ n4RouteOnBoot=n4Spell;
 }
+route();
 if(window.BiyoriResume?.requested('n4-retry')){
  const x=BiyoriResume.current('n4-retry')
  if(x)N4Groups.retry(db.log.slice().reverse().find(l=>l.err===x.id&&l.phase===x.phase&&!l.fixed))

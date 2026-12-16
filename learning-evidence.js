@@ -154,11 +154,17 @@
   function summarize(events,today=ymd()){
     if(!events?.length)return null;
     const last=events.at(-1),grammar=last.kind==='grammar',seen=new Set(),pending=new Map(),independentDays=new Set(),independentModes=new Set(),recentIds=[];
-    let stage=0,dueAt='',skill=0,lastErrorType='',lastIndependent='',lastFailure='',lastAttempt=null,anchor='',lastWeak='';
+    let stage=0,dueAt='',skill=0,lastErrorType='',lastIndependent='',lastFailure='',lastAttempt=null,anchor='',lastWeak='',focusMode='',focusExerciseId='';
     let firstCorrect=0,assisted=0,corrections=0,repeats=0,novelCorrect=0,errors=0,attempts=0;
     // 1/3/7/14/30 are checkpoints from the last difficult day, not
     // successive gaps (which would postpone the last test until day 55).
     function restart(day){anchor=day;stage=1;dueAt=plus(day,1)}
+    function focus(e){
+      if(!grammar)return;
+      // A later correct bonus cannot overwrite a writing skill just
+      // practised with assistance. Keep the next-day mode and prompt.
+      focusMode=e.mode;focusExerciseId=e.exerciseId;
+    }
     function advance(day){
       if(!stage||!anchor){restart(day);return}
       if(day<dueAt)return;
@@ -181,10 +187,11 @@
         attempts++;if(result==='incorrect')errors++;
         pending.set(k,e);lastFailure=day;lastWeak=day;lastErrorType=e.errorType||'';lastAttempt=e;
         independentDays.clear();independentModes.clear();lastIndependent='';skill=1;
-        if(grammar)restart(day);else{stage=0;dueAt=day}
+        if(grammar){focus(e);restart(day)}else{stage=0;dueAt=day}
         continue;
       }
-      if(result!=='correct')continue; // A natural alternative awaiting review is neutral.
+      if(result==='reveal'&&grammar){focus(e);lastWeak=day;restart(day);continue}
+      if(result!=='correct')continue; // An explicitly pending alternative is neutral.
       attempts++;
       const helped=e.hint||e.revealed;
       if(pending.has(k)){
@@ -197,7 +204,7 @@
       lastAttempt=e;
       if(helped){
         assisted++;
-        if(grammar){lastWeak=day;restart(day)}
+        if(grammar){lastWeak=day;focus(e);restart(day)}
         else if(!pending.size&&dueAt&&dueAt<=day){stage=1;dueAt=plus(day,1)}
         continue;
       }
@@ -230,7 +237,7 @@
     const current=unresolved.at(-1)||lastAttempt||last;
     return {id:last.id,kind:last.kind,level:last.level,day:last.day,lastAt:last.at,
       stage,dueAt,due:!!dueAt&&dueAt<=today,needsCorrection:!!pending.size,mastery:stages[pending.size?5:skill],
-      lastExerciseId:current.exerciseId,lastMode:current.mode,lastReviewMode:lastAttempt?.mode,lastErrorType,recentIds,
+      lastExerciseId:current.exerciseId,lastMode:current.mode,lastReviewMode:lastAttempt?.mode,focusMode,focusExerciseId,lastErrorType,recentIds,
       lastFailure,unresolved,independentDays:independentDays.size,firstCorrect,assisted,corrections,repeats,novelCorrect,errors,attempts};
   }
   function get(kind,level,id){

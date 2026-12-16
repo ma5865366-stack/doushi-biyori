@@ -1,7 +1,16 @@
 const {list,lex,sets}=lessons,by=Object.fromEntries(list.map(a=>[a.id,a])),{key,n5,read,stats,mix,today}=Linker
 const indexes={},wordBank={},lookup={},order=mix(637).map(i=>'b'+i)
 for(const [prefix,data] of [['a',bank],['b',four]])data.forEach(([w,k,m],i)=>{let id=prefix+i;wordBank[id]=[w,k,m];(lookup[w]??=[]).push(id)})
-const kana=s=>s.normalize('NFKC').replace(/[ァ-ヶ]/g,x=>String.fromCharCode(x.charCodeAt(0)-96)).replace(/[\s、。！？!?，,.]/g,'')
+const kana=s=>s.normalize('NFKC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96))
+ .replace(/\d+(?:[.,]\d+)*/g,n=>/^[1-9]\d{0,2}(?:,\d{3})+$/.test(n)?n.replace(/,/g,''):n)
+ .replace(/[\s、。！？!?，,.]+/g,(mark,i,t)=>{
+  if(!/\d/.test(t[i+mark.length]||''))return '';
+  const before=t[i-1]||'';
+  if(/\d/.test(before))return mark;
+  // Match the grammar context grader: 日,2人 is a clause comma, not a number.
+  if(mark.trim()===','&&/[\p{L}々]/u.test(before))return '';
+  return /[.,]$/.test(mark)?mark:'';
+ })
 const split=s=>s.split(' ')
 function ref(w){
  const [k,m]=lex[w],ids=lookup[w]||[],id=ids.find(i=>kana(wordBank[i][1])===kana(k))||(!['開く','十分'].includes(w)&&ids[0])||'w'+w

@@ -14,15 +14,25 @@ const Spelling=(()=>{
  // spellings. Dictation callers omit the word's alternate pronunciation.
  const n5Aliases=new Map(Object.entries({
   '入口':['入り口'],'子供':['子ども'],'男の子':['男のこ','おとこの子'],'女の子':['女のこ','おんなの子'],'ご飯':['ごはん','御飯'],
-  '友達':['友だち'],
+  '友達':['友だち'],'みんな':['皆'],
   'あさって':['明後日'],'いろいろ':['色々'],'おいしい':['美味しい'],'かばん':['鞄'],'かわいい':['可愛い'],
   'きれい':['綺麗'],'ください':['下さい'],'たばこ':['煙草'],'できる':['出来る'],'はがき':['葉書'],
   '時々':['時どき'],'分かる':['判る','解る'],'まずい':['不味い'],
   '朝ご飯':['朝ごはん','あさご飯'],'昼ご飯':['昼ごはん','ひるご飯'],'晩ご飯':['晩ごはん','ばんご飯'],'夕飯':['夕はん','ゆう飯'],
   '食べ物':['食べもの','たべ物'],'飲み物':['飲みもの','のみ物'],'買い物':['買いもの','かい物'],
-  'お手洗い':['お手あらい','おて洗い']
+  'お手洗い':['お手あらい','おて洗い'],'出かける':['出掛ける']
  }))
- function acceptsN5(w,val,k,alt){return accepts(w,val,k,alt,...(n5Aliases.get(w)||[]))}
+ // These are alternate readings of the specific vocabulary card, not
+ // aliases for its audio. The shared course passes null for dictation.
+ const n5WrittenReadings=new Map([
+  ['明日:あした',['みょうにち']],
+  ['昨日:きのう',['さくじつ']],
+  ['二十歳:はたち',['にじゅっさい','にじっさい']]
+ ])
+ function acceptsN5(w,val,k,alt){
+  const additional=alt===null||typeof k!=='string'?[]:n5WrittenReadings.get(w+':'+kana(k))||[]
+  return accepts(w,val,k,alt,...(n5Aliases.get(w)||[]),...additional)
+ }
  function n5AliasPrefix(w,prefix){return (n5Aliases.get(w)||[]).some(form=>kana(form).startsWith(prefix))}
  function submit(el,check,wait){
   if(!active.has(el))return check();
