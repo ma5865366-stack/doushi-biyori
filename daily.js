@@ -310,7 +310,7 @@ globalThis.N5Daily=(()=>{
   if(!next)window.BiyoriResume?.clear('n5-day')
   const label=!next?'查看小结':next.retry&&!retry?'重练错题':k!==next.k&&!next.retry?'开始语境练习':'下一题'
   $('result').innerHTML=lead+'<div class="explain">'+full+'</div>'+(el?'':sentence(i,false)+'<div class="row"><small>'+cur.zh+'</small>'+audio(i,true)+'</div>')+'<p class="when">'+outcome+'</p><button class="main wide" id="nextTask">'+label+'</button>'
-  if(!el)$('listenDay').onclick=e=>play(e.currentTarget,cur.original?clip(i,true):{say:PagesVoice.reading((cur.context||drills[i])[0]+bank[i][1]+(cur.context||drills[i])[1])},'sentence')
+  if(!el)bindSentence($('listenDay'),()=>item.original?clip(i,true):sentenceClip(i,item.context||drills[i]))
   $('nextTask').onclick=question
   if(automatic&&prefs.auto)Spelling.proceed($('nextTask'),()=>prefs.auto&&dlg.open&&!dlg.querySelector('.speaking'))
   else if(el&&ok&&prefs.auto&&next?.k==='s'&&!next.retry)auto=setTimeout(()=>{if(!document.hidden&&dlg.open&&!dlg.querySelector('.speaking'))question()},1700)

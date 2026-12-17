@@ -608,29 +608,26 @@ function audioLabels(){
   $('enableSpeech').setAttribute('aria-pressed',String(play));
   $('speechText').textContent=play?'自动开':enabled?'自动读':'朗读设置';
   if($('readWord'))$('readWord').disabled=!enabled;
-  if($('readSentence'))$('readSentence').disabled=!audible();
-  $('voiceInfo').textContent='单词：'+(media?.label(w)||'暂无语音')+'。例句：'+(media?.label()||'暂无语音')+'。也可在系统朗读设置中添加日语语音。';
+  for(const key of ['readSentence','slowSentence'])if($(key))$(key).disabled=!media?.sentenceAvailable?.(w);
+  $('voiceInfo').textContent='单词：'+(media?.label(w)||'暂无语音')+'。例句：'+(media?.sentenceLabel?.(w)||'暂无语音')+'。';
   if($('speakStatus'))$('speakStatus').textContent=media?.label(w)||'暂无语音';
   if($('skipAudio'))$('skipAudio').hidden=enabled&&lastReady!==false;
 }
-function sound(which='card'){
+function sound(which='card',rate){
+  const sentence=which==='sentence';
+  // Never use a delayed card event to read the answer to a new exercise.
+  if(which==='card'&&stage.dataset.phase!=='study'||sentence&&
+    !(stage.dataset.phase==='study'||stage.dataset.phase==='context'&&locked))return;
   const w=words[id],token=++soundToken;
   media?.stop();
-  const fail=(message,reason)=>{
+  const fail=message=>{
     if(token!==soundToken)return;
-    const declinedAuto=['local-voice-declined','local-voice-snoozed'].includes(reason)&&play;
-    if(declinedAuto){play=false;persistAuto()}
-    if(reason==='local-voice-snoozed'||reason==='local-voice-declined'){
-      playing=false;lastReady=false;
-      say(stage.dataset.phase==='dictation'?'未成功播放，不记错。可略过本词听写，或在设置中恢复语音提醒。':declinedAuto?'已暂停自动朗读，可在设置中恢复语音提醒。':'可在设置中恢复语音提醒。');
-      audioLabels();return;
-    }
-    playing=false;lastReady=false;say(declinedAuto?'已关闭自动朗读。仍可点「听单词」或「听例句」。':message||'无法播放，请再试一次。');audioLabels();
+    playing=false;lastReady=false;say(message||'无法播放，请再试一次。');audioLabels();
   };
-  if(!audible(which==='sentence'?undefined:w))return fail('暂时没有可用的日语声音，请检查设备语音。');
-  const method=which==='sentence'?'speakSentence':which==='card'&&p.chain&&w.ex?'speakCard':'speakWord';
+  if(sentence?!media?.sentenceAvailable?.(w):!audible(w))return fail('暂时没有可用的日语声音，请检查设备语音。');
+  const method=sentence?'speakSentence':which==='card'&&p.chain&&w.ex?'speakCard':'speakWord';
   playing=true;lastReady=null;audioLabels();say('正在朗读…');
-  const started=media[method](w,{rate:method==='speakWord'?1:p.speed,onEnd:()=>{if(token===soundToken){playing=false;lastReady=true;say(stage.dataset.phase==='dictation'?'播放完毕，可以作答。':'');audioLabels()}},onError:fail});
+  const started=media[method](w,{rate:window.BiyoriGrammarRate?.rate(rate)??(rate||.9),onEnd:()=>{if(token===soundToken){playing=false;lastReady=true;say(stage.dataset.phase==='dictation'?'播放完毕，可以作答。':'');audioLabels()}},onError:fail});
   if(!started&&playing)fail();
 }
 if(window.speechSynthesis?.addEventListener)window.speechSynthesis.addEventListener('voiceschanged',audioLabels);
@@ -761,6 +758,9 @@ function exampleRuby(w, from, to){
   return window.BiyoriRuby?.word(w.id,w.ex,from,to) ??
     window.BiyoriN2Ruby?.word(w.id,w.ex,from,to) ?? null;
 }
+function sentenceButtons(label){
+  return btn('readSentence',label,'mini')+btn('slowSentence','慢速 0.68×','mini');
+}
 function card(w){
   const long=w.w.length>=8?'xlong':w.w.length>=5?'long':'';
   const c=cloze(w),target=c&&c.surface===w.w&&w.k!==w.w&&/\p{Script=Han}/u.test(w.w)?
@@ -771,7 +771,7 @@ function card(w){
     (ready(w)?'<p>'+escape(writingClue(w))+'</p><small>'+escape(w.pos)+(alts.length?' · 亦作 '+alts.map(escape).join('、'):'')+'</small>'+
       btn('readWord','听单词','speak')+'<small id="speakStatus" class="srOnly"></small>':'<p class="pending">读音或释义待核定</p><small>保留原词，暂不判分。</small>'+(w.note?'<small>'+escape(w.note)+'</small>':''))+
     '</div>'+(media?.art(w)||'')+'</div>'+
-    (ready(w)&&text(w.ex)&&text(w.exZh)?'<div class="example"><div class="row"><small>例句</small><div>'+btn('toggleZh',p.trans?'隐藏中文':'显示中文','mini')+btn('readSentence','听例句 '+p.speed+'×','mini')+'</div></div><div class="jp" lang="ja">'+example+'</div><p id="translation"'+(p.trans?'':' hidden')+'>'+escape(w.exZh)+'</p></div>':
+    (ready(w)&&text(w.ex)&&text(w.exZh)?'<div class="example"><div class="row"><small>例句</small><div>'+btn('toggleZh',p.trans?'隐藏中文':'显示中文','mini')+sentenceButtons('听例句')+'</div></div><div class="jp" lang="ja">'+example+'</div><p id="translation"'+(p.trans?'':' hidden')+'>'+escape(w.exZh)+'</p></div>':
       ready(w)?'<div class="example"><small>暂无核定双语例句，不出例句题。</small></div>':'')+
     (media?.sceneDetails?.(w)||'')+
     (ready(w)&&(w.collocation||w.note)?'<details class="example" data-collocations><summary>搭配与辨析</summary>'+
@@ -781,6 +781,7 @@ function card(w){
 }
 function bindAudio(){
   on('readWord',()=>sound('word'));on('readSentence',()=>sound('sentence'));
+  on('slowSentence',()=>sound('sentence',.68));
   on('toggleZh',()=>{
     if(!write(q=>{q.trans=!q.trans}))return;
     $('translation').hidden=!p.trans;$('toggleZh').textContent=p.trans?'隐藏中文':'显示中文';
@@ -1099,7 +1100,7 @@ function submit(ok,input,selected){
   result.innerHTML=Ten.feedback(ok,message)+
     '<p class="'+(ok?'passText':'keep')+'"><strong lang="ja">'+escape(w.w)+'</strong>（'+escape(w.k)+'） · '+escape(writingClue(w))+'</p>'+
     (!ok&&input?'<small>你的答案：'+escape(input)+'</small>':'')+
-    (phase==='context'?'<p lang="ja">'+(exampleRuby(w)??escape(w.ex))+'</p><p>'+escape(w.exZh)+'</p>'+btn('readSentence','听完整例句','mini'):'')+
+    (phase==='context'?'<p lang="ja">'+(exampleRuby(w)??escape(w.ex))+'</p><p>'+escape(w.exZh)+'</p>'+sentenceButtons('听完整例句'):'')+
     (! $('readWord')?btn('readWord','听单词','mini'):'')+actions(btn('after',label,'main'));
   bindAudio();result.scrollIntoView?.({block:'nearest'});
   const turn=roundToken,generation=pageToken;
@@ -1231,12 +1232,13 @@ function prefs(){
   imported=null;$('confirm').hidden=true;$('importStatus').textContent='';
   for(const k of ['auto','chain','trans'])$(k).checked=p[k];
   $('goalStatus').hidden=true;
-  $('goal').value=p.goal;$('speed').value=p.speed;audioLabels();
+  // Keep p.speed in old backups, but the shared selector now controls every card.
+  $('goal').value=p.goal;audioLabels();
   window.PagesVoice?.settings?.($('prefs'));
   $('prefs').showModal();$('prefs').scrollTop=0;
 }
-for(const k of ['auto','chain','trans','speed','goal'])$(k).onchange=()=>{
-  const value=k==='goal'||k==='speed'?+$(k).value:$(k).checked;
+for(const k of ['auto','chain','trans','goal'])$(k).onchange=()=>{
+  const value=k==='goal'?+$(k).value:$(k).checked;
   if(k==='goal')$('goalStatus').hidden=true;
   if(k==='goal'&&!int(value,all.length)){
     $('goal').value=p.goal;$('goalStatus').hidden=false;
@@ -1244,7 +1246,6 @@ for(const k of ['auto','chain','trans','speed','goal'])$(k).onchange=()=>{
   }
   if(!write(q=>{q[k]=value}))return;
   if($('translation')){$('toggleZh').textContent=p.trans?'隐藏中文':'显示中文';$('translation').hidden=!p.trans}
-  if($('translation')&&$('readSentence'))$('readSentence').textContent='听例句 '+p.speed+'×';
   stats();
 };
 on('export',()=>{

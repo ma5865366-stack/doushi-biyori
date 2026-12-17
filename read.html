@@ -3,20 +3,20 @@
 <style>
 main,nav{width:min(660px,93%)}main{padding-top:clamp(26px,7vh,70px)}nav a{min-height:44px}
 h1{font-size:32px;margin:4px 0 18px}.sheet{padding:clamp(15px,4vw,26px)}textarea{width:100%;background:transparent;resize:vertical;border:0;color:inherit;padding:12px 0;font:500 25px/1.75 system-ui;outline-offset:4px;min-height:145px}textarea::placeholder{color:var(--sub);font-size:19px}#tries{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}#tries button{background:var(--fill);font-size:15px;font-weight:500;min-height:42px}.line{border-top:1px solid var(--line);margin-top:12px;padding-top:14px}.row label{display:flex;align-items:center;gap:6px}#go{width:100%;font-size:18px;min-height:54px;margin:12px 0}#msg{color:var(--sub);font-size:15px}[hidden]{display:none!important}audio{width:100%;display:block;margin-top:14px}#note{margin:15px 4px}details{color:var(--sub);font-size:14px;line-height:1.8;margin:20px 4px}summary{font-size:15px}select{background:var(--fill);max-width:55%;padding:0 10px}#cnt{font-variant-numeric:tabular-nums}#clear{font-size:15px}.row{flex-wrap:wrap}
-</style></head><body>
+</style><script defer src="./reader/cache-retire.js?v=a3db8be2e70a"></script></head><body>
 <header><nav><a href="n5.html">‹ N5 词卡</a><strong>自由朗读</strong><a href="./">首页</a></nav></header>
 <main><small>日本語　 /　听音跟读</small><h1>想听哪一句？</h1>
 <section class="sheet">
 <div class="row"><label for="text">日语词句</label><button id="clear">清空</button></div>
 <textarea id="text" lang="ja" maxlength="80" rows="3" placeholder="输入或粘贴日语，最多 80 字" spellcheck="false"></textarea>
 <div class="row"><small id="source"></small><small id="cnt"></small></div>
-<div class="row line"><select id="engine" aria-label="朗读方式"><option value="auto">优先使用词库</option><option value="local">AI 本机合成</option><option value="system">设备朗读</option></select>
+<div class="row line"><select id="engine" aria-label="朗读方式"><option value="auto">优先使用词库</option><option value="system">设备朗读</option></select>
 <select id="rate" aria-label="播放速度"><option value="default">跟随全站</option><option value="1">本次 1×</option><option value=".85">慢速 0.85×</option><option value=".7">慢速 0.7×</option></select></div>
 <button class="main" id="go">朗读</button><div role="status" id="msg"></div>
-<div id="voiceChoices" class="row" hidden><button type="button" data-engine="local">本机 AI（首次约 59 MB）</button><button type="button" data-engine="system">设备日语语音</button></div>
+<div id="voiceChoices" class="row" hidden><button type="button" data-engine="system">设备日语语音</button></div>
 <audio controls playsinline id="sound" hidden></audio>
 </section>
 <div id="tries"><button>会う</button><button>コーヒー</button><button>象は鼻が長いです。</button><button>明日も一緒に行きましょう。</button></div>
-<p id="note"><small>优先用真人词音，再用匹配的 VOICEVOX 词音或语法录音。无录音时可自行选择设备语音，或使用 Piper Plus 在本机合成（首次约 59 MB，建议用 Wi-Fi）。多音字和人名可改用假名。</small></p>
-<details><summary>语音来源与许可</summary><p>词库包含 <a href="n5.html#foot">N5 词卡署名</a>中的真人录音及 VOICEVOX Nemo / 女声1 的合成录音。设备朗读由系统提供，需安装日语语音。</p><p>自由合成使用 <a href="https://github.com/ayutaz/piper-plus">Piper Plus</a> 和 <a href="https://huggingface.co/ayousanz/piper-plus-css10-ja-6lang">CSS10 Japanese 6lang 模型</a>（ayousanz，CSS10 公开语料，<a href="https://huggingface.co/ayousanz/piper-plus-base">基础模型</a>遵循 <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>）。模型仅分块压缩。<a href="reader/notices.txt">程序、字典与 ONNX Runtime 许可</a></p></details></main>
-<script src="n5data.js?v=2969a33d7c6f"></script><script src="grammar-rate.js"></script><script src="word-voice-map.js"></script><script src="grammar-voice-map.js"></script><script src="reader/read.js?v=457ce3ffef7d"></script></body></html>
+<p id="note"><small>优先用真人词音，再用匹配的 VOICEVOX 词音或语法录音。未收录的词句可选择设备朗读，需要安装日语语音。多音字和人名可改用假名。</small></p>
+<details><summary>语音来源与许可</summary><p>词库包含 <a href="n5.html#foot">N5 词卡署名</a>中的真人录音及 VOICEVOX Nemo / 女声1 的合成录音。设备朗读由系统提供，需安装日语语音。</p><p><a href="reader/notices.txt">历史版本第三方软件许可</a></p></details></main>
+<script src="n5data.js?v=2969a33d7c6f"></script><script src="grammar-rate.js?v=5d0671a1166d"></script><script src="word-voice-map.js"></script><script src="grammar-voice-map.js"></script><script src="reader/read.js?v=3c50e000e8da"></script></body></html>

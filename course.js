@@ -7,42 +7,52 @@ function stop(){
 }
 $('stop').onclick=stop
 function playN4Card(id){return speak(wordBank[id][1],id,false,db.s.auto!==false)}
-function sayLocally(text,rate,after,grammar=false,headword,wordIdentity){
+function sayLocally(text,rate,after,grammar=false,headword,wordIdentity,voiceOptions={}){
  const n=playNum,host=$('status'); host.textContent='';$('soundbar').hidden=false
- return PagesVoice.play(text,{rate,host,grammar,headword,wordIdentity,onEnd(){
+ return PagesVoice.play(text,{...voiceOptions,rate,host,grammar,headword,wordIdentity,onEnd(){
    if(n!==playNum)return
    $('soundbar').hidden=true;after?.()
  },onError(error){if(n===playNum){host.textContent=error;$('soundbar').hidden=!error}}})
+}
+// Index vocabulary audio by the full printed sentence, not the headword or its kana.
+function playN4Example(id,slow=false,after){
+ stop()
+ const [ja,,,parts]=N4Scenes[+id.slice(1)]
+ const rate=slow ? .68 : N4Audio.rate(true)
+ const fallbackText=parts.map(([w,k])=>k||w).join('')
+ // Missing index is an outage, not an invitation to download a local voice.
+ if(!PagesVoice.hasExample?.(ja)&&PagesVoice.exampleIndexReady?.()!==false)return sayLocally(fallbackText,rate,after)
+ return sayLocally(ja,rate,after,false,undefined,undefined,{vocabExample:true,fallbackText})
 }
 function playGrammarClip(text,rate=.9){
  stop();sayLocally(text,rate,undefined,true);return true
 }
 function speak(text,id,usage=false,sequence=false,skipGrammar=false,after,preferNative=false){
+ if(usage&&id?.startsWith('b'))return playN4Example(id,false,after)
  if(!id&&!skipGrammar&&playGrammarClip(text))return
  stop();let n=playNum,a=$('audio'),msg=$('status');$('soundbar').hidden=false
  if(after)a.onended=()=>{if(n===playNum)after()}
  const play=(src,name)=>{msg.textContent=name;a.src=src;a.hidden=false;a.defaultPlaybackRate=a.playbackRate=window.BiyoriGrammarRate?.rate()??.9;a.preservesPitch=true;a.onerror=()=>msg.textContent='音频加载失败';a.play().catch(()=>{if(n===playNum)msg.textContent='点播放继续'})}
  if(id?.startsWith('b')){
   const headword='N4:'+id.slice(1),wordIdentity=four[+id.slice(1)].slice(0,2)
-  if(!usage&&!preferNative&&PagesVoice.hasWord?.(headword,wordIdentity)){
+  if(!preferNative&&PagesVoice.hasWord?.(headword,wordIdentity)){
    return sayLocally(text,N4Audio.rate(),()=>{
     if(n===playNum)after?.()
     if(sequence&&n===playNum&&db.s.auto!==false)speak(N4Scenes[+id.slice(1)][0],id,true,true)
    },false,headword,wordIdentity)
   }
-  const [src,name]=N4Audio.file(id,usage)
+  const [src,name]=N4Audio.file(id)
   if(!src){
-   const spoken=usage ? N4Scenes[+id.slice(1)][3].map(([w,k])=>k||w).join('') : text
-   return sayLocally(spoken,N4Audio.rate(usage),()=>{
+   return sayLocally(text,N4Audio.rate(),()=>{
     if(n===playNum)after?.()
-    if(sequence&&!usage&&n===playNum&&db.s.auto!==false)speak(N4Scenes[+id.slice(1)][0],id,true,true)
+    if(sequence&&n===playNum&&db.s.auto!==false)speak(N4Scenes[+id.slice(1)][0],id,true,true)
    })
   }
   // Keep the native audio element out of sight when playback succeeds. If
   // Safari needs an explicit gesture, display its controls instead.
-  $('soundbar').hidden=true;a.hidden=true;a.src=src;a.n4Sentence=usage
-  a.playbackRate=N4Audio.rate(usage);a.preservesPitch=true
-  if(sequence&&!usage){
+  $('soundbar').hidden=true;a.hidden=true;a.src=src
+  a.defaultPlaybackRate=a.playbackRate=N4Audio.rate();a.preservesPitch=true
+  if(sequence){
    a.onended=()=>{if(n===playNum&&db.s.auto!==false)speak(N4Scenes[+id.slice(1)][0],id,true,true)}
   }
   a.onerror=()=>{if(n===playNum){msg.textContent='音频没有载入，请重试。';$('soundbar').hidden=false}}
@@ -673,7 +683,7 @@ function word(id,study=false){
  window.BiyoriResume?.mark('n4-card',{id,phase:'card'})
  let [w,k,m]=wordBank[id],x=db.v[id],c=context[id]
  app.innerHTML=row(link('语法地图','map')+link('N4 词库','four')+'<a class="btn" href="n5.html">N5 词库</a>')+
- box(id[0]==='a'?'N5 · 搭配练习（单独排期）':'拓展 · '+tags[bucket(id)],'<div class="big">'+ruby(w,k,'purple')+'</div><h2>'+m+'</h2>'+row(btn(id[0]==='a'&&PagesVoice.hasWord?.('N5:'+id.slice(1),bank[+id.slice(1)])?'听单词':id[0]==='a'&&bank[+id.slice(1)][4]?'真人读音':'日语朗读','sound '+id)+(id[0]==='a'&&bank[+id.slice(1)][4]&&PagesVoice.hasWord?.('N5:'+id.slice(1),bank[+id.slice(1)])?btn('真人录音','n5native '+id):'')+btn('打字拼写','spell '+id)+btn('听写','dictate '+id))+(c?'<div class="line"><small>常用搭配与语境</small><div lang="ja">'+esc(c.s)+'</div>'+btn('慢速朗读','wordScene '+c.s)+'</div>':'')+(x?.due?'<small>下次复习 '+x.due+'</small>':''))+related(id)
+ box(id[0]==='a'?'N5 · 搭配练习（单独排期）':'拓展 · '+tags[bucket(id)],'<div class="big">'+ruby(w,k,'purple')+'</div><h2>'+m+'</h2>'+row(btn(id[0]==='a'&&PagesVoice.hasWord?.('N5:'+id.slice(1),bank[+id.slice(1)])?'听单词':id[0]==='a'&&bank[+id.slice(1)][4]?'真人读音':'日语朗读','sound '+id)+(id[0]==='a'&&bank[+id.slice(1)][4]&&PagesVoice.hasWord?.('N5:'+id.slice(1),bank[+id.slice(1)])?btn('真人录音','n5native '+id):'')+btn('打字拼写','spell '+id)+btn('听写','dictate '+id))+(c?'<div class="line"><small>常用搭配与语境</small><div lang="ja">'+esc(c.s)+'</div>'+btn('朗读例句','wordScene '+id)+btn('慢速朗读','wordSceneSlow '+id)+'</div>':'')+(x?.due?'<small>下次复习 '+x.due+'</small>':''))+related(id)
  if(id.startsWith('a'))courseWordAid.expose(id)
  if(study&&db.s.auto!==false)speak(k,id)
  scrollTo(0,0)
@@ -769,7 +779,11 @@ function scoreV(val){
    (dailyWord(q.kind)&&!retryN4?btn('下一词','next','main'):id[0]==='a'?'<a class="btn" href="n5.html">回到 N5</a>':'')))
  if(id.startsWith('a'))$('feedback').insertAdjacentHTML('beforeend',row(link('搭配练习错题','n5-errors')+
    link('今日任务','today')+'<a class="btn" href="learning-center.html">今日小结</a>')+'<p>搭配练习单独排期 · 下次复习 '+x.due+'</p>')
- if(isN4&&ok&&dailyWord(q.kind))Spelling.proceed($('feedback').querySelector('[data-act="next"]'))
+ if(isN4)$('feedback').insertAdjacentHTML('beforeend',row(btn('听完整例句','n4example '+id)+btn('慢速 0.68×','n4slow '+id)))
+ if(isN4&&ok&&dailyWord(q.kind)){
+  const at=playNum
+  Spelling.proceed($('feedback').querySelector('[data-act="next"]'),()=>playNum===at)
+ }
 }
 // The shared N5 word card is not an N4 daily word. Open the actual
 // prompt (never the answer card), rechecking the live queue on entry.
@@ -1128,6 +1142,7 @@ app.onclick=async ev=>{
  let el=ev.target.closest('button');if(!el)return
  let [a,id,i]=el.dataset.act?.split(' ')||[]
  switch(a){
+ case 'n4slow':return playN4Example(id,true)
  case 'resume':return resumeQuiz()
  case 'sceneTree':{
   const c=Object.hasOwn(by,id)&&SceneSingle.find(by[id],i)
@@ -1137,7 +1152,18 @@ app.onclick=async ev=>{
  case 'sceneHint':return SceneSingle.showHint()
  case 'contextSound':{const a=by[id],c=a&&window.BiyoriGrammarContext?.bank(id,'N'+a.ch[0]).find(x=>x.key===i);if(c){window.BiyoriGrammarContext.seen(a.id,c.key);return speak(c.ja)}break}
  case 'audio':return speak(id)
- case 'wordScene':stop();return sayLocally(id,.9)
+ case 'wordScene':
+ case 'wordSceneSlow':{
+  const text=context[id]?.s
+  if(!text||!id.startsWith('a')||!el.isConnected)return
+  const n=+id.slice(1),[,,left,right]=scenes[n]
+  const fallbackText=PagesVoice.reading(left+bank[n][1]+right)
+  const rate=a==='wordSceneSlow'?0.68:(window.BiyoriGrammarRate?.rate()??0.9)
+  stop()
+  return PagesVoice.exampleIndexReady?.()===false||PagesVoice.hasExample?.(text)
+   ?sayLocally(text,rate,undefined,false,undefined,undefined,{vocabExample:true,fallbackText})
+   :sayLocally(fallbackText,rate)
+ }
  case 'n4card':return playN4Card(id)
  case 'n4native':return speak(wordBank[id][1],id,false,false,false,undefined,true)
  case 'n5native':return speak(wordBank[id][1],id,false,false,false,undefined,true)

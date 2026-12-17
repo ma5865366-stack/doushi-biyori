@@ -15,12 +15,12 @@ const N4Audio=(()=>{
  const speedKey=scene=>scene?'biyori-n4-example-speed':'biyori-n4-audio-speed'
  const rateId=scene=>scene?'n4SceneRate':'n4Rate'
  function rate(scene=false){
-  if(!scene&&window.BiyoriGrammarRate)return window.BiyoriGrammarRate.rate()
+  if(window.BiyoriGrammarRate)return window.BiyoriGrammarRate.rate()
   try{const val=Number(localStorage.getItem(speedKey(scene)));if(rates.includes(val))return val}catch{}
   return scene ? .9 : 1
  }
  function controls(scene=false){
-  if(!scene&&window.BiyoriGrammarRate)return ''
+  if(window.BiyoriGrammarRate)return ''
   const label=scene?'例句语速':'单词语速'
   return '<label class="n4Rate"><span>'+label+'</span><select aria-label="'+label+'" id="'+rateId(scene)+'">'+rates.map(x=>'<option value="'+x+'" '+(x===rate(scene)?'selected':'')+'>'+x+'×</option>').join('')+'</select></label>'
  }

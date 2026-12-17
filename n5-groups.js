@@ -235,7 +235,7 @@ globalThis.N5Groups=(()=>{
    studyIndex=i;translate(prefs.trans);$('groupTrans').onclick=()=>setExampleTranslation(!prefs.trans)
    bindSound(i,true,$('tenExample'));
    if($('groupNativeWord'))$('groupNativeWord').onclick=e=>play(e.currentTarget,clip(i,false,true),'word');
-   $('tenExample').onclick=e=>play(e.currentTarget,clip(i,true),'sentence');
+   bindSentence($('tenExample'),()=>clip(i,true));
    async function move(delta){
     if(a!==data.active||!sameSave()||a.cursor+delta<0)return
     const cursor=a.cursor+delta
@@ -317,9 +317,9 @@ globalThis.N5Groups=(()=>{
    stop();el.readOnly=true;el.className=ok?'ok':'wrong';$('groupCheck').hidden=$('groupForget').hidden=true;
    fb.className=ok?'ok':'wrong';
    const typed=Spelling.kana(val),detail=!ok&&!forgot&&/^[ぁ-ゖ一-龯々ー]+$/.test(typed)?errorHint(typed,/[一-龯々]/.test(typed)?w:Spelling.kana(k)):'';
-   fb.innerHTML=Ten.feedback(ok,ok?(result.exposed?'提示后答对':'通过'):retryOnly?'还没答对，可以再试一次。':'已记入错题本，稍后再考这词。')+detail+'<p lang="ja">'+esc(w)+'（'+esc(k+(alt?(hear?'；另读 '+alt+'，本题按录音判定':' / '+alt):''))+'） · '+esc(z)+'</p><div class="row"><button id="groupReplay">听单词</button><button id="groupReplayScene">听完整例句</button><button class="main" id="groupAfter">'+(retryOnly?retryLabel(ok):result.finished?'查看结果':next!==phase?'开始'+Ten.names[next]:'下一题')+'</button></div>';
+   fb.innerHTML=Ten.feedback(ok,ok?(result.exposed?'提示后答对':'通过'):retryOnly?'还没答对，可以再试一次。':'已记入错题本，稍后再考这词。')+detail+'<p lang="ja">'+esc(w)+'（'+esc(k+(alt?(hear?'；另读 '+alt+'，本题按录音判定':' / '+alt):''))+'） · '+esc(z)+'</p><div class="row"><button id="groupReplay">听单词</button><button id="groupReplayScene">听完整例句</button>'+sentenceSpeed()+'<button class="main" id="groupAfter">'+(retryOnly?retryLabel(ok):result.finished?'查看结果':next!==phase?'开始'+Ten.names[next]:'下一题')+'</button></div>';
    $('groupReplay').onclick=e=>play(e.currentTarget,clip(i))
-   $('groupReplayScene').onclick=e=>play(e.currentTarget,clip(i,true),'sentence')
+   bindSentence($('groupReplayScene'),()=>clip(i,true))
    $('groupAfter').onclick=retryOnly?retryNext(ok):()=>{if(result.finished)finishScreen(result.finished);else show();if(shown)shown.focus({preventScroll:true})};$('groupAfter').focus({preventScroll:true});
    if(ok&&prefs.auto&&!retryOnly)Spelling.proceed($('groupAfter'),()=>prefs.auto&&!dlg.hidden&&!$('prefs').open&&!fb.querySelector('.speaking'))
    else fb.scrollIntoView?.({block:'nearest'})

@@ -403,8 +403,15 @@ const readings={"こんにちは":"こんにちわ","こんばんは":"こんば
   const keyOf=w=>w?.status==='ready'?PagesVoice.advancedWordKey?.(w.id,identity(w)):undefined;
   const available=w=>w&&w.status!=='ready'?false:!!keyOf(w)||baseAvailable();
   const label=w=>keyOf(w)?'AI 单词录音 · VOICEVOX Nemo':baseLabel();
+  const sentenceReady=w=>w?.status==='ready'&&!!w.ex?.trim();
+  const sentenceAvailable=w=>sentenceReady(w)&&(!PagesVoice.exampleIndexReady?.()||PagesVoice.hasExample(w.ex)||baseAvailable());
+  const sentenceLabel=w=>!sentenceReady(w)?'暂无核定例句':!PagesVoice.exampleIndexReady?.()?'录音索引未加载，请刷新':PagesVoice.hasExample(w.ex)?'AI 例句录音 · VOICEVOX Nemo':baseLabel();
   function run(w,mode,options={}){
     stop();
+    if(w?.status!=='ready'){options.onError?.('暂无已核对的读音');return false}
+    if(mode==='sentence'&&!PagesVoice.exampleIndexReady){
+      options.onError?.('例句录音索引未加载，请刷新后重试。','example-index-unavailable');return false;
+    }
     const text=(mode==='sentence'?w?.ex:
       (Object.prototype.hasOwnProperty.call(readings,w?.w)?readings[w.w]:w?.k)||
       (/^[ぁ-ヿー]+$/u.test(w?.w||'')?w.w:''))?.trim();
@@ -414,13 +421,13 @@ const readings={"こんにちは":"こんにちわ","こんばんは":"こんば
     const host=document.getElementById('tips');
     if(host)host.textContent='';
     const word=mode!=='sentence';
-    const rate=word?(window.BiyoriGrammarRate?.rate()??options.wordRate??options.rate??1):(options.rate||.9);
-    return PagesVoice.play(text,{rate,host,headword:word?keyOf(w):undefined,wordIdentity:word?identity(w):undefined,onError:options.onError,onEnd(){
+    const rate=window.BiyoriGrammarRate?.rate(options.rate)??(options.rate||.9);
+    return PagesVoice.play(text,{rate,host,vocabExample:!word,headword:word?keyOf(w):undefined,wordIdentity:word?identity(w):undefined,onError:options.onError,onEnd(){
       if(mode==='card'&&w?.ex?.trim())return run(w,'sentence',options);
       options.onEnd?.();
     }});
   }
-  window.AdvancedMedia=Object.freeze({art,sceneDetails,available,label,stop,
+  window.AdvancedMedia=Object.freeze({art,sceneDetails,available,label,sentenceAvailable,sentenceLabel,stop,
     speakWord:(w,opt)=>run(w,'word',opt),
     speakSentence:(w,opt)=>run(w,'sentence',opt),
     speakCard:(w,opt)=>run(w,'card',opt)

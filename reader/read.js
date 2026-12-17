@@ -21,7 +21,7 @@ bank.forEach(([written,reading,,,url],i)=>{
  const id='N5:'+i,item=word?.identities?.[id]
  if(url&&canon(item?.[0])===canon(written)&&canon(item?.[1])===canon(reading))native.set(canon(written),{id,src:'n5sound/'+i+'.mp3'})
 })
-let worker,loading=false,seq=0,blob='',utter,timer,controller
+let seq=0,blob='',utter,timer,controller
 const value=()=>box.value.trim()
 const rate=()=>rates.value==='default'?(window.BiyoriGrammarRate?.rate()??.9):+rates.value
 const hasJapanese=t=>/[一-龥ぁ-ゖァ-ヺ々]/.test(t)
@@ -41,8 +41,7 @@ function revoke(){if(blob){URL.revokeObjectURL(blob);blob=''}}
 function stop(){
  seq++;clearTimeout(timer)
  if(controller){controller.abort();controller=null}
- if(loading){worker?.terminate();worker=null;loading=false}
- if(utter){utter=null;window.speechSynthesis?.cancel()}
+ if(utter){utter.onstart=utter.onend=utter.onerror=null;utter=null;try{window.speechSynthesis?.cancel()}catch{}}
  sound.pause();sound.onended=sound.onerror=null;go.textContent='朗读'
 }
 function status(s,offers=false){msg.textContent=s;choices.hidden=!offers}
@@ -52,17 +51,16 @@ function reset(){
  status('');$('cnt').textContent=box.value.length+' / 80'
  go.disabled=!value()
  $('source').textContent=!value()?'支持日语汉字和假名':match()?.label||
-   (engine.value==='system'?'设备日语语音':engine.value==='local'?'AI 合成 · Piper Plus':'没有匹配的词库录音')
- if(!go.disabled&&engine.value==='local'&&!worker)go.textContent='加载并朗读 · 首次约 59 MB'
+   (engine.value==='system'?(deviceVoice()?'设备日语语音':'未检测到设备日语语音'):'没有匹配的词库录音')
 }
-function wav(parts){
- const len=parts.reduce((n,p)=>n+p.byteLength,0)
- const header=new DataView(new ArrayBuffer(44))
- for(const [at,name] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']])
-  for(let i=0;i<name.length;i++)header.setUint8(at+i,name.charCodeAt(i))
- for(const [at,n] of [[4,len+36],[16,16],[24,22050],[28,44100],[40,len]])header.setUint32(at,n,true)
- for(const [at,n] of [[20,1],[22,1],[32,2],[34,16]])header.setUint16(at,n,true)
- return URL.createObjectURL(new Blob([header,...parts],{type:'audio/wav'}))
+const noVoice='设备日语语音不可用。请在系统中安装日语语音后重试。';
+function deviceVoice(){
+ try{
+  if(!window.SpeechSynthesisUtterance||!window.speechSynthesis)return null;
+  const voices=Array.from(window.speechSynthesis.getVoices()||[]).filter(v=>/^ja(?:[-_]|$)/i.test(v.lang));
+  return voices.find(v=>v.localService&&/enhanced|premium|拡張|高品質/i.test(v.name))||
+    voices.find(v=>v.localService)||voices[0]||null;
+ }catch{return null}
 }
 function play(url,token,{failure,label}={}){
  sound.hidden=false;sound.src=url;sound.defaultPlaybackRate=sound.playbackRate=rate();sound.preservesPitch=true
@@ -71,7 +69,7 @@ function play(url,token,{failure,label}={}){
  let failed=false
  const error=()=>{if(seq===token&&!failed){failed=true
    if(failure)failure()
-   else{sound.hidden=true;go.textContent='重试';status('音频加载失败，请重试。',true)}
+   else{sound.hidden=true;go.textContent='重试';status('音频加载失败，请重试。',!!deviceVoice())}
  }}
  sound.onended=()=>{if(seq===token)go.textContent='再听一次'}
  sound.onerror=error
@@ -86,7 +84,7 @@ async function packed(clip,token){
  const end=start+count-1
  const failure=()=>{if(seq===token){
   sound.hidden=true;sound.removeAttribute('src');go.textContent='重试'
-  $('source').textContent='词库录音暂不可用';status('录音暂时无法播放，可重试或选择另一种朗读方式。',true)
+  $('source').textContent='词库录音暂不可用';status('录音暂时无法播放，请重试。',!!deviceVoice())
  }}
  if(!/^p[0-9]{3,}-[0-9a-f]{24}\.mp3$/.test(name||'')||
  ![start,count,size].every(Number.isSafeInteger)||start<0||count<=0||size>2097152||end>=size)return failure()
@@ -108,7 +106,7 @@ async function packed(clip,token){
  }catch{if(token===seq){clearTimeout(timer);controller=null;failure()}}
 }
 go.onclick=()=>{
- if(loading||controller||utter||!sound.paused){stop();status('已停止');return}
+ if(controller||utter||!sound.paused){stop();status('已停止');return}
  stop()
  const token=seq,t=value()
  if(!t)return
@@ -118,33 +116,24 @@ go.onclick=()=>{
   if(clip.human)return play(clip.human,token,{label:clip.label,failure:()=>packed(clip,token)})
   return packed(clip,token)
  }
+ const jp=deviceVoice();
  if(engine.value==='auto'){
-  status('没有完全匹配的录音，请选择本机 AI 或设备朗读。',true);return
+  status(jp?'没有完全匹配的录音，可选择设备日语语音。':'没有完全匹配的录音。'+noVoice,!!jp);return
  }
- if(engine.value==='system'){
-  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){status('此浏览器不支持设备朗读。',true);return}
-  const voices=speechSynthesis.getVoices(),jp=voices.find(v=>/^ja(?:[-_]|$)/i.test(v.lang))
-  if(!jp){status('没有找到设备日语语音，可选择本机 AI 或安装日语语音后重试。',true);return}
-  utter=new SpeechSynthesisUtterance(t);utter.lang='ja-JP';utter.voice=jp;utter.rate=rate()
-  utter.onend=utter.onerror=e=>{if(token===seq){utter=null;go.textContent='再听一次';status(e.error?'日语语音不可用，请改用本机 AI。':'',!!e.error)}}
-  go.textContent='停止';speechSynthesis.speak(utter);return
- }
- if(blob)return play(blob,token)
- const fail=s=>{if(token===seq){stop();status(s,true)}}
- loading=true;go.textContent='取消';status('正在准备本机 AI…')
- timer=setTimeout(()=>fail('加载超时，请在稳定网络下重试。'),150000)
+ if(!jp){status(noVoice);return}
+ const failed=message=>{if(token===seq){stop();status(message)}}
  try{
-  worker??=new Worker('reader/voice.js',{type:'module'})
-  worker.onerror=()=>fail('本机 AI 未能启动。请更新浏览器或选用设备朗读。')
-  worker.onmessage=({data})=>{
-   if(token!==seq)return
-   if(data.error)return fail(data.error)
-   if(data.msg){status(data.msg);return}
-   if(!data.parts?.length)return fail('本机 AI 没有生成可播放音频。')
-   loading=false;clearTimeout(timer);blob=wav(data.parts);play(blob,token)
-  }
-  worker.postMessage(t)
- }catch{fail('本机 AI 无法运行，请选用设备朗读。')}
+  utter=new SpeechSynthesisUtterance(t);utter.lang='ja-JP';utter.voice=jp;utter.rate=rate()
+  let started=false
+  utter.onstart=()=>{if(token===seq){started=true;status('设备日语朗读')}}
+  utter.onend=()=>{if(token===seq){
+   if(!started)return failed('设备日语语音未开始播放，请重试。')
+   clearTimeout(timer);utter=null;go.textContent='再听一次';status('')
+  }}
+  utter.onerror=()=>failed('设备日语语音无法播放，请检查系统语音后重试。')
+  timer=setTimeout(()=>failed('设备日语语音播放超时，请重试。'),Math.max(15000,t.length*1800))
+  go.textContent='停止';speechSynthesis.speak(utter);
+ }catch{failed(noVoice)}
 }
 box.oninput=engine.onchange=reset
 function syncRate(){

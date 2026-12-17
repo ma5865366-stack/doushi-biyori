@@ -247,14 +247,17 @@ const N4Groups=(()=>{
    $('groupCheck').hidden=$('groupForget').hidden=true
    fb.innerHTML=Ten.feedback(ok,ok?(exposed?'提示后答对':'通过'):retryOnly?'还没答对，可以再试一次。':'已记入错题本，本轮末尾再练。')+
     (!ok&&!forgot?diff(el.value,/[一-龯々]/.test(el.value)?w:k):'')+'<p lang="ja">'+esc(w)+'（'+esc(k)+'）</p><p>'+esc(clue(id))+'</p>'+
-    '<button type="button" id="n4Replay">听单词</button> <button type="button" id="n4ReplayScene">听完整例句</button> '+
+    '<button type="button" id="n4Replay">听单词</button> <button type="button" id="n4ReplayScene">听完整例句</button> '+btn('慢速 0.68×','n4slow '+id)+
     (retryOnly?retryFooter(ok):next?'<button class="main" id="groupAfter">'+(next.phase!==phase?'开始'+names[next.phase]:'下一题')+'</button>':
     '<h2>本组已完成</h2><p>'+ids.length+' 词已加入间隔复习，其中 '+g.missed.length+' 词订正后通过。</p>'+row(link('开始下一组','four','btn main')+link('N4 错题本','four-errors')))
    $('n4Replay').onclick=()=>speak(k,id)
    $('n4ReplayScene').onclick=()=>speak(N4Scenes[+id.slice(1)][0],id,true,true)
    if(retryOnly)bindRetry(ok)
    if(next){$('groupAfter').onclick=show;$('groupAfter').focus({preventScroll:true})}
-   if(auto&&!retryOnly&&next)Spelling.proceed($('groupAfter'))
+   if(auto&&!retryOnly&&next){
+    const at=playNum
+    Spelling.proceed($('groupAfter'),()=>playNum===at)
+   }
    else fb.scrollIntoView?.({block:'nearest'})
   }
   Spelling.watch($('groupForm'),'#groupInput',()=>{if(accepts(id,el.value,hear))answer(false,true)})

@@ -1,4 +1,4 @@
-/* One origin-local default for N5–N2 headwords and grammar, separate from contextual vocabulary example controls. */
+/* One origin-local default for headwords, vocabulary examples and grammar examples. */
 window.BiyoriGrammarRate=(()=>{
   'use strict';
   const key='biyori.grammar.voice-rate.v1', normal=.9, slow=.68;
@@ -17,10 +17,10 @@ window.BiyoriGrammarRate=(()=>{
   }
   function show(){mount.hidden=false}
   if(mount){
-    mount.innerHTML='<label for="grammarVoiceRate">单词与语法语速</label>'+
+    mount.innerHTML='<label for="grammarVoiceRate">默认朗读语速</label>'+
       '<select id="grammarVoiceRate" aria-describedby="grammarRateHint">'+
       options.map(n=>'<option value="'+n+'">'+n+'×</option>').join('')+'</select>'+
-      '<small id="grammarRateHint">单词和语法例句的普通、自动朗读共用；慢速固定 0.68×。</small>'+
+      '<small id="grammarRateHint">单词、词卡例句和语法例句共用；慢速固定 0.68×。</small>'+
       '<span class="grammar-rate-warning" role="status" hidden>无法保存语速，本页仍可使用。</span>';
     select=mount.querySelector('select');
     warning=mount.querySelector('.grammar-rate-warning');

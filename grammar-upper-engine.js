@@ -308,7 +308,7 @@ function validSession(r,s){
   Array.isArray(s.outcomes)&&s.outcomes.length===s.index&&s.outcomes.every(x=>['pass','repeat','hint','miss','skip','self'].includes(x));
 }
 function speak(text,rate,host){
- const why=(m,reason)=>{if(host?.isConnected)host.textContent=reason==='local-voice-declined'?'':reason==='local-voice-snoozed'?'可在设置中恢复语音提醒。':m||'这台设备暂时不能朗读日语。'};
+ const why=m=>{if(host?.isConnected)host.textContent=m||'这台设备暂时不能朗读日语。'};
  if(!root.PagesVoice?.play)return why();
  return root.PagesVoice.play(text,{rate,host,grammar:true,onError:why});
 }

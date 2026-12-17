@@ -170,14 +170,19 @@ function speakVisibleWord(){
  const el=waitingWord;waitingWord=null
  if(id>=0&&!mode&&prefs.autoWord&&el===$('audio'))readStudyCard(id,el,$('sentence'))
 }
-function rateOptions(){
- return sentenceRates.map(r=>'<option value="'+r+'" '+(prefs.sentenceRate===r?'selected':'')+'>'+r+'×</option>').join('')
-}
 function sentenceSpeed(){
- return '<select class="sentenceSpeed" aria-label="例句语速，选择后重播">'+rateOptions()+'</select>'
+ return '<button type="button" class="mini sentenceSpeed sentenceSlow" aria-label="慢速朗读例句，0.68 倍">慢速</button>'
 }
-function syncRate(){
- for(const el of document.querySelectorAll('.sentenceSpeed'))el.value=String(prefs.sentenceRate)
+function bindSentence(button,source){
+ const run=(el,kind)=>{
+  // Hidden spelling answers and stale cards must never play, even on a queued click.
+  if(!el.isConnected||el.closest('[hidden]'))return
+  if(button===$('sentence')&&($('dayDialog').open||$('groupDialog')?.hidden===false))return
+  play(el,source(),kind)
+ }
+ button.onclick=()=>run(button,'sentence')
+ const slow=button.parentElement.querySelector('.sentenceSlow')
+ if(slow)slow.onclick=()=>run(slow,'slowSentence')
 }
 function stop(){
  voiceNotice?.disconnect();voiceNotice=null
@@ -201,8 +206,14 @@ function clip(n,sentence=false,preferNative=false){
   if(!preferNative&&PagesVoice.hasWord?.(headword,wordIdentity))return {say:k,headword,wordIdentity}
   return native?'n5sound/'+n+'.mp3':{say:k}
  }
- const [,,left,right]=scenes[n]
- return {say:PagesVoice.reading(left+k+right)}
+ return sentenceClip(n,scenes[n].slice(2))
+}
+function sentenceClip(n,[left,right]){
+ // Match the exact displayed sentence, not the ruby pronunciation or another
+ // scene with the same headword. Preserve the old reading only for missing clips.
+ const [w,k]=bank[n],text=(left+w+right).replace(/<rt>.*?<\/rt>|<[^>]+>/g,'')
+ const fallbackText=PagesVoice.reading(left+k+right)
+ return (PagesVoice.exampleIndexReady?.()===false||PagesVoice.hasExample?.(text))?{say:text,vocabExample:true,fallbackText}:{say:fallbackText}
 }
 // Only study cards may chain an example. Test prompts and manual replays stay single-clip.
 function readStudyCard(n,wordButton,sentenceButton,group=false){
@@ -221,7 +232,7 @@ function play(el,src,kind='word',after,reveal=!kind.startsWith('auto'),onStart){
  $('dayTip').textContent=''
  const unlock=$('enableSpeech')
  if(unlock)unlock.remove()
- const rate=kind==='sentence'?prefs.sentenceRate:(window.BiyoriGrammarRate?.rate()??prefs.rate)
+ const rate=kind==='slowSentence'?0.68:(window.BiyoriGrammarRate?.rate()??(kind==='sentence'?0.9:prefs.rate))
  const serial=playSerial,p=$('player')
  el.classList.add('speaking');if(!volatile)$('tips').textContent=''
  let done=false,started=false
@@ -257,36 +268,17 @@ function play(el,src,kind='word',after,reveal=!kind.startsWith('auto'),onStart){
  }
  if(typeof src==='object'){
   const host=$('dayDialog').open?$('dayTip'):$('groupDialog')?.hidden===false?$('groupTip'):
-   el===$('sentence')?$('sentenceVoiceTip'):el===$('audio')?$('wordVoiceTip'):$('tips')
-  // Manual play may need a decision. Put it beside the card control and
-  // reveal it without auto-enabling speech or moving passive auto-play.
-  if(!reveal&&host?.classList.contains('n5VoiceTip')){
-   // Missing device speech shouldn't expand a study card by several rows.
-   // Keep the real opt-in controls (including the download size) intact.
-   voiceNotice=new MutationObserver(()=>{
-    if(serial!==playSerial||!host.isConnected)return
-    const enable=host.querySelector('#enableLocalVoice')
-    let disclosure=host.querySelector('.fcVoiceSetup')
-    if(!enable){disclosure?.remove();return}
-    if(disclosure)return
-    const note=enable.parentElement
-    disclosure=document.createElement('details');disclosure.className='fcVoiceSetup'
-    const summary=document.createElement('summary')
-    summary.textContent='设备日语语音不可用 · 朗读设置'
-    disclosure.append(summary,note);host.append(disclosure)
-    el.classList.remove('speaking')
-   })
-   voiceNotice.observe(host,{childList:true,subtree:true})
-  }
+   el===$('sentence')||el.classList.contains('sentenceSlow')?$('sentenceVoiceTip'):el===$('audio')?$('wordVoiceTip'):$('tips')
+  // Reveal an explicit manual browser playback retry next to the clicked card.
   if(reveal){
    voiceNotice=new MutationObserver(()=>{
     if(serial!==playSerial||document.hidden||!el.isConnected||!host.isConnected)return
-    const choice=host.querySelector('#enableLocalVoice, #resumeLocalVoice'),r=el.getBoundingClientRect()
+    const choice=host.querySelector('#resumeDeviceVoice'),r=el.getBoundingClientRect()
     if(choice&&r.bottom>0&&r.top<innerHeight)host.scrollIntoView({block:'nearest',inline:'nearest'})
    })
    voiceNotice.observe(host,{childList:true,subtree:true})
   }
-  return PagesVoice.play(src.say,{rate,host,headword:src.headword,wordIdentity:src.wordIdentity,onStart:firstSound,onEnd:()=>finish(false),onError:message=>{
+  return PagesVoice.play(src.say,{rate,host,headword:src.headword,wordIdentity:src.wordIdentity,vocabExample:src.vocabExample,fallbackText:src.fallbackText,onStart:firstSound,onEnd:()=>finish(false),onError:message=>{
     if(serial!==playSerial||done)return
     done=true;el.classList.remove('speaking');host.textContent=message
   }})
@@ -412,7 +404,7 @@ function show(n,legacyDraftAid=false){
   }:undefined)
  }
  if($('nativeWord'))$('nativeWord').onclick=e=>play(e.currentTarget,clip(n,false,true),'word')
- $('sentence').onclick=e=>play(e.currentTarget,clip(n,true),'sentence')
+ bindSentence($('sentence'),()=>clip(n,true))
  $('tr').onclick=()=>setExampleTranslation(!prefs.trans)
  $('again').onclick=()=>markAndAdvance(2)
  // A corrected word remains in review, even if the learner skips a retry.
@@ -569,8 +561,8 @@ for(const [key,delta] of [['prev',-1],['next',1]])$(key).onclick=()=>{
  round=[];show(a[(a.indexOf(id)+delta+a.length)%a.length])
 }
 let importAttempt=0
-$('settings').onclick=()=>{stop();importAttempt++;pending=null;$('status').textContent='';$('confirm').hidden=true;for(const k of ['ruby','trans','auto','autoWord','autoExample'])$(k).checked=!!prefs[k];$('rate').value=prefs.rate;$('sentenceRate').innerHTML=rateOptions();PagesVoice.settings?.($('prefs'));$('prefs').showModal();$('prefs').scrollTop=0}
-$('prefs').onclose=()=>{importAttempt++;pending=null;const startWord=!prefs.autoWord&&$('autoWord').checked;const changeTrans=prefs.trans!==$('trans').checked;for(const k of ['ruby','trans','auto','autoWord','autoExample'])prefs[k]=$(k).checked;prefs.rate=+$('rate').value;prefs.sentenceRate=+$('sentenceRate').value;syncRate();remember();globalThis.N5Groups?.syncStudy(changeTrans);if(id<0)return;planNext()
+$('settings').onclick=()=>{stop();importAttempt++;pending=null;$('status').textContent='';$('confirm').hidden=true;for(const k of ['ruby','trans','auto','autoWord','autoExample'])$(k).checked=!!prefs[k];$('rate').value=prefs.rate;PagesVoice.settings?.($('prefs'));$('prefs').showModal();$('prefs').scrollTop=0}
+$('prefs').onclose=()=>{importAttempt++;pending=null;const startWord=!prefs.autoWord&&$('autoWord').checked;const changeTrans=prefs.trans!==$('trans').checked;for(const k of ['ruby','trans','auto','autoWord','autoExample'])prefs[k]=$(k).checked;prefs.rate=+$('rate').value;remember();globalThis.N5Groups?.syncStudy(changeTrans);if(id<0)return;planNext()
  if(changeTrans)syncExampleTranslation()
  const exampleLine=document.querySelector('#stage .jp');if(exampleLine)exampleLine.innerHTML=sentenceMarkup(id)
  if(!prefs.autoWord)$('enableSpeech')?.remove()
@@ -631,13 +623,6 @@ $('confirm').onclick=async()=>{
  finally{working=false;$('confirm').disabled=false}
 }
 $('foot').ontoggle=()=>{if($('foot').open)$('credits').innerHTML=bank.map(([w,k,z,a,u]) =>u==='existing'?'<a href="credits.html">'+w+'</a>':u?'<a href="https://github.com/tofugu/japanese-vocabulary-pronunciation-audio/blob/9725e0e7d628ab616e8b14e126d3daa33eba8d36/lib/mp3/'+u+'">'+w+'</a>':'').filter(Boolean).join(' · ')}
-document.addEventListener('change',event=>{
- const select=event.target
- if(!select.matches('.sentenceSpeed')||!sentenceRates.includes(+select.value))return
- prefs.sentenceRate=+select.value;remember();syncRate()
- const button=select.closest('.dayAudio')?$('listenDay'):select.closest('#groupDialog')?$('tenExample'):$('sentence')
- button?.click()
-})
 $('dayDialog').addEventListener('close',()=>{watchShelfAnswer();speakVisibleWord()})
 document.addEventListener('DOMContentLoaded',watchShelfAnswer,{once:true})
 window.addEventListener('pageshow',watchShelfAnswer)

@@ -411,13 +411,6 @@ body:has(#n4Board) #soundbar #status {max-width:100%;overflow-wrap:anywhere}
 }
 /* Preserve the actual opt-in flow instead of automatically loading speech. */
 .foundationN5 #wordVoiceTip:not(:empty) {margin:-5px clamp(15px,3vw,28px) 10px}
-.foundationN5 .fcVoiceSetup summary {
-  display:flex;align-items:center;gap:5px;min-height:44px;
-  cursor:pointer;font-size:14px;color:var(--sub);list-style:none;
-}
-.foundationN5 .fcVoiceSetup summary::-webkit-details-marker {display:none}
-.foundationN5 .fcVoiceSetup summary:after {content:"›";font-size:19px;color:var(--blue)}
-.foundationN5 .fcVoiceSetup[open] summary:after {transform:rotate(90deg)}
 :is(.foundationN5 .n5VoiceTip,body:has(#n4Board) #status) button {
   min-height:44px!important;color:var(--blue)!important;
   background:var(--fc-halo)!important;
