@@ -4,19 +4,26 @@
   'use strict';
   const resume=window.BiyoriResume;
   const kind='listen';
-  const entry=resume?.requested(kind)?resume.current(kind):null;
+  // A reload is local to this tab. Never steal another tab's current question.
+  const tabKey='biyori.listen.tab.v1',address=location.pathname+location.search+location.hash;
+  let pinned;
+  try{
+    const v=JSON.parse(sessionStorage.getItem(tabKey));
+    if(performance.getEntriesByType('navigation')[0]?.type==='reload'&&v?.address===address)pinned=v.details;
+  }catch{}
+  const entry=pinned||(resume?.requested(kind)?resume.current(kind):null);
   const field=$('answer');
-  let heard=-1,started=-1,drop,details,loading=false;
+  let drop,details;
   const previousFill=fill,previousGrade=grade;
 
-  audio.addEventListener('playing',()=>{started=serial});
-  audio.addEventListener('ended',()=>{if(started===serial)heard=serial});
+  // Playback is checked inside listen.html, even if this optional resume
+  // script fails to load. Never reconstruct listening credit from a draft.
   function mark(subscribeOnly=false){
-    if(loading)return;
     const index=banks[d].indexOf(current());
     if(index===-1)return;
     const phase=quiz?(d===3?'challenge':'write'):'read';
     details={mode:d,index,phase,filter,sub:assisted?'hint':'open'};
+    try{sessionStorage.setItem(tabKey,JSON.stringify({address:location.pathname+location.search+location.hash,details}))}catch{}
     if(!subscribeOnly)resume?.mark(kind,details);
     if(quiz)drop=resume?.bind(field,kind,details,[d,index],100);
   }
@@ -25,34 +32,31 @@
   fill=function(){
     const prior=resume?.current(kind);
     previousFill();
-    if(!loading&&quiz&&prior?.mode===d&&prior.index===banks[d].indexOf(current())&&prior.sub==='hint')assisted=true;
+    if(quiz&&prior?.mode===d&&prior.index===banks[d].indexOf(current())&&prior.sub==='hint'&&
+       window.BiyoriEvidence?.ymd(new Date(prior.at))===window.BiyoriEvidence?.ymd())assisted=true;
     mark();
   };
-  grade=function(manual){
-    if(quiz&&!passed&&(d===1||d===2)&&heard!==serial){
-      if(manual)$('missNote').textContent='还没完整播放这道题，不记错。请播放后再作答。';
-      return;
-    }
-    const wasPassed=passed;
-    previousGrade(manual);
-    if(!quiz||wasPassed||!details)return;
+  grade=async function(manual){
+    if(saving)return;
+    const wasPassed=passed,token=serial;
+    await previousGrade(manual);
+    if(token!==serial||!quiz||wasPassed||!details)return;
     if(passed){
       drop?.();resume?.clear(kind,{mode:d,index:details.index});
-    }else if(assisted&&!loading){
+      try{sessionStorage.removeItem(tabKey)}catch{}
+    }else if(assisted){
       details.sub='hint';resume?.mark(kind,details);
     }
   };
   // Don't replace a newer bookmark just because an old tab was opened.
   $('play').addEventListener('click',()=>{if(!quiz&&!passed)mark()});
-  if(!entry&&quiz)mark(true);
+  if(!entry&&quiz)mark(!new URLSearchParams(location.search).has('special'));
   if(entry&&Number.isInteger(entry.mode)&&Number.isInteger(entry.index)&&banks[entry.mode]?.[entry.index]){
     const row=banks[entry.mode][entry.index];
-    loading=true;
-    openTab(entry.mode);
-    quiz=!!d&&(entry.phase==='write'||entry.phase==='challenge');
-    const which=['todo','miss','all'].includes(entry.filter)&&subset(entry.filter).includes(row)?entry.filter:'all';
-    loading=false;
-    refresh(which,row,false);
+    const writing=!!entry.mode&&(entry.phase==='write'||entry.phase==='challenge'),state=statusOf(row);
+    const which=entry.filter==='todo'&&!['pass','known'].includes(state)||entry.filter==='miss'&&state==='miss'?entry.filter:'all';
+    // A restored quiz must never render its answer in an intermediate read view.
+    openTab(entry.mode,writing,row,which);
     if(quiz&&d!==3)$('notice').textContent='已恢复上次输入。请重听本题再作答。';
   }
 })();

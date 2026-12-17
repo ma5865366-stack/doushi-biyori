@@ -193,7 +193,12 @@ dialog.sentenceStudio::backdrop{background:#0e224983}
 button.studyEntry,#nyday button.studyEntry{min-height:44px;margin-top:10px;font-weight:600;font-size:15px;background:var(--ice,#eaf2ff);color:var(--day,#205abb);border:0;padding:9px 14px;border-radius:12px;cursor:pointer}
 @media(max-width:520px){dialog.sentenceStudio{padding:0 13px 16px}.sentenceStudio .stTools{gap:5px}.sentenceStudio .stTools button{padding:7px;font-size:14px}.sentenceStudio .stExplain{margin-left:4px}.sentenceStudio .stPart button{gap:6px}.sentenceStudio .stTerm{font-size:19px}.sentenceStudio .stRole{max-width:62px}.sentenceStudio .stLead div{font-size:20px}}
 </style>
-<script src="study-resume.js?v=b07136011e7c"></script>
+<script src="listening-coverage.js?v=9528da9b8958"></script>
+<script src="study-resume.js?v=8d5089d74520"></script>
+<script src="sentence-attempt.js?v=ebd25d8d48c7"></script>
+<script src="study-write.js?v=1d8bb64d738d"></script>
+<script src="learning-catalog.js?v=c8653972199d"></script>
+<script src="learning-evidence.js?v=108bf358578c"></script>
 <script>
 (()=>{
 const deck=[["大晦日", "おおみそか", "名词", "除夕，12月31日", "*大晦日[おおみそか]*は家族[かぞく]とそばを食[た]べます。", "除夕和家人一起吃荞麦面。", "一年中的最后一天。新年第一天叫「元日（がんじつ）」。"], ["初詣", "はつもうで", "名词", "新年首次参拜", "元日[がんじつ]に神社[じんじゃ]へ*初詣[はつもうで]*に行[い]きます。", "元旦去神社进行新年第一次参拜。", "「神社へ」表示方向，「初詣に」表示去的目的。"], ["生放送", "なまほうそう", "名词・サ变", "现场直播", "今夜[こんや]の番組[ばんぐみ]は*生放送[なまほうそう]*です。", "今晚的节目是现场直播。", "「生」在这里读「なま」，表示实时播出。"], ["行列ができる", "ぎょうれつができる", "短语・一段", "排起长队，形成队伍", "店[みせ]の前[まえ]に*行列[ぎょうれつ]ができました*。", "店门口排起了长队。", "「行列」是形成的队伍，用「が」。这里的「できる」表示形成。"], ["健康を祈る", "けんこうをいのる", "短语・五段", "祈求身体健康", "神社[じんじゃ]で家族[かぞく]の*健康[けんこう]を祈[いの]りました*。", "在神社为家人祈求健康。", "「家族の」修饰「健康」，「を」标出祈求的内容。"], ["できる", "できる", "一段・自动词", "能，会；建成，形成", "駅[えき]の近[ちか]くに新[あたら]しい店[みせ]が*できました*。", "车站附近新开了一家店。", "「料理ができる」是会做饭，「店ができる」是店开起来了。"], ["新しい", "あたらしい", "い形容词", "新的", "*新[あたら]しい*靴[くつ]を買[か]いました。", "买了双新鞋。", "直接修饰名词「新しい靴」。过去式是「新しかった」。"], ["始まる", "はじまる", "五段・自动词", "开始", "もうすぐ授業[じゅぎょう]が*始[はじ]まります*。", "马上就要上课了。", "课开始用「授業が始まる」，老师开始讲课用「先生が授業を始める」。"], ["学生", "がくせい", "名词", "学生", "兄[あに]は大学[だいがく]の*学生[がくせい]*です。", "哥哥是大学生。", "「学生」泛指学生，大学生也常用「大学生」。"], ["少ない", "すくない", "い形容词", "少，数量少", "朝[あさ]は電車[でんしゃ]の乗客[じょうきゃく]が*少[すく]ない*です。", "早上电车里的乘客很少。", "人少常用「人が少ない」。反义词是「多い」。"], ["長い", "ながい", "い形容词", "长，时间久", "駅[えき]で*長[なが]い*時間[じかん]待[ま]ちました。", "在车站等了很久。", "「長い髪」说长度，「長い時間」说时长。"], ["質問", "しつもん", "名词・サ变", "问题，提问", "先生[せんせい]に一[ひと]つ*質問[しつもん]しました*。", "向老师提了一个问题。", "「人に質問する」用「に」标出提问的对象。"], ["答える", "こたえる", "一段・自动词", "回答", "先生[せんせい]の質問[しつもん]に*答[こた]えました*。", "回答了老师的问题。", "「質問に答える」用「に」标出要回答的问题。"], ["健康", "けんこう", "名词・な形容词", "健康", "*健康[けんこう]*のために毎朝[まいあさ]歩[ある]きます。", "为了健康，每天早上都走路。", "作名词用「健康のために」，修饰人用「健康な人」。"], ["家庭", "かてい", "名词", "家庭，家庭生活", "父[ちち]は*家庭[かてい]*を大切[たいせつ]にしています。", "父亲很重视家庭。", "「家庭」侧重家庭生活和环境。「家族」侧重家人。"], ["音楽", "おんがく", "名词", "音乐", "電車[でんしゃ]で*音楽[おんがく]*を聞[き]きます。", "在电车上听音乐。", "「音楽を聞く」中，听的内容用「を」。"], ["並ぶ", "ならぶ", "五段・自动词", "排队，排列", "切符[きっぷ]を買[か]うために*並[なら]びました*。", "为了买票排了队。", "人排队用「並ぶ」，把东西摆成一排用「並べる」。"], ["幸せ", "しあわせ", "名词・な形容词", "幸福，幸福的", "家族[かぞく]といると*幸[しあわ]せ*です。", "和家人在一起就感到幸福。", "「幸せな時間」是幸福的时光，「幸せを祈る」是祈愿幸福。"], ["静か", "しずか", "な形容词", "安静的", "ここは*静[しず]かな*町[まち]です。", "这里是一座安静的小镇。", "修饰名词用「静かな」，修饰动作用「静かに」。"], ["毎年", "まいとし", "时间名词", "每年", "*毎年[まいとし]*、家族[かぞく]と旅行[りょこう]します。", "每年都和家人旅行。", "也读「まいねん」。表示每年做某事，通常不加「に」。"], ["祈る", "いのる", "五段・他动词", "祈祷，祈愿", "試験[しけん]の合格[ごうかく]を*祈[いの]っています*。", "正祈愿考试合格。", "「祈る」属于五段动词。て形是「祈って」。"], ["ようやく", "ようやく", "副词", "终于，好不容易", "一時間[いちじかん]待[ま]って、*ようやく*入[はい]れました。", "等了一个小时，终于进去了。", "强调经过等待或努力之后，结果才出现。"], ["日本人", "にほんじん", "名词", "日本人", "隣[となり]の席[せき]の人[ひと]は*日本人[にほんじん]*です。", "邻座的人是日本人。", "表示国籍时，「人」读「じん」，如「中国人（ちゅうごくじん）」。"], ["家族", "かぞく", "名词", "家人，家庭成员", "週末[しゅうまつ]は*家族[かぞく]*と過[す]ごします。", "周末和家人一起过。", "「家族と」表示和家人一起，「家族の写真」指家人的照片。"], ["見る", "みる", "一段・他动词", "看，观看", "夜[よる]は家[いえ]で映画[えいが]を*見[み]ます*。", "晚上在家看电影。", "主动去看用「見る」，自然映入眼帘用「見える」。"], ["思い出す", "おもいだす", "五段・他动词", "想起，回忆起", "この歌[うた]を聞[き]くと、故郷[ふるさと]を*思[おも]い出[だ]します*。", "一听到这首歌就会想起故乡。", "「～と」引出自然发生的结果。「故郷を」是想起的内容。"], ["番組", "ばんぐみ", "名词", "电视或广播节目", "毎週[まいしゅう]この*番組[ばんぐみ]*を見[み]ています。", "每周都看这个节目。", "读作「ばんぐみ」，「組」在这里读浊音「ぐみ」。"], ["正月", "しょうがつ", "名词", "新年，正月", "お*正月[しょうがつ]*は実家[じっか]で過[す]ごします。", "新年在老家过。", "日常常说「お正月」。特指一月一日时用「元日」。"], ["紅白歌合戦", "こうはくうたがっせん", "专有名词", "红白歌会", "大晦日[おおみそか]に*紅白歌合戦[こうはくうたがっせん]*を見[み]ます。", "除夕看红白歌会。", "拆开记「こうはく・うた・がっせん」，注意「がっせん」中有小「っ」。"], ["忘れる", "わすれる", "一段・他动词", "忘记，遗忘", "電車[でんしゃ]に傘[かさ]を*忘[わす]れました*。", "把伞忘在电车上了。", "「に」标出遗落物品的地点，「を」标出遗落的物品。"], ["資料", "しりょう", "名词", "资料，材料", "会議[かいぎ]の*資料[しりょう]*を読[よ]みました。", "读了会议资料。", "「りょう」有小「ょ」和长音「う」。"], ["届く", "とどく", "五段・自动词", "送到，寄到", "今朝[けさ]、荷物[にもつ]が*届[とど]きました*。", "今天早上包裹到了。", "东西送到用「荷物が届く」，把东西送去用「荷物を届ける」。"], ["思う", "おもう", "五段・他动词", "想，认为", "明日[あした]は晴[は]れると*思[おも]います*。", "我觉得明天会放晴。", "「普通形＋と思う」表达自己的判断，「と」前面是想法的内容。"], ["行く", "いく", "五段・自动词", "去，前往", "明日[あした]は図書館[としょかん]に*行[い]きます*。", "明天去图书馆。", "「行く」的て形和た形是特例，分别为「行って」「行った」。"], ["言う", "いう", "五段・他动词", "说，讲", "友達[ともだち]に「またね」と*言[い]いました*。", "和朋友说了句“再见”。", "写作「いう」，口语中常听起来像「ゆう」。引用的话后接「と」。"], ["時間", "じかん", "名词", "时间，小时", "まだ*時間[じかん]*があります。", "还有时间。", "「時間がある」表示有时间，「一時間」表示一个小时。"], ["入る", "はいる", "五段・自动词", "进入，进去", "教室[きょうしつ]に*入[はい]りました*。", "进了教室。", "进入的空间用「に」。「入る」是五段动词，て形是「入って」。"], ["作る", "つくる", "五段・他动词", "制作，做", "母[はは]と夕飯[ゆうはん]を*作[つく]りました*。", "和妈妈一起做了晚饭。", "「作る」是五段动词。做饭、做点心、制作资料都可以用它。"], ["多い", "おおい", "い形容词", "多，数量多", "休日[きゅうじつ]は観光客[かんこうきゃく]が*多[おお]い*です。", "节假日游客很多。", "「人が多い」表示人多。修饰名词时可用「多くの人」。"], ["会社", "かいしゃ", "名词", "公司", "駅[えき]の近[ちか]くの*会社[かいしゃ]*で働[はたら]いています。", "在车站附近的一家公司工作。", "「会社で働く」表示在公司工作，「会社に行く」表示去公司。"]];
@@ -495,21 +500,29 @@ function setAI(on){window.sessionVoice=on?'ai':'auto';try{localStorage.setItem(v
 
 function makeRecordingPlayer(media,report){
  const key='doushi-audio-path-1'
- let ctx,source,watch,gap,epoch=0,active='',chosen='',clip=null,buffer=null,rate=1
+ const coverage=window.BiyoriListeningCoverage?.(media)
+ function completedNative(){
+  if(coverage?.complete())return true
+  cancel()
+  report('partial',coverage?'未从头播完，请重听。':'播放校验未加载，请刷新或换个方式重听。')
+  return false
+ }
+ let ctx,source,watch,gap,soundStart,epoch=0,active='',chosen='',clip=null,buffer=null,rate=1
  try{chosen=localStorage.getItem(key)||''}catch{}
  const other=m=>m==='media'?'buffer':'media'
  const label=m=>m==='media'?'播放器二':'播放器一'
  function preferred(){return chosen|| (rate===1?'buffer':'media')}
  function remember(m){chosen=m;try{localStorage.setItem(key,m)}catch{}}
  function cancel(pause=true){
-  epoch++;clearTimeout(watch);clearTimeout(gap)
+  epoch++;clearTimeout(watch);clearTimeout(gap);clearTimeout(soundStart)
   if(source){
    source.onended=null
    try{source.stop()}catch{}
    source.disconnect();source=null
   }
   active='';media.onplaying=media.onended=media.onerror=null
-  if(pause)media.pause()
+  // A user's native pause/resume keeps the current continuous attempt.
+  if(pause){coverage?.reset();media.pause()}
  }
  function select(next,speed=1){
   cancel()
@@ -551,7 +564,7 @@ function makeRecordingPlayer(media,report){
     watch=setTimeout(fail,15000)
    }
    function end(){
-    if(!live())return
+    if(!live()||(mode==='media'&&!completedNative()))return
     cancel()
     if(--left>0){gap=setTimeout(()=>attempt(mode,true),480);return}
     report('done',label(mode)+' · 已播完')
@@ -585,8 +598,15 @@ function makeRecordingPlayer(media,report){
      source=ctx.createBufferSource();source.buffer=audio;source.playbackRate.value=rate
      source.connect(ctx.destination);source.onended=end
      // Give a newly opened output route enough time to play the first syllable.
-     source.start(ctx.currentTime+.15)
-     start()
+     const at=ctx.currentTime+.15
+     source.start(at)
+     // A scheduled source has not started during the silent lead-in.
+     const reportStart=()=>{
+      if(!live())return
+      if(ctx.state==='running'&&ctx.currentTime>=at)return start()
+      soundStart=setTimeout(reportStart,Math.max(10,Math.ceil((at-ctx.currentTime)*1000)))
+     }
+     reportStart()
     }).catch(fail)
    }catch{fail()}
   }
@@ -597,7 +617,7 @@ function makeRecordingPlayer(media,report){
   if(active==='media'||media.paused)return
   cancel(false);active='manual';remember('media')
   media.onplaying=()=>report('playing','播放器二 · 播放中')
-  media.onended=()=>{active='';report('done','播放器二 · 已播完')}
+  media.onended=()=>{if(completedNative()){active='';report('done','播放器二 · 已播完')}}
   media.onerror=()=>{active='';report('error','播放失败，请换个方式重试')}
  })
  media.addEventListener('pause',()=>{
@@ -613,6 +633,19 @@ function makeRecordingPlayer(media,report){
 const phraseData=[[["毎朝[まいあさ]", "时", "每天早上", "segments/0"], ["パンを", "宾", "面包", "segments/1"], ["食[た]べます", "谓", "吃", "ai/271"]], [["寝[ね]る前[まえ]に", "时", "睡觉前", "segments/2"], ["水[みず]を", "宾", "水", "segments/3"], ["飲[の]みます", "谓", "喝", "ai/280"]], [["明日[あした]", "时", "明天", "segments/4"], ["バスで", "法", "坐公交车", "segments/5"], ["学校[がっこう]に", "向", "学校", "segments/6"], ["行[い]きます", "谓", "去", "ai/290"]], [["週末[しゅうまつ]に", "时", "周末", "segments/7"], ["友達[ともだち]が", "主", "朋友", "segments/8"], ["家[うち]に", "向", "家里", "segments/9"], ["来[き]ます", "谓", "来", "ai/300"]], [["今日[きょう]は", "题", "今天", "segments/10"], ["早[はや]く", "状", "早点", "segments/11"], ["家[うち]に", "向", "家里", "segments/9"], ["帰[かえ]ります", "谓", "回去", "ai/309"]], [["兄[あに]と", "伴", "和哥哥", "segments/12"], ["映画[えいが]を", "宾", "电影", "segments/13"], ["見[み]ました", "谓", "看了", "segments/14"]], [["電車[でんしゃ]で", "地", "在电车上", "segments/15"], ["音楽[おんがく]を", "宾", "音乐", "segments/16"], ["聞[き]きます", "谓", "听", "ai/328"]], [["図書館[としょかん]で", "地", "在图书馆", "segments/17"], ["本[ほん]を", "宾", "书", "segments/18"], ["読[よ]みます", "谓", "读", "ai/338"]], [["母[はは]に", "对", "给妈妈", "segments/19"], ["手紙[てがみ]を", "宾", "信", "segments/20"], ["書[か]きました", "谓", "写了", "segments/21"]], [["先生[せんせい]と", "伴", "和老师", "segments/22"], ["日本語[にほんご]で", "法", "用日语", "segments/23"], ["話[はな]しました", "谓", "交谈了", "segments/24"]], [["駅[えき]で", "地", "在车站", "segments/25"], ["切符[きっぷ]を", "宾", "车票", "segments/26"], ["買[か]います", "谓", "买", "ai/368"]], [["駅[えき]の前[まえ]で", "地", "在车站前", "segments/27"], ["友達[ともだち]を", "宾", "朋友", "segments/28"], ["待[ま]ちます", "谓", "等", "ai/378"]], [["明日[あした]", "时", "明天", "segments/4"], ["友達[ともだち]に", "对", "朋友", "segments/29"], ["会[あ]います", "谓", "见面", "ai/388"]], [["毎朝[まいあさ]", "时", "每天早上", "segments/0"], ["七時[しちじ]に", "时", "七点", "segments/30"], ["起[お]きます", "谓", "起床", "ai/398"]], [["昨日[きのう]は", "题", "昨天", "segments/31"], ["十時[じゅうじ]に", "时", "十点", "segments/32"], ["寝[ね]ました", "谓", "睡了", "segments/33"]], [["夕食[ゆうしょく]の後[あと]で", "时", "晚饭后", "segments/34"], ["宿題[しゅくだい]を", "宾", "作业", "segments/35"], ["します", "谓", "做", "ai/416"]], [["毎日[まいにち]", "时", "每天", "segments/36"], ["日本語[にほんご]を", "宾", "日语", "segments/37"], ["勉強[べんきょう]します", "谓", "学习", "ai/425"]], [["弟[おとうと]と", "伴", "和弟弟", "segments/38"], ["公園[こうえん]で", "地", "在公园", "segments/39"], ["遊[あそ]びます", "谓", "玩", "ai/435"]], [["夏休[なつやす]みに", "时", "暑假", "segments/40"], ["海[うみ]で", "地", "在海里", "segments/41"], ["泳[およ]ぎました", "谓", "游了泳", "segments/42"]], [["ここで", "地", "在这里", "segments/43"], ["少[すこ]し", "状", "稍微", "segments/44"], ["休[やす]みましょう", "谓", "休息一下吧", "segments/45"]], [["新宿駅[しんじゅくえき]で", "地", "在新宿站", "segments/46"], ["電車[でんしゃ]に", "乘", "电车", "segments/47"], ["乗[の]ります", "谓", "乘坐", "ai/464"]], [["次[つぎ]の駅[えき]で", "地", "在下一站", "segments/48"], ["電車[でんしゃ]を", "离", "电车", "segments/49"], ["降[お]ります", "谓", "下车", "ai/474"]], [["駅[えき]から", "起", "从车站", "segments/50"], ["家[うち]まで", "终", "到家", "segments/51"], ["歩[ある]きます", "谓", "步行", "ai/483"]], [["毎朝[まいあさ]", "时", "每天早上", "segments/0"], ["公園[こうえん]を", "路", "穿过公园", "segments/52"], ["走[はし]ります", "谓", "跑步", "ai/493"]], [["靴[くつ]を", "宾", "鞋", "segments/53"], ["脱[ぬ]いで", "接", "脱下后", "segments/54"], ["部屋[へや]に", "向", "房间", "segments/55"], ["入[はい]ります", "谓", "进去", "ai/503"]], [["朝[あさ]の八時[はちじ]に", "时", "早上八点", "segments/56"], ["家[いえ]を", "离", "家", "segments/57"], ["出[で]ます", "谓", "离开", "ai/513"]], [["朝[あさ]", "时", "早上", "segments/58"], ["窓[まど]を", "宾", "窗户", "segments/59"], ["開[あ]けます", "谓", "打开", "ai/522"]], [["ドアを", "宾", "门", "segments/60"], ["閉[し]めてください", "谓", "请关上", "segments/61"]], [["机[つくえ]の上[うえ]に", "在", "桌子上", "segments/62"], ["本[ほん]が", "主", "书", "segments/63"], ["あります", "谓", "有", "ai/540"]], [["庭[にわ]に", "在", "院子里", "segments/64"], ["猫[ねこ]が", "主", "猫", "segments/65"], ["います", "谓", "有", "ai/546"]], [["日曜日[にちようび]に", "时", "星期天", "segments/66"], ["カレーを", "宾", "咖喱", "segments/67"], ["作[つく]ります", "谓", "做", "ai/552"]], [["授業[じゅぎょう]で", "地", "在课上", "segments/68"], ["辞書[じしょ]を", "宾", "词典", "segments/69"], ["使[つか]います", "谓", "使用", "ai/562"]], [["食事[しょくじ]の前[まえ]に", "时", "吃饭前", "segments/70"], ["手[て]を", "宾", "手", "segments/71"], ["洗[あら]います", "谓", "洗", "ai/572"]], [["寒[さむ]いので", "因", "因为冷", "segments/72"], ["コートを", "宾", "大衣", "segments/73"], ["着[き]ます", "谓", "穿", "ai/582"]], [["はさみで", "法", "用剪刀", "segments/74"], ["紙[かみ]を", "宾", "纸", "segments/75"], ["切[き]ります", "谓", "剪", "ai/591"]], [["図書館[としょかん]で", "地", "在图书馆", "segments/17"], ["本[ほん]を", "宾", "书", "segments/18"], ["借[か]りました", "谓", "借了", "segments/76"]], [["友達[ともだち]に", "对", "给朋友", "segments/29"], ["傘[かさ]を", "宾", "伞", "segments/77"], ["貸[か]しました", "谓", "借出去了", "segments/78"]], [["妹[いもうと]に", "对", "给妹妹", "segments/79"], ["英語[えいご]を", "宾", "英语", "segments/80"], ["教[おし]えます", "谓", "教", "ai/620"]], [["先生[せんせい]に", "师", "跟老师", "segments/81"], ["ピアノを", "宾", "钢琴", "segments/82"], ["習[なら]っています", "谓", "正在学", "segments/83"]], [["去年[きょねん]", "时", "去年", "segments/84"], ["ペットの金魚[きんぎょ]が", "主", "养的金鱼", "segments/85"], ["死[し]にました", "谓", "死了", "segments/86"]], [["朝[あさ]の九時[くじ]に", "时", "早上九点", "segments/87"], ["店[みせ]が", "主", "店铺", "segments/88"], ["開[あ]きます", "谓", "开门", "ai/645"]], [["もうすぐ", "时", "马上", "segments/89"], ["電車[でんしゃ]のドアが", "主", "电车门", "segments/90"], ["閉[し]まります", "谓", "关上", "ai/651"]], [["九時[くじ]に", "时", "九点", "segments/91"], ["授業[じゅぎょう]が", "主", "课", "segments/92"], ["始[はじ]まります", "谓", "开始", "ai/657"]], [["来月[らいげつ]から", "起", "从下个月起", "segments/93"], ["アルバイトを", "宾", "打工", "segments/94"], ["始[はじ]めます", "谓", "开始", "ai/663"]], [["バスが", "主", "公交车", "segments/95"], ["駅前[えきまえ]で", "地", "在车站前", "segments/96"], ["止[と]まりました", "谓", "停了下来", "segments/97"]], [["ここに", "停", "这里", "segments/98"], ["車[くるま]を", "宾", "车", "segments/99"], ["止[と]めないでください", "谓", "请不要停放", "segments/100"]], [["旅行[りょこう]の日[ひ]が", "主", "旅行日期", "segments/101"], ["決[き]まりました", "谓", "定下来了", "segments/102"]], [["自分[じぶん]で", "独", "自己", "segments/103"], ["進路[しんろ]を", "宾", "未来的方向", "segments/104"], ["決[き]めます", "谓", "决定", "ai/693"]], [["電車[でんしゃ]の時間[じかん]が", "主", "电车时间", "segments/105"], ["変[か]わりました", "谓", "变了", "segments/106"]], [["会議[かいぎ]の場所[ばしょ]を", "宾", "会议地点", "segments/107"], ["変[か]えました", "谓", "更改了", "segments/108"]], [["将来[しょうらい]のことを", "宾", "将来的事", "segments/109"], ["考[かんが]えます", "谓", "考虑", "ai/717"]], [["明日[あした]は", "题", "明天", "segments/110"], ["雨[あめ]が", "主", "雨", "segments/111"], ["降[ふ]ると", "引", "会下", "segments/112"], ["思[おも]います", "谓", "觉得", "ai/726"]], [["今朝[けさ]", "时", "今天早上", "segments/113"], ["そのニュースを", "宾", "那条消息", "segments/114"], ["知[し]りました", "谓", "得知了", "segments/115"]], [["毎日[まいにち]", "时", "每天", "segments/36"], ["新[あたら]しい単語[たんご]を", "宾", "新单词", "segments/116"], ["覚[おぼ]えます", "谓", "记住", "ai/741"]], [["電車[でんしゃ]に", "遗", "在电车上", "segments/47"], ["傘[かさ]を", "宾", "伞", "segments/77"], ["忘[わす]れました", "谓", "忘了", "segments/117"]], [["駅[えき]の近[ちか]くで", "地", "在车站附近", "segments/118"], ["部屋[へや]を", "宾", "房间", "segments/119"], ["探[さが]しています", "谓", "正在找", "segments/120"]], [["駅前[えきまえ]で", "地", "在车站前", "segments/96"], ["安[やす]い店[みせ]を", "宾", "便宜的店", "segments/121"], ["見[み]つけました", "谓", "找到了", "segments/122"]], [["父[ちち]の仕事[しごと]を", "宾", "爸爸的工作", "segments/123"], ["手伝[てつだ]います", "谓", "帮忙", "ai/778"]], [["この荷物[にもつ]を", "宾", "这件行李", "segments/124"], ["持[も]ちましょうか", "谓", "我来拿好吗", "segments/125"]], [["机[つくえ]を", "宾", "桌子", "segments/126"], ["隣[となり]の部屋[へや]に", "向", "隔壁房间", "segments/127"], ["運[はこ]びます", "谓", "搬运", "ai/798"]], [["時間[じかん]が", "主", "时间", "segments/128"], ["ないので", "因", "因为没有", "segments/129"], ["急[いそ]ぎましょう", "谓", "快一点吧", "segments/130"]], [["今朝[けさ]", "时", "今天早上", "segments/113"], ["授業[じゅぎょう]に", "迟", "上课", "segments/131"], ["遅[おく]れました", "谓", "迟到了", "segments/132"]], [["新宿[しんじゅく]で", "地", "在新宿", "segments/133"], ["山手線[やまのてせん]に", "乘", "山手线", "segments/134"], ["乗[の]り換[か]えます", "谓", "换乘", "ai/824"]], [["電車[でんしゃ]で", "法", "坐电车", "segments/15"], ["学校[がっこう]に", "向", "学校", "segments/6"], ["通[かよ]っています", "谓", "经常往返", "segments/135"]], [["姉[あね]は", "题", "姐姐", "segments/136"], ["東京[とうきょう]に", "在", "东京", "segments/137"], ["住[す]んでいます", "谓", "住着", "segments/138"]], [["兄[あに]は", "题", "哥哥", "segments/139"], ["病院[びょういん]で", "地", "在医院", "segments/140"], ["働[はたら]いています", "谓", "工作", "segments/141"]], [["夜更[よふ]かしを", "宾", "熬夜", "segments/142"], ["やめました", "谓", "戒掉了", "segments/143"]], [["旅行[りょこう]の荷物[にもつ]を", "宾", "旅行的行李", "segments/144"], ["準備[じゅんび]します", "谓", "准备", "ai/871"]], [["電話[でんわ]で", "法", "打电话", "segments/145"], ["ホテルを", "宾", "酒店", "segments/146"], ["予約[よやく]しました", "谓", "预订了", "segments/147"]], [["先生[せんせい]が", "主", "老师", "segments/148"], ["文法[ぶんぽう]を", "宾", "语法", "segments/149"], ["説明[せつめい]します", "谓", "讲解", "ai/891"]], [["最近[さいきん]", "时", "最近", "segments/150"], ["観光客[かんこうきゃく]が", "主", "游客", "segments/151"], ["増[ふ]えました", "谓", "增加了", "segments/152"]], [["読書[どくしょ]の時間[じかん]を", "宾", "阅读时间", "segments/153"], ["増[ふ]やします", "谓", "增加", "ai/907"]], [["町[まち]の人口[じんこう]が", "主", "镇上的人口", "segments/154"], ["減[へ]っています", "谓", "正在减少", "segments/155"]], [["砂糖[さとう]の量[りょう]を", "宾", "糖的用量", "segments/156"], ["減[へ]らしました", "谓", "减少了", "segments/157"]], [["明日[あした]も", "也", "明天也", "segments/158"], ["暑[あつ]さが", "主", "炎热天气", "segments/159"], ["続[つづ]きます", "谓", "持续", "ai/933"]], [["毎朝[まいあさ]の運動[うんどう]を", "宾", "每天早上的运动", "segments/160"], ["続[つづ]けています", "谓", "一直坚持", "segments/161"]], [["野菜[やさい]の値段[ねだん]が", "主", "蔬菜价格", "segments/162"], ["上[あ]がりました", "谓", "上涨了", "segments/163"]], [["もう少[すこ]し", "状", "再稍微", "segments/164"], ["音量[おんりょう]を", "宾", "音量", "segments/165"], ["上[あ]げてください", "谓", "请调高", "segments/166"]], [["夜[よる]は", "题", "晚上", "segments/167"], ["気温[きおん]が", "主", "气温", "segments/168"], ["下[さ]がります", "谓", "降低", "ai/963"]], [["エアコンの温度[おんど]を", "宾", "空调温度", "segments/169"], ["下[さ]げました", "谓", "调低了", "segments/170"]], [["昨日[きのう]", "时", "昨天", "segments/171"], ["日本語[にほんご]の試験[しけん]に", "对", "日语考试", "segments/172"], ["申[もう]し込[こ]みました", "谓", "报名了", "segments/173"]], [["友達[ともだち]の誘[さそ]いを", "宾", "朋友的邀请", "segments/174"], ["断[ことわ]りました", "谓", "拒绝了", "segments/175"]], [["自分[じぶん]で", "独", "自己", "segments/103"], ["好[す]きな科目[かもく]を", "宾", "喜欢的科目", "segments/176"], ["選[えら]びます", "谓", "选择", "ai/998"]], [["二[ふた]つの商品[しょうひん]の値段[ねだん]を", "宾", "两件商品的价格", "segments/177"], ["比[くら]べます", "谓", "比较", "ai/1008"]], [["辞書[じしょ]で", "法", "用词典", "segments/178"], ["言葉[ことば]の意味[いみ]を", "宾", "词语的意思", "segments/179"], ["調[しら]べます", "谓", "查", "ai/1017"]], [["先生[せんせい]に", "对", "向老师", "segments/81"], ["自分[じぶん]の考[かんが]えを", "宾", "自己的想法", "segments/180"], ["伝[つた]えます", "谓", "表达", "ai/1026"]], [["玄関[げんかん]で", "地", "在门口", "segments/181"], ["荷物[にもつ]を", "宾", "包裹", "segments/182"], ["受[う]け取[と]りました", "谓", "收到了", "segments/183"]], [["交番[こうばん]に", "向", "派出所", "segments/184"], ["財布[さいふ]を", "宾", "钱包", "segments/185"], ["届[とど]けました", "谓", "送去了", "segments/186"]], [["何[なん]とか", "状", "总算", "segments/187"], ["終電[しゅうでん]に", "赶", "末班车", "segments/188"], ["間[ま]に合[あ]いました", "谓", "赶上了", "segments/189"]], [["日本[にほん]の生活[せいかつ]に", "对", "日本的生活", "segments/190"], ["慣[な]れました", "谓", "习惯了", "segments/191"]], [["この本[ほん]は", "题", "这本书", "segments/192"], ["試験対策[しけんたいさく]に", "用", "对备考", "segments/193"], ["役立[やくだ]ちます", "谓", "有帮助", "ai/1066"]], [["家族[かぞく]が", "主", "家人", "segments/194"], ["私[わたし]を", "宾", "我", "segments/195"], ["支[ささ]えてくれました", "谓", "给了支持", "segments/196"]], [["交通[こうつう]のルールを", "宾", "交通规则", "segments/197"], ["守[まも]りましょう", "谓", "遵守吧", "segments/198"]], [["先生[せんせい]に", "对", "向老师", "segments/81"], ["助[たす]けを", "宾", "帮助", "segments/199"], ["求[もと]めました", "谓", "寻求了", "segments/200"]], [["自分[じぶん]の間違[まちが]いを", "宾", "自己的错误", "segments/201"], ["認[みと]めました", "谓", "承认了", "segments/202"]], [["新[あたら]しい課題[かだい]に", "对", "新课题", "segments/203"], ["取[と]り組[く]みます", "谓", "着手处理", "ai/1109"]], [["この食品[しょくひん]は", "题", "这种食品", "segments/204"], ["乳成分[にゅうせいぶん]を", "宾", "乳成分", "segments/205"], ["含[ふく]みます", "谓", "包含", "ai/1119"]], [["言葉[ことば]で", "法", "用语言", "segments/206"], ["感謝[かんしゃ]の気持[きも]ちを", "宾", "感激之情", "segments/207"], ["表[あらわ]します", "谓", "表达", "ai/1125"]], [["週末[しゅうまつ]の交流会[こうりゅうかい]に", "对", "周末的交流会", "segments/208"], ["参加[さんか]します", "谓", "参加", "segments/209"]], [["出発[しゅっぱつ]の時間[じかん]を", "宾", "出发时间", "segments/210"], ["確認[かくにん]します", "谓", "确认", "ai/1145"]], [["大晦日[おおみそか]は", "题", "除夕这天", "segments/211"], ["家族[かぞく]と", "伴", "和家人", "segments/212"], ["そばを", "宾", "荞麦面", "segments/213"], ["食[た]べます", "谓", "吃", "ai/271"]], [["元日[がんじつ]に", "时", "元旦", "segments/214"], ["神社[じんじゃ]へ", "向", "神社", "segments/215"], ["初詣[はつもうで]に", "目", "新年首次参拜", "segments/216"], ["行[い]きます", "谓", "去", "ai/290"]], [["今夜[こんや]の番組[ばんぐみ]は", "题", "今晚的节目", "segments/217"], ["生放送[なまほうそう]です", "谓", "是直播", "segments/218"]], [["店[みせ]の前[まえ]に", "在", "店门口", "segments/219"], ["行列[ぎょうれつ]が", "主", "队伍", "segments/220"], ["できました", "谓", "排起来了", "segments/221"]], [["神社[じんじゃ]で", "地", "在神社", "segments/222"], ["家族[かぞく]の健康[けんこう]を", "宾", "家人的健康", "segments/223"], ["祈[いの]りました", "谓", "祈求了", "segments/224"]], [["駅[えき]の近[ちか]くに", "在", "车站附近", "segments/225"], ["新[あたら]しい店[みせ]が", "主", "一家新店", "segments/226"], ["できました", "谓", "开起来了", "segments/221"]], [["新[あたら]しい", "修", "新的", "ai/212"], ["靴[くつ]を", "宾", "鞋", "segments/53"], ["買[か]いました", "谓", "买了", "segments/227"]], [["もうすぐ", "时", "马上", "segments/89"], ["授業[じゅぎょう]が", "主", "课", "segments/92"], ["始[はじ]まります", "谓", "开始", "ai/657"]], [["兄[あに]は", "题", "哥哥", "segments/139"], ["大学[だいがく]の", "修", "大学的", "segments/228"], ["学生[がくせい]です", "谓", "是学生", "segments/229"]], [["朝[あさ]は", "题", "早上", "segments/230"], ["電車[でんしゃ]の乗客[じょうきゃく]が", "主", "电车乘客", "segments/231"], ["少[すく]ないです", "谓", "很少", "segments/232"]], [["駅[えき]で", "地", "在车站", "segments/25"], ["長[なが]い時間[じかん]", "量", "很长时间", "segments/233"], ["待[ま]ちました", "谓", "等了", "segments/234"]], [["先生[せんせい]に", "对", "向老师", "segments/81"], ["一[ひと]つ", "量", "一个", "segments/235"], ["質問[しつもん]しました", "谓", "提了问题", "segments/236"]], [["先生[せんせい]の質問[しつもん]に", "对", "老师的问题", "segments/237"], ["答[こた]えました", "谓", "回答了", "segments/238"]], [["健康[けんこう]のために", "目", "为了健康", "segments/239"], ["毎朝[まいあさ]", "时", "每天早上", "segments/0"], ["歩[ある]きます", "谓", "步行", "ai/483"]], [["父[ちち]は", "题", "父亲", "segments/240"], ["家庭[かてい]を", "宾", "家庭", "segments/241"], ["大切[たいせつ]にしています", "谓", "很重视", "segments/242"]], [["電車[でんしゃ]で", "地", "在电车上", "segments/15"], ["音楽[おんがく]を", "宾", "音乐", "segments/16"], ["聞[き]きます", "谓", "听", "ai/328"]], [["切符[きっぷ]を", "宾", "票", "segments/26"], ["買[か]うために", "目", "为了买", "segments/243"], ["並[なら]びました", "谓", "排了队", "segments/244"]], [["家族[かぞく]と", "伴", "和家人", "segments/212"], ["いると", "条", "只要在一起", "segments/245"], ["幸[しあわ]せです", "谓", "就很幸福", "segments/246"]], [["ここは", "题", "这里", "segments/247"], ["静[しず]かな", "修", "安静的", "segments/248"], ["町[まち]です", "谓", "是座城镇", "segments/249"]], [["毎年[まいとし]", "时", "每年", "ai/236"], ["家族[かぞく]と", "伴", "和家人", "segments/212"], ["旅行[りょこう]します", "谓", "旅行", "segments/250"]], [["試験[しけん]の合格[ごうかく]を", "宾", "考试合格", "segments/251"], ["祈[いの]っています", "谓", "正在祈愿", "segments/252"]], [["一時間[いちじかん]", "量", "一小时", "segments/253"], ["待[ま]って", "接", "等了之后", "ai/379"], ["ようやく", "状", "终于", "ai/240"], ["入[はい]れました", "谓", "得以进入", "segments/254"]], [["隣[となり]の席[せき]の人[ひと]は", "题", "邻座的人", "segments/255"], ["日本人[にほんじん]です", "谓", "是日本人", "segments/256"]], [["週末[しゅうまつ]は", "题", "周末", "segments/257"], ["家族[かぞく]と", "伴", "和家人", "segments/212"], ["過[す]ごします", "谓", "度过", "segments/258"]], [["夜[よる]は", "题", "晚上", "segments/167"], ["家[いえ]で", "地", "在家", "segments/259"], ["映画[えいが]を", "宾", "电影", "segments/13"], ["見[み]ます", "谓", "看", "ai/319"]], [["この歌[うた]を", "宾", "这首歌", "segments/260"], ["聞[き]くと", "条", "一听到", "segments/261"], ["故郷[ふるさと]を", "宾", "故乡", "segments/262"], ["思[おも]い出[だ]します", "谓", "想起", "ai/1253"]], [["毎週[まいしゅう]", "时", "每周", "segments/263"], ["この番組[ばんぐみ]を", "宾", "这个节目", "segments/264"], ["見[み]ています", "谓", "经常看", "segments/265"]], [["お正月[しょうがつ]は", "题", "新年", "segments/266"], ["実家[じっか]で", "地", "在老家", "segments/267"], ["過[す]ごします", "谓", "度过", "segments/258"]], [["大晦日[おおみそか]に", "时", "除夕", "segments/268"], ["紅白歌合戦[こうはくうたがっせん]を", "宾", "红白歌会", "segments/269"], ["見[み]ます", "谓", "看", "ai/319"]], [["電車[でんしゃ]に", "遗", "在电车上", "segments/47"], ["傘[かさ]を", "宾", "伞", "segments/77"], ["忘[わす]れました", "谓", "忘了", "segments/117"]], [["会議[かいぎ]の資料[しりょう]を", "宾", "会议资料", "segments/270"], ["読[よ]みました", "谓", "读了", "segments/271"]], [["今朝[けさ]", "时", "今天早上", "segments/113"], ["荷物[にもつ]が", "主", "包裹", "segments/272"], ["届[とど]きました", "谓", "送到了", "segments/273"]], [["明日[あした]は", "题", "明天", "segments/110"], ["晴[は]れると", "引", "会放晴", "segments/274"], ["思[おも]います", "谓", "觉得", "ai/726"]], [["明日[あした]は", "题", "明天", "segments/110"], ["図書館[としょかん]に", "向", "图书馆", "segments/275"], ["行[い]きます", "谓", "去", "ai/290"]], [["友達[ともだち]に", "对", "向朋友", "segments/29"], ["「またね」と", "引", "“回头见”", "segments/276"], ["言[い]いました", "谓", "说了", "segments/277"]], [["まだ", "状", "还", "segments/278"], ["時間[じかん]が", "主", "时间", "segments/128"], ["あります", "谓", "有", "ai/540"]], [["教室[きょうしつ]に", "向", "教室", "segments/279"], ["入[はい]りました", "谓", "进去了", "segments/280"]], [["母[はは]と", "伴", "和妈妈", "segments/281"], ["夕飯[ゆうはん]を", "宾", "晚饭", "segments/282"], ["作[つく]りました", "谓", "做了", "segments/283"]], [["休日[きゅうじつ]は", "题", "节假日", "segments/284"], ["観光客[かんこうきゃく]が", "主", "游客", "segments/151"], ["多[おお]いです", "谓", "很多", "segments/285"]], [["駅[えき]の近[ちか]くの会社[かいしゃ]で", "地", "在车站附近的公司", "segments/286"], ["働[はたら]いています", "谓", "工作", "segments/141"]]];
 const phraseNotes=[["食べる → 食べます", "一段动词去掉「る」，加「ます」。这里说除夕的习惯，吃的人从语境就能知道。", "「大晦日」的开头写「おお」，两拍都要留够。和「大きい」的开头一样。"], ["行く → 行きます", "「に」出现两次。元日に回答“哪一天”，初詣に回答“去干什么”。神社へ说明方向。", "「初詣」读はつもうで。末尾的「で」属于这个词，再接目的助词「に」。"], ["生放送 ＋ です", "「今夜の」限定是哪一期节目。末尾用名词加「です」说明播出的形式。", "「生」在这里读なま。「ほう」「そう」各占两拍。"], ["できる → できました", "去掉「る」加「ました」，说明队伍已经形成。主语是「行列」，没有人主动“做”一条队伍。", "「ぎょ」占一拍，后面的「う」再占一拍。「れつ」读清最后的つ。"], ["祈る → 祈りました", "五段动词把「る」换成「り」，再接「ました」。「家族の」限定是谁的健康。", "「けんこう」有四拍。助词「を」读作お，听写时仍写を。"], ["できる → できました", "先找「店ができました」这条主线。「新しい」修饰店，车站附近是新店出现的地点。", "「き」和「る」要分开读。「できました」里的「し」经常读得很轻。"], ["買う → 買いました", "「新しい」直接接「靴」，中间不用加「の」。过去发生的是买鞋这个动作。", "「新しい」末尾是「しい」，别漏掉最后一拍い。"], ["始まる → 始まります", "「授業が」说明课自己开始。要说老师开始上课，可以说「先生が授業を始めます」。", "「始まる」和「始める」只差中间的「ま／め」，留意它们搭配的助词。"], ["学生 ＋ です", "「兄は」先给出话题，「大学の」修饰学生。口语也可以直接说「兄は大学生です」。", "「学生」写がくせい，末尾的せい通常读成长音。"], ["少ない ＋ です", "「朝は」限定时间段，真正数量少的是「乗客」。い形容词保留「い」再接「です」。", "「少ない」是一个形容词。变过去式用「少なかった」。"], ["待つ → 待ちました", "「長い時間」整体表示等了多久，直接放在「待ちました」前面。", "「長い」的末尾是がい，别写成がえ。"], ["質問する → 質問しました", "サ变动词把「する」换成「しました」。提问的对象放在「に」前，数量「一つ」放在动作前。", "「しつもん」里是大つ。不要把它写成促音っ。"], ["答える → 答えました", "「先生の」修饰「質問」。这里回答的是问题，所以「に」接在整个名词组后。", "「こたえる」的「た」后面是え。去掉る才得到「こたえ」。"], ["歩く → 歩きます", "名词说明目的时用「健康のために」。说为了做某件事，用动词原形接「ために」。", "「けんこう」写こう，不要把长音写成こお。"], ["大切にする → 大切にしています", "「家庭を」是重视的对象。「大切にする」整体表示重视，这里说父亲一贯的态度。", "「家庭」写かてい，てい通常读成长音。"], ["聞く → 聞きます", "「電車で」回答在哪儿听。「電車で行く」里的で则说明乘什么去。", "「おんがく」里「ん」单独占一拍，后面是浊音が。"], ["並ぶ → 並びました", "先说目的「切符を買うために」，句末才是实际做的动作「並びました」。", "「ならぶ」的末尾是浊音ぶ。て形变成「並んで」。"], ["幸せ ＋ です", "两个「と」作用不同。「家族と」指同伴，「いると」把前面的状态当作条件。", "「しあわせ」开头的し、あ是两拍，记得写わ。"], ["町 ＋ です", "核心是「ここは町です」。な形容词修饰名词时加「な」，所以说「静かな町」。", "「しずか」中间写ず。直接作谓语说「静かです」。"], ["旅行する → 旅行します", "「毎年」表频率，可以直接放在句首。「家族と」告诉我们同行的人是谁。", "这张卡用まいとし。另一种读法まいねん也常见。"], ["祈る → 祈って → 祈っています", "五段动词「る」变「って」，再接「います」。「試験の合格」是祈愿的内容。", "听「いのって」时，「っ」留出一拍，再读て。"], ["入る → 入れる → 入れました", "先把「入る」变成可能形，再用礼貌过去式。等了一小时，终于能进去了。", "「ようやく」开头是よう。注意「入れました」读はいれました。"], ["日本人 ＋ です", "「隣の席」先组成“旁边的座位”，再用「の」连接「人」。话题到「は」才结束。", "本句采用にほんじん。国籍后缀「人」通常读じん。"], ["過ごす → 過ごします", "用「週末は」把周末设为话题。「家族と」补充和谁一起度过。", "「かぞく」中间读浊音ぞ，最后是く。"], ["見る → 見ます", "「映画を見ます」是主干。时间「夜は」和地点「家で」放在它前面。", "本句「家」读いえ。单词「見る」去掉る就能接ます。"], ["思い出す → 思い出します", "前半句「この歌を聞くと」是触发条件。两个「を」分别搭配「聞く」和「思い出す」。", "把「おもい・だす」分开记，「だ」是浊音。"], ["見る → 見て → 見ています", "「毎週」说明动作反复发生。所以「見ています」在这里表达一直保持的习惯。", "「ばんぐみ」里的「組」读ぐみ，注意浊音。"], ["過ごす → 過ごします", "「お正月は」提出时间话题，「実家で」交代在哪儿过年。主语可以省略。", "词条读しょうがつ，句中前面加了お。听写时也要写这个お。"], ["見る → 見ます", "「大晦日に」标出看节目的具体时间。整个节目名后面只接一次「を」。", "记成「こうはく・うた・がっせん」，注意「っ」的停顿和最后的「ん」。"], ["忘れる → 忘れました", "「電車に」标出伞被留在了哪里。如果说在电车上看书，动作场所就用「で」。", "「忘れる」的一段词干是「わすれ」，后面直接加ました。"], ["読む → 読みました", "「会議の資料」先组成名词组，再整体加「を」作阅读的对象。", "「しりょう」分三拍。小ょ跟り合成一拍，う再占一拍。"], ["届く → 届きました", "主语是「荷物」。要强调某个人把东西送去，则说「荷物を届けます」。", "「とどく」前两拍清浊不同，第一拍と，第二拍ど。"], ["思う → 思います", "「明日は晴れる」是完整想法，用「と」引出。「と」前面的「晴れる」用普通形。", "「おもう」末尾写う，变成「おもいます」时换成い。"], ["行く → 行きます", "「明日は」给出时间背景。「図書館に」交代目的地，去那里做什么还没有说。", "「いく」变て形是「いって」，不要写成「いいて」。"], ["言う → 言いました", "「友達に」是听话的人。「またね」是原话，用「と」连接到「言いました」。", "辞书形写いう。过去礼貌形写「いいました」，开头两个い。"], ["ある → あります", "「時間があります」表示有时间。「まだ」放在前面，补充“现在还有”。", "「じかん」最后的ん也占一拍。「一時間」要加いち。"], ["入る → 入りました", "「入る」是五段动词，先把る换成り。「教室に」是进入的空间。", "「はいる」有三拍。不要把「入ります」读作いれます。"], ["作る → 作りました", "「母と」表示共同做饭的人。「夕飯を」指做出来的晚饭。", "「つくる」开头为大つ，后面是く。"], ["多い ＋ です", "「休日は」限定在节假日。数量多的是「観光客」，所以它后面用が。", "「おおい」三个假名都要写，开头是两个お。"], ["働く → 働いて → 働いています", "把「駅の近くの会社」看作一个地点，再接「で」。句尾说明持续的工作状态。", "「かいしゃ」分か、い、しゃ三拍。しゃ是一个拗音。"]];
 
+// Only a stable catalogue ID and grading flags enter the common journal.
+function seasonalEvidence(tx,id,suffix,result,{hint=false,shown=false,retry=false,error=''}={}){
+ const ev=window.BiyoriEvidence,mode=ev.specialCard('newyear',id,suffix)?.mode;
+ const exerciseId=id+'.'+suffix,day=ev.ymd();
+ const trace=ev.history(true).filter(e=>e.source==='newyear'&&e.exerciseId===exerciseId);
+ const last=trace.findLast(e=>e.result==='correct'||e.result==='incorrect');
+ const sameDay=trace.filter(e=>e.day===day);
+ const repeat=retry||last?.result==='incorrect'||sameDay.some(e=>e.result==='correct'||e.result==='incorrect');
+ const aided=hint||sameDay.some(e=>e.result==='reveal'||e.revealed&&e.result==='incorrect');
+ return {aided,report:ev.stage(tx,{kind:'special',source:'newyear',level:'专题',id,exerciseId,mode,result,
+  ok:result==='correct',hint:aided,independent:result==='correct'&&!repeat&&!aided&&!shown,
+  repeat,fresh:false,revealed:shown,errorType:error})};
+}
 function createStudio(halt){
  const labels={
   题:['话题','「は」读作わ，写作は。先提出要谈的人、事或时间，再说明它的情况。'],
@@ -665,7 +698,8 @@ function createStudio(halt){
  const media=document.createElement('audio')
  media.controls=true;media.setAttribute('playsinline','');media.preload='auto';media.hidden=true
  let last=-1,playlist=false,timer,parts,index,active,speed=1,ex,meaning,word,explain,mode,record
- let heard,dropSentence
+ let heard,dropSentence,checking=false,lastChecked='',solved=false,seenAnswer=false,retrySentence=false
+ const rounds=window.BiyoriSentenceAttempt
  function clear(){
   playlist=false;clearTimeout(timer);player.stop()
   all('.now').forEach(b=>b.classList.remove('now'))
@@ -674,7 +708,7 @@ function createStudio(halt){
  const player=makeRecordingPlayer(media,(state,label)=>{
   msg((last>=0?'第 '+(last+1)+' 段 · ':'')+label)
   if(active)active.classList.toggle('now',state==='playing')
-  if(state==='error'){playlist=false;media.hidden=false}
+  if(state==='error'||state==='partial'){playlist=false;media.hidden=false}
   if(state==='done'&&label.includes('已播完'))heard?.add(last)
   if(state==='done'&&playlist&&label.includes('已播完')){
    if(last+1<parts.length)timer=setTimeout(()=>say(last+1,true),780)
@@ -683,11 +717,38 @@ function createStudio(halt){
  })
  const keys='sentence-hearing-v1'
  function getRecord(){try{return JSON.parse(localStorage.getItem(keys))||{}}catch{return {}}}
- function status(){return record[index]===1?'整句听写 ✓':record[index]===0?'听写 · 待重练':'整句听写'}
- function mark(ok){
-  record=getRecord();record[index]=+ok
-  try{localStorage.setItem(keys,JSON.stringify(record))}catch{}
-  get('[data-st="write"]').textContent=status()
+ function status(){return seenAnswer?'听写 · 提示练习':record[index]===1?'整句听写 ✓':record[index]===0?'听写 · 待重练':'整句听写'}
+ function readHearing(raw){
+  const latest=JSON.parse(raw??'{}');
+  if(!latest||typeof latest!=='object'||Array.isArray(latest)||Object.entries(latest).some(([id,value])=>
+    !/^\d{1,5}$/.test(id)||String(+id)!==id||+id>=50000||![0,1].includes(value)))
+    throw Error('听写原记录无法校验。');
+  return latest;
+ }
+ async function takeHearing(result,{retry=false,answer='',el}={}){
+  const i=index,text=plain(ex),aid=seenAnswer;
+  const outcome=await BiyoriStudyWrite.transaction(tx=>{
+   if(!panel.open||i!==index||!el?.isConnected||el!==get('textarea')||normal(el.value)!==answer)return;
+   const latest=readHearing(tx.read(keys)),ok=result==='correct';
+   const round=result==='reveal'?null:rounds.grade(tx,i,text,answer,ok);
+   if(round?.duplicate)return {duplicate:true};
+   const {aided,report}=seasonalEvidence(tx,i-100,'sentence',result,{hint:aid||round?.aided===true,shown:result==='reveal'||result==='incorrect',
+    retry:retry||round?.retry===true||latest[i]===0,error:result==='incorrect'?'听辨':''});
+   // A copied answer is practice, not an independent pass. Keep a prior
+   // 0/1 intact, including pending corrections, and don't invent a miss.
+   if(result==='incorrect'||(ok&&!aided)){latest[i]=+ok;tx.set(keys,latest)}
+   return {latest,report,aided};
+  });
+  if(!outcome)return false;
+  if(outcome.duplicate){
+   if(el.isConnected&&i===index&&!get('.stResult').textContent)get('.stResult').textContent='这份答案已经检查过，修改后再试。';
+   return false;
+  }
+  outcome.report();record=outcome.latest;
+  if(result==='reveal')rounds.showAnswer(i,text);
+  if(el.isConnected&&i===index&&panel.open&&outcome.aided)seenAnswer=true;
+  if(el.isConnected&&i===index&&panel.open)get('[data-st="write"]').textContent=status();
+  return !!(el.isConnected&&i===index&&panel.open);
  }
  function say(i,chain=false,swap=false){
   clear();last=i;playlist=chain
@@ -704,7 +765,8 @@ function createStudio(halt){
   return [word+' → '+v,rules.find(([end])=>v.endsWith(end))?.[1]||labels.谓[1],'']
  }
  function render(){
-  clear();last=-1;media.hidden=true
+  clear();last=-1;media.hidden=true;heard.clear()
+  player.select(null)
   const write=mode==='write',title=write?'整句听写':'逐句精读'
   const control=(a,t)=>'<button type="button" data-st="'+a+'">'+t+'</button>'
   const tabs='<div class="stTabs">'+control('read','分段精读')+control('write',status())+'</div>'
@@ -716,7 +778,7 @@ function createStudio(halt){
    return '<section class="stPart '+tone+'"><button type="button" data-st="unit'+i+'" aria-label="分段朗读'+(write?i+1:plain(t))+'"><span class="stNum">'+(i+1)+'</span><span class="stTerm" lang="ja">'+(write?'第 '+(i+1)+' 段':jpText)+'</span><span class="stRole">'+(write?'重听':tag)+'</span><span aria-hidden="true">▶</span></button>'+(write?'':'<div class="stExplain"><b>'+zh+'</b>　'+note+'</div>')+'</section>'
   }).join('')
   const info='<div class="stConclusion"><b lang="ja">'+explain[0]+'</b>'+(explain[2]?'<div>'+explain[2]+'</div>':'')+'</div>'
-  const input='<form><label for="stTyped">用假名打出整句话，标点可省略</label><textarea id="stTyped" lang="ja" rows="2" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="输入听到的日语"></textarea><div class="stTools"><button type="submit">检查听写</button>'+control('answer','查看原句')+'</div><div role="status" class="stResult"></div></form>'
+  const input='<form><label for="stTyped">用假名打出整句话，标点可省略</label><textarea id="stTyped" lang="ja" rows="2" maxlength="512" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="输入听到的日语"></textarea><div class="stTools"><button type="submit">检查听写</button>'+control('answer','查看原句')+'</div><div role="status" class="stResult"></div></form>'
   panel.innerHTML='<div class="stHead"><h2 id="studioTitle">'+title+'</h2>'+control('close','关闭')+'</div>'+tabs+'<div class="stLead">'+(write?'':'<div lang="ja">'+jp(ex)+'</div>')+meaning+'</div>'+tools+audioBar+'<div class="stMain">'+(write?input:'')+units+(write?'':info)+'</div>'
   get('[data-st="'+mode+'"]').setAttribute('aria-pressed','true')
   get('.stAudio').after(media)
@@ -725,43 +787,91 @@ function createStudio(halt){
   if(write)dropSentence=window.BiyoriResume?.bind(get('textarea'),'sentence',meta,[index,plain(ex)],512)
   panel.scrollTop=0
  }
- function check(){
-  const value=normal(get('textarea').value),res=get('.stResult')
-  if(!/^[ぁ-んー]+$/.test(value)){res.textContent='请用日语键盘输入假名。';return}
+ async function check(){
+  const el=get('textarea'),res=get('.stResult');
+  if(!el||solved||checking||Spelling.busy(el))return;
+  const value=normal(el.value);
+  if(!/^[ぁ-んー]{1,512}$/.test(value)){res.textContent='请用日语键盘输入假名。';return}
   if(!heard.has(-1)&&heard.size!==parts.length){res.textContent='请先听完整句或各个分段。读音没播完，不记错。';return}
-  const terms=parts.map(p=>normal(reading(p[0]))),truth=terms.join('')
-  let i=0;while(i<truth.length&&truth[i]===value[i])i++
-  const ok=value===truth
-  mark(ok)
-  if(ok){dropSentence?.();window.BiyoriResume?.clear('sentence',{id:index});res.className='stResult stGood';res.innerHTML='听写正确！<div lang="ja">'+jp(ex)+'</div>';return}
-  let seg=0,n=terms[0].length
-  while(seg<terms.length-1&&i>=n)n+=terms[++seg].length
-  const tip=truth[i]==='は'&&value[i]==='わ'?'助词は读わ，写作は。':truth[i]==='を'&&value[i]==='お'?'助词を读お，写作を。':truth[i]==='へ'&&value[i]==='え'?'方向助词へ读え，写作へ。':truth[i]==='っ'?'这里有促音，小っ要留出一拍。':truth[i]==='う'||truth[i]==='お'?'留意这个音节的写法和长度。':'先重听第 '+(seg+1)+' 段，再改一次。'
-  res.className='stResult stWrong'
-  res.textContent=(i===truth.length?'句末多写了假名。':i===value.length?'还少了后半句。':'第 '+(i+1)+' 个假名不对。')+' '+tip
-  get('[data-st="unit'+seg+'"]').classList.add('mistake')
+  if(value===lastChecked){
+   if(!res.textContent)res.textContent='这份答案已经检查过，修改后再试。';
+   return;
+  }
+  const terms=parts.map(p=>normal(reading(p[0]))),truth=terms.join('');
+  let i=0;while(i<truth.length&&truth[i]===value[i])i++;
+  const ok=value===truth;
+  checking=true;
+  try{
+   if(!await takeHearing(ok?'correct':'incorrect',{retry:retrySentence,answer:value,el}))return;
+  }catch{
+   if(el.isConnected)res.textContent='未能保存听写与今日记录，本次未计分。请检查浏览器存储后重试。';
+   return;
+  }finally{checking=false}
+  lastChecked=value;
+  if(ok){
+   solved=true;el.readOnly=true;
+   dropSentence?.();window.BiyoriResume?.clear('sentence',{id:index});res.className='stResult stGood';
+   res.innerHTML=(seenAnswer?'辅助答对，不计独立通过。':retrySentence?'订正正确！':'听写正确！')+'<div lang="ja">'+jp(ex)+'</div>';return;
+  }
+  retrySentence=true;
+  let seg=0,n=terms[0].length;
+  while(seg<terms.length-1&&i>=n)n+=terms[++seg].length;
+  const tip=truth[i]==='は'&&value[i]==='わ'?'助词は读わ，写作は。':truth[i]==='を'&&value[i]==='お'?'助词を读お，写作を。':truth[i]==='へ'&&value[i]==='え'?'方向助词へ读え，写作へ。':truth[i]==='っ'?'这里有促音，小っ要留出一拍。':truth[i]==='う'||truth[i]==='お'?'留意这个音节的写法和长度。':'先重听第 '+(seg+1)+' 段，再改一次。';
+  res.className='stResult stWrong';
+  res.textContent=(i===truth.length?'句末多写了假名。':i===value.length?'还少了后半句。':'第 '+(i+1)+' 个假名不对。')+' '+tip;
+  get('[data-st="unit'+seg+'"]').classList.add('mistake');
+ }
+ async function revealSentence(toRead=false){
+  const el=get('textarea'),res=get('.stResult');
+  if(!el||checking)return false;
+  if(!seenAnswer&&!solved){
+   checking=true;
+   try{if(!await takeHearing('reveal',{answer:normal(el.value),el}))return false}
+   catch{if(el.isConnected)res.textContent='无法保存提示记录，请检查浏览器存储后再试。';return false}
+   finally{checking=false}
+  }
+  seenAnswer=true;
+  if(toRead)return true;
+  res.className='stResult';
+  res.innerHTML='<div lang="ja">'+jp(ex)+'</div>'+parts.map(p=>reading(p[0])).join('　');
+  return true;
  }
  panel.addEventListener('submit',e=>{e.preventDefault();check()})
- panel.addEventListener('input',()=>{get('.stResult').textContent='';all('.mistake').forEach(x=>x.classList.remove('mistake'))})
+ panel.addEventListener('input',e=>{
+  if(e.target!==get('textarea'))return;
+  if(!e.isComposing&&normal(e.target.value)!==lastChecked)lastChecked='';
+  get('.stResult').textContent='';all('.mistake').forEach(x=>x.classList.remove('mistake'))
+ })
  panel.addEventListener('keydown',e=>{e.stopPropagation();if(e.target.tagName==='TEXTAREA'&&e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();check()}})
  panel.addEventListener('close',clear)
  window.addEventListener('pagehide',clear)
- panel.addEventListener('click',e=>{
+ panel.addEventListener('click',async e=>{
   const b=e.target.closest('[data-st]');if(!b)return
   const a=b.dataset.st
   if(a==='close'){clear();panel.close();return}
-  if(a==='read'||a==='write'){if(a===mode)return;mode=a;render();if(a==='write'){say(-1);get('textarea').focus({preventScroll:true})}return}
+  if(a==='read'||a==='write'){
+   if(a===mode)return;
+   // Intentionally unmasking a writing prompt is recorded as a hint.
+   if(a==='read'&&!await revealSentence(true))return;
+   mode=a;solved=false;lastChecked='';
+   if(a==='write')rounds.begin(index,plain(ex));
+   render();
+   if(a==='write'){say(-1);get('textarea').focus({preventScroll:true})}return;
+  }
   if(a==='speed'){speed=speed===1?.8:speed===.8?.65:1;b.textContent=speed+'×';return say(last)}
   if(a==='full')return say(-1)
   if(a==='chain')return say(0,true)
   if(a==='stop'){clear();msg('已停止');return}
   if(a==='swap')return say(last,false,true)
-  if(a==='answer'){get('.stResult').className='stResult';get('.stResult').innerHTML='<div lang="ja">'+jp(ex)+'</div>'+parts.map(p=>reading(p[0])).join('　');return}
+  if(a==='answer')return revealSentence();
   if(a.startsWith('unit'))say(+a.slice(4))
  })
- return function open(i,o,rate,phase='read'){
-  halt();heard=new Set();index=i;parts=phraseData[i];word=o.w;ex=o.ex||o.e;meaning=o.zh||o.z;explain=phraseNotes[i-100]||detailedPredicate()
-  speed=rate||1;record=getRecord();mode=phase==='write'?'write':'read';render();panel.showModal()
+ return function open(i,o,rate,phase='read',retry=false){
+  halt();heard=new Set();checking=false;lastChecked='';solved=false;seenAnswer=false;retrySentence=retry;index=i;parts=phraseData[i];word=o.w;ex=o.ex||o.e;meaning=o.zh||o.z;explain=phraseNotes[i-100]||detailedPredicate()
+  speed=rate||1;record=getRecord();mode=phase==='write'?'write':'read';
+  const text=plain(ex),saved=mode==='write'?rounds.begin(i,text):rounds.showAnswer(i,text);
+  seenAnswer=saved?.aided===true;retrySentence||=typeof saved?.lastWrong==='string';
+  render();panel.showModal()
  }
 }
 
@@ -773,7 +883,18 @@ let temp=false,tab=0,group=0,filter='all',page=0,kind='s',run=null,more=false,sh
 function valid(x){return x&&Number.isInteger(x.i)&&items[x.i]&&[x.known,x.star,x.again].every(a=>Array.isArray(a)&&a.length<=40&&a.every(i=>Number.isInteger(i)&&items[i]))&&Array.isArray(x.miss)&&x.miss.length<=80&&x.miss.every(k=>typeof k==='string'&&/^[ms]([0-9]|[1-3][0-9])$/.test(k))&&[.75,.85,.95,1,1.1].includes(x.rate)&&[1,2,3].includes(x.repeat)&&['auto','ruby'].every(k=>typeof x[k]==='boolean')}
 try{let x=JSON.parse(localStorage.getItem(keyNY));if(valid(x))S=x}catch{temp=true}
 group=Math.floor(S.i/10)
-function save(){try{localStorage.setItem(keyNY,JSON.stringify(S))}catch{temp=true}}
+function save(replaceMistakes=false){
+ try{
+  const raw=localStorage.getItem(keyNY);
+  // Navigating/looking at a card is not a mistake write. Keep the latest
+  // graded notebook even if this tab was opened before another answer.
+  if(raw!==null&&!replaceMistakes){
+   const latest=JSON.parse(raw);if(!valid(latest))throw Error('正月词汇记录无法校验。');
+   S.miss=latest.miss;
+  }
+  localStorage.setItem(keyNY,JSON.stringify(S));
+ }catch{temp=true}
+}
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const norm=s=>s.normalize('NFKC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt()-96)).replace(/\s/g,'')
 const b=(a,l,c='',v='',attr='')=>'<button type="button" class="'+c+'" data-a="'+a+'" data-v="'+esc(v)+'" '+attr+'>'+l+'</button>'
@@ -806,6 +927,11 @@ function stepBy(dir){
 let current=-1
 const replay=$('[data-a="unlock"]'),alternate=$('[data-a="alternate"]')
 const engine=makeRecordingPlayer(player,(state,label)=>{
+ // This is spelling from Chinese: even part of the reading is a hint.
+ if(state==='playing'&&current>=0&&current<80&&current%2===0){
+  if(tab===1&&run&&!run.graded&&run.kind==='s'&&current===run.o.i*2)flagSpellHint();
+  else exposeSeasonWord(current/2);
+ }
  const safeName=tab===1&&run&&!run.graded?'':current>=0?' · '+(kindName(current)==='例句'?'例句':names[current]):''
  status.textContent=voiceLabel(current)+' · '+label+(state==='error'?'':safeName)
  replay.textContent=state==='error'?'再试一次':'重听'+kindName(current)
@@ -869,89 +995,208 @@ function setup(){
 function review(){
  return head('复习','<small>已记住 '+S.known.length+' / 40</small>')+panel('<div class="row"><b>错题本 · '+S.miss.length+' 题</b>'+(S.miss.length?b('retry','重练错题','primary'):'')+'</div>'+(S.miss.length?S.miss.map(k=>'<div class="line"><span>'+items[+k.slice(1)].m+' · '+(k[0]==='s'?'拼写':'识义')+'</span>'+b('one','重练','pale',k)+'</div>').join(''):'<p class="sub">暂无错题。重练答对后，错题会自动移出。</p>')+'<div class="row sp"><b>再学一次 · '+S.again.length+' 项</b>'+(S.again.length?b('revisit','练习拼写','pale'):'')+'</div>'+S.again.map(entry).join('')+b('study','返回学习','full'))
 }
-function start(keys,one=false){run={keys,index:0,score:0,corrected:0,one};tab=1;prepare();paint()}
+function start(keys,one=false,retry=false){
+ const prior=readSeason()
+ if(prior&&prior.one===one&&prior.retry===retry&&sameKeys(prior.keys,keys)&&hasSeasonDraft(prior)){
+  adoptSeason(prior);return paint()
+ }
+ run={keys,index:0,score:0,corrected:0,helped:0,one,retry,ticket:newSeasonTicket(),fresh:true};
+ tab=1;prepare();paint()
+}
 function prepare(){
- let r=run,k=r.keys[r.index];r.graded=false;r.assisted=false;r.value='';if(!k)return
+ let r=run,k=r.keys[r.index];r.graded=false;r.assisted=false;r.wasMiss=false;r.value='';if(!k)return
  r.o=items[Number(k.slice(1))];r.kind=k[0]
  r.options=shuffle([r.o,...shuffle(items.filter(o=>o.i!==r.o.i)).slice(0,3)])
 }
 function quiz(){
  let r=run,o=r.o,sp=r.kind==='s'
- if(r.index>=r.keys.length)return panel('<div class="center"><div class="title">练习完成</div><div class="ok">答对 '+r.score+' / '+r.keys.length+' 题</div>'+(r.corrected?'<p class="sub">另订正 '+r.corrected+' 题，已保留在错题本。</p>':'')+'</div>'+b('study','继续学习','primary full')+b('nav','查看复习记录','full',3))
+ if(r.index>=r.keys.length)return panel('<div class="center"><div class="title">练习完成</div><div class="ok">独立答对 '+r.score+' / '+r.keys.length+' 题</div>'+(r.corrected||r.helped?'<p class="sub">订正 '+r.corrected+' 题 · 提示后答对 '+r.helped+' 题</p>':'')+'</div>'+b('study','继续学习','primary full')+b('nav','查看复习记录','full',3))
  let content='<div class="center"><div class="title" lang="'+(sp?'zh':'ja')+'">'+(sp?o.m:o.k)+'</div>'+listen(o.i*2,'听读音')+'</div>'
  if(!r.graded)content+=sp?'<div class="answer"><input aria-label="拼写答案" lang="ja" autocomplete="off" autocapitalize="off" inputmode="text" enterkeyhint="done" spellcheck="false" autocorrect="off" placeholder="输入假名，拼对自动通过" id="spell" value="'+esc(r.value)+'">'+'</div><div id="alert" class="warn" role="alert"></div>'+b('check','检查拼写','primary full'):'<div class="grid">'+r.options.map(x=>b('pick',x.m,'',x.i)).join('')+'</div>'
  else{
  let note=''
  if(!r.ok&&sp){let k=0;while(k<o.k.length&&o.k[k]===r.value[k])k++;note='你写的是「'+esc(r.value)+'」。'+(k===o.k.length?'末尾多写了假名。':'第 '+(k+1)+' 个假名应为「'+o.k[k]+'」。')}
- if(r.ok&&sp&&r.assisted)note='看过纠错提示，已保留在错题本，下次独立拼对后移出。'
+ if(r.ok&&sp&&r.assisted)note=r.wasMiss?
+  '这次用了提示，原来的错题仍保留，之后可独立复练。':
+  '这次用了提示，不计独立，也没有加入错题本。之后可以不看提示再练。'
+ else if(r.ok&&sp&&r.wasMiss)note='这道错题已订正。'
  if(!r.ok&&!sp)note='你选的「'+items[r.value].m+'」读作「'+items[r.value].k+'」。'
- content+='<div class="feed"><b class="'+(r.ok?'ok':'warn')+'">'+(r.ok?(sp?Spelling.badge(r.assisted?'订正正确':'拼写通过'):'回答正确'):'已加入错题本')+'</b><div>'+note+'</div><b lang="ja">'+o.w+'（'+o.k+'）</b> · '+o.m+(o.i===19?' · 也读まいねん':'')+ex(o)+'</div>'+b('advance',r.one?'返回词卡':r.index+1<r.keys.length?'下一题':'查看结果','primary full')
+ content+='<div class="feed"><b class="'+(r.ok?'ok':'warn')+'">'+(r.ok?(sp?Spelling.badge(r.assisted?'提示后答对':r.wasMiss?'订正正确':'拼写通过'):'回答正确'):'已加入错题本')+'</b><div>'+note+'</div><b lang="ja">'+o.w+'（'+o.k+'）</b> · '+o.m+(o.i===19?' · 也读まいねん':'')+ex(o)+'</div>'+b('advance',r.one?'返回词卡':r.index+1<r.keys.length?'下一题':'查看结果','primary full')
  }
  return head((sp?'假名拼写':'假名识义')+' <small>'+(r.index+1)+' / '+r.keys.length+'</small>',b('quit','结束'))+panel(content)
 }
 function toggle(a,k,on){if(a.includes(k)!==on){if(on)a.push(k);else a.splice(a.indexOf(k),1)}}
 function flagSpellHint(){
- if(!run||run.assisted)return
+ if(!run||run.graded||run.kind!=='s')return
  run.assisted=true
+ dropSeason?.refresh?.()
  try{
-  const p=JSON.parse(localStorage.getItem(sessionKey))
-  if(p?.index===run.index&&p.keys?.[p.index]===run.keys[run.index])localStorage.setItem(sessionKey,JSON.stringify({...p,assisted:true}))
+  const raw=localStorage.getItem(sessionKey),saved=readSeason(raw);
+  if(sameSeason(run,saved)&&saved.index===run.index&&saved.assisted!==true&&localStorage.getItem(sessionKey)===raw)
+   localStorage.setItem(sessionKey,JSON.stringify({...saved,assisted:true}));
  }catch{}
- toggle(S.miss,run.keys[run.index],true);save()
 }
-function grade(v){
- if(!run||run.graded||run.index>=run.keys.length)return
- let o=run.o,sp=run.kind==='s'
- if(sp&&!/^[ぁ-んー]+$/.test(v))return $('#alert').textContent='请用日语键盘输入假名。'
- run.value=v;run.ok=sp?Spelling.matches(o.w,o.k,v):v===o.i
- run.graded=true;dropSeason?.();dropSeason=null
- if(run.ok){if(sp&&run.assisted)run.corrected++;else run.score++}
- toggle(S.miss,run.keys[run.index],!run.ok||sp&&run.assisted);paint()
+async function grade(v){
+ if(!run||run.graded||run.saving||run.index>=run.keys.length)return;
+ const r=run,o=r.o,sp=r.kind==='s',key=r.keys[r.index];
+ if(sp&&!/^[ぁ-んー]+$/.test(v)){const host=$('#alert');if(host)host.textContent='请用日语键盘输入假名。';return}
+ const ok=sp?Spelling.matches(o.w,o.k,v):v===o.i;
+ r.saving=true;
+ try{
+  const out=await BiyoriStudyWrite.transaction(tx=>{
+   if(run!==r||tab!==1||r.keys[r.index]!==key)return;
+   const saved=readSeason(tx.read(sessionKey));
+   if(!sameSeason(r,saved)||saved.index!==r.index)return {stale:true};
+   const raw=tx.read(keyNY),latest=raw===null?structuredClone(S):JSON.parse(raw);
+   if(!valid(latest))throw Error('正月词汇记录无法校验。');
+   const hint=sp&&(r.assisted||storedHint(r,tx.read)),wasMiss=latest.miss.includes(key);
+   const {aided,report}=seasonalEvidence(tx,o.i,sp?'spell':'meaning',ok?'correct':'incorrect',{
+    hint,shown:!ok,retry:r.retry||wasMiss,error:ok?'':sp?'拼写':'辨义'});
+   // A hint is not a wrong answer. Keep a real pre-existing mistake on
+   // an assisted pass, but don't create a new pending mistake for one.
+   toggle(latest.miss,key,!ok||(aided&&wasMiss));
+   const score=r.score+(ok&&!aided&&!wasMiss&&!r.retry?1:0),
+    corrected=r.corrected+(ok&&(wasMiss||r.retry)?1:0),
+    helped=r.helped+(ok&&aided&&!wasMiss&&!r.retry?1:0);
+   tx.set(sessionKey,{...saved,index:r.index+1,score,corrected,helped,assisted:false,options:null});
+   tx.set(keyNY,latest);return {latest,report,aided,wasMiss,score,corrected,helped};
+  });
+  if(!out)return;
+  if(out.stale){
+   if(run===r&&tab===1){
+    let host=$('#alert')||$('#nyStorageAlert');
+    if(!host){host=document.createElement('p');host.id='nyStorageAlert';host.setAttribute('role','alert');main.append(host)}
+    host.textContent='这道练习已在另一页面更新，本次没有重复计分。请刷新后继续。';
+   }
+   return;
+  }
+  S=out.latest;out.report();
+  Object.assign(r,{score:out.score,corrected:out.corrected,helped:out.helped,assisted:out.aided,wasMiss:out.wasMiss});
+ }catch{
+  if(run===r&&tab===1){
+   let host=$('#alert')||$('#nyStorageAlert');
+   if(!host){host=document.createElement('p');host.id='nyStorageAlert';host.setAttribute('role','alert');main.append(host)}
+   host.textContent='未能保存专题练习与今日记录，本次未计分。请检查存储后重试。';
+  }
+  return;
+ }finally{r.saving=false}
+ if(run!==r||tab!==1||r.keys[r.index]!==key)return;
+ r.value=v;r.ok=ok;r.graded=true;dropSeason?.();dropSeason=null;
+ paint(false);
 }
 function settings(){
  return head('学习设置')+panel('<label class="line">发音来源'+select('ai','发音来源',[[0,'真人优先 · AI 补齐'],[1,'全部用 AI 女声']],+allAI())+'</label><label class="line">朗读速度'+select('rate','朗读速度',[.75,.85,.95,1,1.1].map(n=>[n,n+' 倍']),S.rate)+'</label><label class="line">重复朗读'+select('repeat','重复朗读',[1,2,3].map(n=>[n,n+' 遍']),S.repeat)+'</label>'+[['auto','翻页时自动朗读'],['ruby','例句标注假名']].map(([k,l])=>'<label class="line">'+l+'<input type="checkbox" data-set="'+k+'" '+(S[k]?'checked':'')+'></label>').join('')+'<div class="flex sp">'+listen(S.i*2,'试听单词')+listen(S.i*2+1,'试听例句')+'</div><p class="sub">'+(temp?'刷新前请复制进度码。':'进度已保存在本机浏览器。')+' 已记住 '+S.known.length+' 项，错题 '+S.miss.length+' 道。</p><div class="flex sp">'+b('export','导出进度码')+b('import','导入进度码')+'</div><div id="backup"></div><details class="sub sp"><summary>语音说明</summary><a href="credits.html">逐词署名与许可</a>　真人音频经裁剪、调音量与转码，按 CC BY-SA 4.0 分享。日本人、正月来自 Kanji alive（CC BY 4.0），其他 32 项来自 Tofugu 与 WaniKani（CC BY-SA 4.0）。另外 6 项、所有例句和变形使用 Kokoro-82M 的 jf_gongitsune 日语女声。选择「全部用 AI 女声」后，单词也使用合成音频。<p><a href="https://github.com/tofugu/japanese-vocabulary-pronunciation-audio">Tofugu / WaniKani</a> · <a href="https://github.com/kanjialive/kanji-data-media">Kanji alive</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p></details>')
 }
 function currentWord(){return tab===1&&run?.o?run.o.i:S.i}
-const sessionKey='biyori.resume.draft.v2.season-run'
-let dropSeason
-function storeSeason(){
- if(tab!==1||!run)return
- const {keys,one,score,corrected,assisted}=run,index=run.index+(run.graded?1:0)
+const sessionKey='biyori.resume.draft.v2.season-run',seasonViewKey='biyori.resume.tab.v1.season';
+let dropSeason;
+const newSeasonTicket=()=>crypto.randomUUID?.()??Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+const sameKeys=(a,b)=>Array.isArray(a)&&a.length===b.length&&a.every((k,i)=>k===b[i]);
+const sameSeason=(a,b)=>!!b&&a.ticket===b.ticket&&a.one===b.one&&a.retry===b.retry&&sameKeys(a.keys,b.keys);
+const seasonIdentity=r=>r.ticket?[r.keys,r.index,r.ticket]:[r.keys,r.index];
+const hasSeasonDraft=r=>window.BiyoriResume?.hasDraft('season',seasonIdentity(r))===true;
+const storedHint=(r,read)=>window.BiyoriResume?.isDraftAssisted('season',seasonIdentity(r),read)===true;
+function readSeason(raw){
  try{
+  const x=JSON.parse(raw===undefined?localStorage.getItem(sessionKey):raw);
+  if(!x||!valid({...S,miss:x.keys})||!Number.isInteger(x.index)||x.index<0||x.index>x.keys.length||
+     (x.ticket!==undefined&&(typeof x.ticket!=='string'||!/^[a-z0-9-]{8,64}$/.test(x.ticket))))return null;
+  const helped=x.helped??0;
+  if(![x.score,x.corrected,helped].every(i=>Number.isInteger(i)&&i>=0)||x.score+x.corrected+helped>x.index)return null;
+  return {...x,one:x.one===true,retry:x.retry===true,helped};
+ }catch{return null}
+}
+function exposeSeasonWord(i){
+ const saved=readSeason(),key=saved?.keys[saved.index];
+ // Looking at a card links only to the saved, typed prompt for that word.
+ // A blank or a completed quiz, its initial learning card, and unrelated
+ // terms have no draft to mark.
+ if(key!=='s'+i)return;
+ window.BiyoriResume?.markDraftAssisted('season',seasonIdentity(saved));
+}
+let seasonHead=null;
+function seeSeasonWord(){
+ if(document.hidden||tab!==0||!seasonHead?.isConnected||document.querySelector('dialog[open]'))return;
+ const r=seasonHead.getBoundingClientRect();
+ if(r.width&&r.height&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth)exposeSeasonWord(S.i);
+}
+const seasonObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+ if(entries.some(e=>e.isIntersecting))seeSeasonWord();
+}):null;
+function watchSeasonWord(){
+ const head=tab===0?$('.scene .kana'):null;
+ if(head!==seasonHead){seasonObserver?.disconnect();seasonHead=head;if(head)seasonObserver?.observe(head)}
+ if(head)requestAnimationFrame(seeSeasonWord);
+}
+window.addEventListener('pageshow',watchSeasonWord);
+document.addEventListener('visibilitychange',watchSeasonWord);
+function phasePin(r){
+ try{
+  if(!r){sessionStorage.removeItem(seasonViewKey);return}
+  sessionStorage.setItem(seasonViewKey,JSON.stringify({path:location.pathname+location.search,identity:seasonIdentity(r)}));
+ }catch{}
+}
+function storeSeason(){
+ dropSeason=null;
+ if(tab!==1||!run){phasePin(null);return}
+ const r=run,{keys,ticket,one,retry,score,corrected,helped,assisted}=r,index=r.index+(r.graded?1:0);
+ try{
+  const prior=readSeason();
+  if(!r.fresh&&(!sameSeason(r,prior)||prior.index!==index))return;
   if(index>=keys.length){
-   localStorage.removeItem(sessionKey);window.BiyoriResume?.clear('season',{phase:'quiz'});return
+   localStorage.removeItem(sessionKey);window.BiyoriResume?.clear('season',{phase:'quiz'});phasePin(null);return
   }
-  const options=!run.graded?run.options.map(o=>o.i):null
-  localStorage.setItem(sessionKey,JSON.stringify({keys,index,one,score,corrected,assisted:!run.graded&&assisted,options}))
-  const meta={phase:'quiz',index,id:+keys[index].slice(1)}
-  window.BiyoriResume?.mark('season',meta)
+  const options=!r.graded?r.options.map(o=>o.i):null,
+   day=prior?.ticket===ticket&&prior?.day?prior.day:BiyoriEvidence.ymd();
+  // In a live run a blank can have an audible hint. A different day's new
+  // blank doesn't inherit it. An exact typed draft keeps it until submitted.
+  localStorage.setItem(sessionKey,JSON.stringify({keys,index,ticket,one,retry,score,corrected,helped,day,
+   assisted:!r.graded&&(assisted||storedHint(r)),options}));
+  r.fresh=false;
+  const meta={phase:'quiz',index,id:+keys[index].slice(1)};
+  window.BiyoriResume?.mark('season',meta);
+  phasePin({...r,index});
   if($('#spell')){
-   dropSeason=window.BiyoriResume?.bind($('#spell'),'season',meta,[keys,index],100)
-   run.value=$('#spell').value
+   const field=$('#spell');
+   dropSeason=window.BiyoriResume?.bind(field,'season',meta,seasonIdentity(r),100,{
+    onRestore:hint=>{if(hint===true)r.assisted=true},
+    isAssisted:()=>r.assisted||storedHint(r)
+   });
+   r.value=field.value;
   }
  }catch{}
+}
+function adoptSeason(x){
+ run={keys:x.keys,index:x.index,score:x.score,corrected:x.corrected,helped:x.helped,one:x.one,retry:x.retry,ticket:x.ticket};
+ tab=1;prepare();
+ run.assisted=x.assisted===true&&(hasSeasonDraft(x)||!x.day||x.day===BiyoriEvidence.ymd())||storedHint(x);
+ if(Array.isArray(x.options)&&x.options.length===4&&new Set(x.options).size===4&&
+    x.options.every(i=>Number.isInteger(i)&&items[i])&&x.options.includes(run.o.i))run.options=x.options.map(i=>items[i]);
 }
 function restoreSeason(){
- if(!window.BiyoriResume?.requested('season'))return
- const pos=BiyoriResume.current('season')
- if(pos?.phase!=='quiz')return
+ const x=readSeason();
+ if(!x||x.index>=x.keys.length)return;
+ const resume=window.BiyoriResume,pos=resume?.current('season');
+ if(resume?.requested('season')&&pos?.phase==='quiz'&&x.index===pos.index&&+x.keys[x.index].slice(1)===pos.id){
+  adoptSeason(x);return
+ }
+ // A same-tab browser refresh returns to the masked question. A genuinely
+ // new tab still opens a learning card and can reveal the active draft.
+ const type=performance.getEntriesByType('navigation')[0]?.type;
+ // The exact tab-local pin is sufficient on engines that don't expose
+ // navigation timing; do not flash the answer while restoring a quiz.
+ if(type&&type!=='reload'&&type!=='back_forward')return;
  try{
-  const data=JSON.parse(localStorage.getItem(sessionKey))
-  const {keys,index,score,corrected,one,assisted,options}=data
-  if(!valid({...S,miss:keys})||!Number.isInteger(index)||index<0||index>=keys.length||
-   index!==pos.index||+keys[index].slice(1)!==pos.id||![score,corrected].every(i=>Number.isInteger(i)&&i>=0)||score+corrected>index)return
-  run={keys,index,score,corrected,one:one===true};tab=1;prepare()
-  run.assisted=assisted===true
-  if(Array.isArray(options)&&options.length===4&&new Set(options).size===4&&
-   options.every(i=>Number.isInteger(i)&&items[i])&&options.includes(run.o.i))run.options=options.map(i=>items[i])
+  const v=JSON.parse(sessionStorage.getItem(seasonViewKey));
+  if(v?.path===location.pathname+location.search&&JSON.stringify(v.identity)===JSON.stringify(seasonIdentity(x)))adoptSeason(x);
  }catch{}
 }
-function paint(){
- stop();save()
+function paint(persist=true){
+ stop();if(persist)save()
  $('nav').innerHTML=['学习','练习','词库','复习','设置'].map((t,i)=>pick('nav',i,t,tab)).join('')
  main.innerHTML=tab===0?learn():tab===1?(run?quiz():setup()):tab===2?list():tab===3?review():settings()
  if(typeof lucide!=='undefined')lucide.createIcons({attrs:{width:20,height:20}})
- storeSeason()
+ storeSeason();watchSeasonWord()
  if($('#spell'))$('#spell').focus({preventScroll:true})
  loadSound(currentWord()*2)
 }
@@ -1010,8 +1255,8 @@ root.addEventListener('click',e=>{
  case 'pg':page+=n;break
  case 'kind':kind=v;break
  case 'start':return start(shuffle(items.slice(group*10,group*10+10).map(o=>kind+o.i)))
- case 'retry':return start(shuffle(S.miss))
- case 'one':return start([v])
+ case 'retry':return start(shuffle(S.miss),false,true)
+ case 'one':return start([v],false,true)
  case 'revisit':return start(shuffle(S.again.map(id=>'s'+id)))
  case 'check':if(inp&&!Spelling.busy(inp))grade(norm(inp.value));return
  case 'pick':return grade(n)
@@ -1024,15 +1269,22 @@ root.addEventListener('click',e=>{
  case 'copy':{const f=$('#code');f.focus();f.select();f.setSelectionRange(0,f.value.length);$('#msg').textContent='请点选「复制」，保存到备忘录。';return}
  case 'load':try{let code=$('#code').value.replace(/\s/g,'');if(!code.startsWith('NY40-')||code.length>10000)throw Error()
  let test=JSON.parse(atob(code.slice(5)));if(!valid(test))throw Error();pending=Object.fromEntries(Object.keys(S).map(k=>[k,test[k]]));$('#backup').innerHTML='<p>将用进度码中的 '+test.known.length+' 项已记住记录和 '+test.miss.length+' 道错题替换本组进度。</p>'+b('accept','确认恢复','primary');return}catch{$('#msg').textContent='请粘贴完整的正月词组进度码。';return}
- case 'accept':if(pending){S=pending;pending=null;run=null;restoreMode();return openWord(S.i)}break
+ case 'accept':if(pending){S=pending;pending=null;run=null;restoreMode();save(true);return openWord(S.i)}break
  }
  paint()
 })
-restoreSeason()
-paint()
-if(window.BiyoriResume?.requested('sentence')){
- const x=BiyoriResume.current('sentence')
- if(Number.isInteger(x?.id)&&items[x.id-100])openStudio(x.id,items[x.id-100],S.rate,x.phase)
+const retryParam=new URLSearchParams(location.search).get('special');
+const task=/^(sentence|spell|meaning)-(0|[1-9]\d?)$/.exec(retryParam??'');
+const retryItem=task&&items[+task[2]];
+if(retryItem&&task[1]!=='sentence')start([(task[1]==='spell'?'s':'m')+retryItem.i],true);
+else{
+ restoreSeason();
+ paint();
+ if(retryItem)openStudio(100+retryItem.i,retryItem,S.rate,'write');
+ else if(window.BiyoriResume?.requested('sentence')){
+  const x=BiyoriResume.current('sentence');
+  if(Number.isInteger(x?.id)&&items[x.id-100])openStudio(x.id,items[x.id-100],S.rate,x.phase);
+ }
 }
 
 })()

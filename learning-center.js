@@ -16,8 +16,10 @@
     const n=day.n2();
     showProgress('words',n.passed,n.wordTotal,'已通过');
     showProgress('grammar',n.marked,n.grammarTotal,'已自评');
-    $('scope').textContent='本站学习进度，不是考试预测。'+n.pending+' 个待核定词不参与判分，语法自评不等于稳定掌握。';
-    $('examples').replaceChildren();$('retry').hidden=true;$('retry-n5').hidden=true;
+    $('scope').textContent='本站学习进度，不是考试预测。'+n.pending+' 个待核定词不参与判分。词库通过与语法自评不等于稳定掌握。';
+    $('examples').replaceChildren();$('retry').hidden=true;$('retry-n5').hidden=true;$('retry-n4').hidden=true;
+    const advancedLinks=$('advanced-review-links');
+    advancedLinks.replaceChildren();advancedLinks.hidden=true;
     let data;
     try{data=day.timeline()}
     catch{
@@ -39,12 +41,14 @@
     const extra=[now.reviewOnly?'熟悉题或对照练习 '+now.reviewOnly+' 题':'',now.skipped?'跳过 '+now.skipped+' 题':'',now.pendingCheck?'待核对 '+now.pendingCheck+' 题':''].filter(Boolean);
     $('moreStats').textContent=extra.join(' · ');
     const list=$('corrections');list.replaceChildren();
-    const retryGroup=$('originals');retryGroup.hidden=!data.corrections.length;
-    $('originalCount').textContent='待订正的语法原题 · '+data.corrections.length;
+    const retryGroup=$('originals');
+    if(retryGroup.hidden&&data.corrections.length===1&&data.corrections[0].source==='n4')retryGroup.open=true;
+    retryGroup.hidden=!data.corrections.length;
+    $('originalCount').textContent=(data.corrections.some(x=>x.kind!=='grammar')?'待订正的原题':'待订正的语法原题')+' · '+data.corrections.length;
     for(const entry of data.corrections){
       const li=document.createElement('li'),a=document.createElement('a');
-      a.href=entry.href||'bunpo.html#wrong';
-      a.textContent=entry.level+' '+entry.name+' · '+entry.mode+' › '+(entry.source==='grammar-group'?'回到分组':entry.source==='legacy'?'打开错题本':'原题复测');
+      a.href=entry.href||(entry.kind==='special'?'listen.html':'bunpo.html#wrong');
+      a.textContent=entry.level+(entry.source==='n5-course'?' 搭配练习 · ':entry.source==='n4'?' 词汇 · ':' ')+entry.name+' · '+entry.mode+' › '+(entry.source==='grammar-group'?'回到分组':entry.source==='legacy'?'打开错题本':'原题复测');
       li.append(a);list.append(li);
     }
     message(data.warning);
@@ -60,12 +64,33 @@
     const delta=count-before.independent.length;
     $('comparison').textContent=!before.attempts?'还没有昨天的作答记录。':!now.attempts?'昨天独立答对 '+before.independent.length+' 项。':
       '昨天独立答对 '+before.independent.length+' 项，今天'+(delta===0?'与昨天持平。':(delta>0?'多 ':'少 ')+Math.abs(delta)+' 项。');
-    const n5=due.filter(x=>x.source==='n5-calendar'),other=due.find(x=>x.source!=='n5-calendar');
-    if(n5.length){$('retry-n5').href=day.dueURL(n5[0]);$('retry-n5').textContent='N5 间隔复习 · '+n5.length+' 词 ›';$('retry-n5').hidden=false}
-    const notes=[data.pendingCount?'待订正 '+data.pendingCount+' 题':'',now.corrected?'原题订正 '+now.corrected+' 题':'',due.length?'到期复习 '+due.length+' 项':'',
+    for(const [source,title] of [['n5-calendar','N5 间隔复习'],['n4-calendar','N4 到期听写']]){
+      const words=due.filter(x=>x.source===source);
+      if(!words.length)continue;
+      const link=$('retry-'+words[0].level.toLowerCase());
+      link.href=day.dueURL(words[0]);link.textContent=title+' · '+words.length+' 词 ›';link.hidden=false;
+    }
+    const linked=due.filter(x=>x.source==='n5-course-calendar');
+    if(linked.length){
+      const link=document.createElement('a');link.id='retry-n5-course';
+      link.href=day.dueURL(linked[0]);link.textContent='N5 搭配练习 · 到期 '+linked.length+' 词 ›';advancedLinks.append(link);
+    }
+    const advancedNames={'advanced-group':'词库分组复习','advanced-context':'语境练习与错题'};
+    const other=due.find(x=>x.source!=='n5-calendar'&&x.source!=='n5-course-calendar'&&x.source!=='n4-calendar'&&x.source!=='advanced-group');
+    for(const level of ['N3','N2','补充'])for(const [source,title] of Object.entries(advancedNames)){
+      const rows=due.filter(x=>x.level===level&&x.source===source);
+      if(!rows.length)continue;
+      const link=rows.includes(other)?$('retry'):document.createElement('a');
+      link.href=day.dueURL(rows[0]);link.textContent=level+' '+title+' · '+rows.length+' 词 ›';
+      if(link.id)link.hidden=false;else advancedLinks.append(link);
+    }
+    advancedLinks.hidden=!advancedLinks.childElementCount;
+    const notes=[data.pendingCount?'待订正 '+data.pendingCount+' 题':'',now.corrected?'原题订正 '+now.corrected+' 题':'',due.length?'到期复习 '+due.length+' 项任务':'',
       deferredCount?deferredCount+' 项留到明天再练':''].filter(Boolean);
     $('review').textContent=notes.join(' · ')||'暂无到期复习。';
-    if(other){$('retry').href=day.dueURL(other);$('retry').textContent=other.kind==='grammar'?'换个场景复习 ›':'再练一题 ›';$('retry').hidden=false}
+    if(other&&other.source!=='advanced-context'){
+      $('retry').href=day.dueURL(other);$('retry').textContent=other.kind==='grammar'?'换个场景复习 ›':'再练一题 ›';$('retry').hidden=false;
+    }
   }
   if(!ev||!day){
     $('metric').textContent='小结组件没有完整加载。';

@@ -398,7 +398,11 @@ const readings={"こんにちは":"こんにちわ","こんばんは":"こんば
   set('井戸',baseShadow+box(41,76,98,38,slate,3,ink)+path('M53 77V34M127 77V34',ink,5)+outline('M32 36L90 9L148 36Z',rose)+path('M90 37v23',ink,3)+box(77,54,26,21,gold,3,ink));
   set('脳 頭脳',picture('1F9E0',43,14,96));
 
-  const {available,label,stop}=window.PagesVoice;
+  const {available:baseAvailable,label:baseLabel,stop}=window.PagesVoice;
+  const identity=w=>w?.status==='ready'?[w.w,w.k]:undefined;
+  const keyOf=w=>w?.status==='ready'?PagesVoice.advancedWordKey?.(w.id,identity(w)):undefined;
+  const available=w=>w&&w.status!=='ready'?false:!!keyOf(w)||baseAvailable();
+  const label=w=>keyOf(w)?'AI 单词录音 · VOICEVOX Nemo':baseLabel();
   function run(w,mode,options={}){
     stop();
     const text=(mode==='sentence'?w?.ex:
@@ -409,8 +413,9 @@ const readings={"こんにちは":"こんにちわ","こんばんは":"こんば
     }
     const host=document.getElementById('tips');
     if(host)host.textContent='';
-    const rate=mode==='sentence'?(options.rate||.9):mode==='card'?(options.wordRate||1):(options.rate||1);
-    return PagesVoice.play(text,{rate,host,onError:options.onError,onEnd(){
+    const word=mode!=='sentence';
+    const rate=word?(window.BiyoriGrammarRate?.rate()??options.wordRate??options.rate??1):(options.rate||.9);
+    return PagesVoice.play(text,{rate,host,headword:word?keyOf(w):undefined,wordIdentity:word?identity(w):undefined,onError:options.onError,onEnd(){
       if(mode==='card'&&w?.ex?.trim())return run(w,'sentence',options);
       options.onEnd?.();
     }});

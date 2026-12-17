@@ -6,7 +6,7 @@
 const box=document.getElementById('all-data');
 if(!box)return;
 const ev=window.BiyoriEvidence,upper=window.BiyoriUpperTransfer,catalog=window.BiyoriLearningCatalog;
-const names={verbs:'首页动词',n5:'N5 词汇与分组',n4:'N4 词汇与分组',lower:'N5 / N4 语法',words:'进阶词汇',upper:'N3 / N2 语法',groups:'分组语法',daily:'今日小结与用时',extra:'专题听写与新年词汇'};
+const names={verbs:'首页动词',n5:'N5 词汇与分组',n4:'N4 词汇与分组',lower:'N5 / N4 语法与 N5 搭配练习',words:'进阶词汇',upper:'N3 / N2 语法',groups:'分组语法',daily:'今日小结与用时',extra:'专题听写与新年词汇'};
 const schema='biyori.study-all',stamp='biyori.last-export.v1',limit=24*1024*1024;
 const paths={
  verbs:{cards:'doushi-biyori-v1'},
@@ -163,6 +163,7 @@ function validateAdvanced(t){
  lane(t);for(const [k,v] of entries(t.lanes||{}))lane(v,k);
 }
 const word4=id=>typeof id==='string'&&id[0]==='b'&&numberKey(id.slice(1),637);
+const linked5=id=>typeof id==='string'&&id[0]==='a'&&numberKey(id.slice(1),673);
 const wordId=id=>word4(id)||typeof id==='string'&&(id[0]==='a'&&numberKey(id.slice(1),673)||/^w[ぁ-ヿ一-龥々ーＡ-Ｚ０-９]{1,35}$/.test(id));
 const point=id=>typeof id==='string'&&has(by,id);
 function validateUnion(t){
@@ -251,6 +252,19 @@ function checkStrings(v,f='',depth=0){
   check(small(k,240)&&!/[<>"\u0000]/.test(k));checkStrings(x,k,depth+1);
  }
 }
+// Listening uses word|kana. Older bundled audio cards use word|numeric ID.
+// Keep the exact key (no normalization/aliasing of two progress entries).
+function validSpellingProgressId(id){
+ if(typeof id!=='string'||id.length>201)return false;
+ const pieces=id.split('|');if(pieces.length!==2)return false;
+ const [word,reading]=pieces;
+ const term=/^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3099\u309Aー・]+$/u;
+ const kana=/^[\p{Script=Hiragana}\p{Script=Katakana}\u3099\u309Aー・]+$/u;
+ const japanese=/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+ const kanaLetter=/[\p{Script=Hiragana}\p{Script=Katakana}]/u;
+ return word.length<=100&&reading.length<=100&&term.test(word)&&japanese.test(word)&&
+   (/^\d{1,15}$/.test(reading)||(kana.test(reading)&&kanaLetter.test(reading)));
+}
 function validate(m,f,v){
  if(f==='evidence')return m==='upper'?upper.inspect(v):ev.inspect(v);
  checkStrings(v);
@@ -278,7 +292,7 @@ function validate(m,f,v){
   case 'daily.minutes':check(dict(v,30000,(d,n)=>dateOK(d)&&Number.isFinite(n)&&n>=0));break;
   case 'extra.newyear':check(validNewyear(v));break;
   case 'extra.hearing':check(dict(v,50000,(id,x)=>numberKey(id,50000)&&[0,1].includes(x)));break;
-  case 'extra.spelling':check(dict(v,50000,(id,x)=>/^.{1,100}\|\d{1,15}$/.test(id)&&['miss','pass','known'].includes(x)));break;
+  case 'extra.spelling':check(dict(v,50000,(id,x)=>validSpellingProgressId(id)&&['miss','pass','known'].includes(x)));break;
   default:check(false);
  }
 }
@@ -328,6 +342,10 @@ function route(m,x){
    break;
   case 'n4-card':case 'n4-spell':case 'n4-retry':{
    const p=m.n4?.plan;
+   if(linked5(id)&&m.lower?.plan){
+    if(kind==='n4-card'&&phase==='card'||kind==='n4-spell'&&['manual','dictate'].includes(phase))return {kind,id,phase};
+    break;
+   }
    if(!p||!word4(id))break;
    if(kind==='n4-retry'&&phases.slice(1).includes(phase)&&p.log.some(l=>l.err===id&&l.phase===phase&&!l.fixed))return {kind,id,phase};
    if(phase==='new'&&(p.n4Group?.ids.includes(id)||p.v[id]?.born))break;
@@ -504,6 +522,23 @@ function joinGroup(a,b,size,done,active){
  if(!x&&y&&(y.pick||!y.ids.some(i=>merged.includes(i)))&&(!a[size]||a[size]===b[size]))a[active]=y;
  if(!a[size]&&b[size])a[size]=b[size];
 }
+const passKey=(l,d=l.d)=>[l.id,l.phase,d].join('/');
+const correctionPasses=log=>{
+ const latest=new Map();
+ for(const l of log)if(l.mode==='词汇'&&l.ok===true&&(word4(l.id)&&phases.indexOf(l.phase)>0||linked5(l.id)&&['spelling','dictation'].includes(l.phase))){
+  const k=passKey(l);latest.set(k,Math.max(latest.get(k)??-1,l.time));
+ }
+ return latest;
+};
+function importCorrection(local,incoming,passes){
+ if(!passes||local?.mode!=='词汇'||local.ok!==false||local.fixed||
+    incoming?.ok!==false||local.err!==local.id||!incoming.fixed||incoming.fixed<local.d||
+    !['id','mode','phase','kind','d','time','err','type','raw','val','ans'].every(k=>local[k]===incoming[k])||
+    !(passes.get(passKey(incoming,incoming.fixed))>local.time))return local;
+ // A dated flag and a later pass for this exact original error may supply
+ // the missing correction. Do not revise any other local payload or card.
+ return {...local,fixed:incoming.fixed};
+}
 function mergePlan(local,parts){
  const out=local||init();
  for(const [m,v] of entries(parts)){
@@ -514,12 +549,23 @@ function mergePlan(local,parts){
    fromMissing(out.round??={},v.round||{});
    fromMissing(out.g,v.g);
   }
+  if(m==='lower'&&local)Object.assign(out.v,Study.linkedExtensions(out,v));
   fromMissing(out.v,v.v);
-  const id=l=>[l.time,l.id,l.mode,l.exerciseId||'',l.kind||''].join('/');
-  const known=new Set(out.log.map(id));
-  for(const l of v.log)if(!known.has(id(l))){out.log.push(l);known.add(id(l))}
+  // Old word logs already identify the phase, but share mode='词汇'.
+  // Do not drop a spelling answer when a dictation has the same timestamp.
+  const id=l=>JSON.stringify([l.time,l.id,l.mode,
+   l.mode==='词汇'?phases.indexOf(l.phase):l.mode==='搭配'?[l.wordId,l.raw,l.ans,l.ok,l.val]:l.exerciseId||'',l.kind||'']);
+  const known=new Map(out.log.map((l,i)=>[id(l),i]));
+  const passes=correctionPasses(v.log);
+  for(const l of v.log){
+   const k=id(l),i=known.get(k);
+   if(i===undefined){known.set(k,out.log.length);out.log.push(l)}
+   else out.log[i]=importCorrection(out.log[i],l,passes);
+  }
  }
- out.log.sort((a,b)=>a.time-b.time);validateUnion(out);
+ out.log.sort((a,b)=>a.time-b.time);
+ if(has(parts,'lower'))ev.reconcileCollocations(out);
+ validateUnion(out);
  return out;
 }
 const verbTicket=q=>[q.id,q.mode,q.f].join('_');
@@ -559,7 +605,55 @@ function joinVerbMistakes(a,b,journals,observe){
  for(const [id,proof] of entries(incoming))if(!ledger[id]||proof.at>ledger[id].at)ledger[id]=proof;
  if(keys(ledger).length)a.resolvedMistakes=ledger;
 }
-function joinN5Notebook(a,b){
+// A later mistake can reopen a note only along an observed journal chain.
+// The source/id/mode is stable even before the exact suffix is checked.
+const reopeningMode={meaning:1,reverse:2,spelling:3,recall:4,dictation:5,context:6};
+function journalReopen(proof,source,id,mode,suffix){
+ if(!proof.selectedEvidence||!proof.journals)return null;
+ if(proof.reopeningHistory===undefined){
+  const observed=proof.readJournals();
+  const index=segments=>{
+   const tickets=new Map();
+   for(const [key,rs] of segments)rs.forEach((r,i)=>{
+    if(![2,6,8].includes(r[1])||![1,2,3].includes(r[5]))return;
+    const token=[r[1],r[2],r[4]].join('/');
+    const rows=tickets.get(token)??[];
+    rows.push({r,key,i,day:key.slice(0,10)});tickets.set(token,rows);
+   });
+   return tickets;
+  };
+  proof.reopeningHistory=observed?[index(observed),index(entries(proof.journals))]:null;
+ }
+ if(!proof.reopeningHistory)return null;
+ const token=[source,id,mode].join('/');
+ const [before,after]=proof.reopeningHistory.map(m=>m.get(token));
+ if(!before?.length||!after||after.length<=before.length)return null;
+ const order=(a,b)=>a.r[0]-b.r[0]||a.key.localeCompare(b.key)||a.i-b.i;
+ before.sort(order);after.sort(order);
+ // The two snapshots must share the entire observed answer history for
+ // this ticket, not just some older success in a different branch.
+ if(before.some((e,i)=>e.key!==after[i].key||e.i!==after[i].i||
+    JSON.stringify(e.r)!==JSON.stringify(after[i].r)))return null;
+ if(after.some((e,i)=>i&&e.r[0]===after[i-1].r[0]&&e.key!==after[i-1].key))return null;
+ const prior=before.at(-1),next=after.at(-1),later=after.slice(before.length),exercise=prior.r[3];
+ if(prior.r[5]!==1||next.r[5]===1||next.r[0]<=prior.r[0]||
+    (suffix!==undefined&&suffix!==exercise)||later.some(e=>e.r[3]!==exercise))return null;
+ const lastMiss=before.findLast(e=>e.r[3]===exercise&&e.r[5]!==1);
+ const lastCorrection=lastMiss&&before.findLast(e=>e.r[3]===exercise&&e.r[5]===1&&(e.r[6]&16)&&e.r[0]>lastMiss.r[0]);
+ return {prior,next,lastMiss,lastCorrection,later};
+}
+const nearNoteStamp=(date,e)=>!!e&&date!==null&&Math.abs(Date.parse(date)-e.r[0])<=1000;
+function reopenN5(local,incoming,id,phase,proof){
+ if(!local.correctedAt||incoming.correctedAt!==null||incoming.firstAt!==local.firstAt||
+    incoming.lastAt<=local.correctedAt||!has(reopeningMode,phase))return false;
+ const chain=journalReopen(proof,6,+id,reopeningMode[phase],phase.slice(0,8));
+ if(!chain||chain.next.r[5]!==2||chain.lastMiss?.r[5]!==2||
+    !nearNoteStamp(local.lastAt,chain.lastMiss)||!nearNoteStamp(incoming.lastAt,chain.next)||
+    !nearNoteStamp(local.correctedAt,chain.lastCorrection))return false;
+ const newerMisses=chain.later.filter(e=>e.r[5]===2);
+ return incoming.count===local.count+newerMisses.length;
+}
+function joinN5Notebook(a,b,proof){
  for(const [id,modes] of entries(b))for(const [mode,incoming] of entries(modes)){
   const book=a[id]??={},local=book[mode];
   if(!local){book[mode]=incoming;continue}
@@ -569,9 +663,106 @@ function joinN5Notebook(a,b){
   // drill and exact last incorrect attempt can be resolved by a dated pass.
   if(sameMistake&&incoming.correctedAt&&(!local.correctedAt||incoming.correctedAt>local.correctedAt))
    book[mode]={...local,correctedAt:incoming.correctedAt};
+  else if(reopenN5(local,incoming,id,mode,proof))book[mode]={...local,count:incoming.count,answer:incoming.answer,
+   lastAt:incoming.lastAt,correctedAt:null};
  }
 }
-function mergeRegular(m,f,a,b,{journals,observe}){
+// Exact existing advanced-dictation deck indices, paired with the
+// word|kana storage keys (older numeric-only keys remain untouched).
+const specialtySpellKeys=["促す|うながす","補う|おぎなう","検討する|けんとうする","応じる|おうじる","見直す|みなおす","省く|はぶく","備える|そなえる","取り戻す|とりもどす","示す|しめす","判断する|はんだんする","与える|あたえる","維持する|いじする","提案する|ていあんする","延期する|えんきする","賛成する|さんせいする","追い越す|おいこす","失う|うしなう","破る|やぶる","逃す|のがす","得る|える","落ち着く|おちつく","防ぐ|ふせぐ","避ける|さける","延ばす|のばす","加える|くわえる","雇う|やとう","悩む|なやむ","訪れる|おとずれる","現れる|あらわれる","恐れる|おそれる","傾く|かたむく","傷つく|きずつく","限る|かぎる","通す|とおす","合わせる|あわせる","書き込む|かきこむ","行う|おこなう","伸ばす|のばす","尋ねる|たずねる","解ける|とける"];
+const journalPrefix='biyori.evidence.v1.';
+const journalKeys=()=>Array.from({length:localStorage.length},(_,i)=>localStorage.key(i))
+ .filter(k=>k?.startsWith(journalPrefix)).sort();
+function mergeSpecialSpelling(a,b,proof){
+ const {journals,readJournals,selectedEvidence}=proof;
+ // A current 'known' marker has no comparable graded event. Leave it local.
+ const binary=v=>v==='miss'||v==='pass';
+ const ids=new Set(specialtySpellKeys.flatMap((k,i)=>binary(a[k])&&binary(b[k])&&a[k]!==b[k]?[3000+i]:[]));
+ const matches=r=>Array.isArray(r)&&r[1]===8&&ids.has(r[2])&&r[3]==='listen'&&r[4]===3;
+ if(ids.size&&selectedEvidence&&journals){
+  const latest=new Map(), newest=(m,r,key,i)=>{
+   if(!matches(r))return;
+   const prev=m.get(r[2]);
+   if(!prev||r[0]>prev.r[0]||r[0]===prev.r[0]&&prev.key===key&&i>prev.i)m.set(r[2],{r,key,i,ambiguous:prev?.r[0]===r[0]&&prev.ambiguous});
+   else if(r[0]===prev.r[0]&&prev.key!==key)prev.ambiguous=true;
+  }, corrections=new Map();
+  const observed=readJournals();
+  if(!observed)return fromMissing(a,b);
+  for(const [key,rows] of observed)
+   rows.forEach((r,i)=>newest(latest,r,key,i));
+  for(const [key,rows] of entries(journals))rows.forEach((r,i)=>newest(corrections,r,key,i));
+  for(const id of ids){
+   const old=latest.get(id),next=corrections.get(id);
+   if(!old||!next||old.ambiguous||next.ambiguous||!(next.r[0]>old.r[0]))continue;
+   const grade=r=>r[5]===2?'miss':r[5]===1&&(r[6]&1)&&!(r[6]&12)?'pass':'';
+   const k=specialtySpellKeys[id-3000];
+   if(grade(old.r)!==a[k]||grade(next.r)!==b[k])continue;
+   if(b[k]==='miss'){
+    const reopen=journalReopen(proof,8,id,3,'listen');
+    if(!reopen||reopen.next.r[5]!==2||reopen.next.r[7]!==7)continue;
+   }
+   // Follow the exact shared attempt in either direction. A later local
+   // attempt or a legacy marker without evidence cannot be overwritten.
+   const same=journals[old.key]?.[old.i];
+   if(JSON.stringify(same)===JSON.stringify(old.r))a[k]=b[k];
+  }
+ }
+ fromMissing(a,b);
+}
+// A legacy advanced note has no millisecond timestamp. Require both its
+// complete mistake snapshot and the original graded event in a shared
+// journal prefix before importing any later same-exercise correction.
+const advancedPhases={meaning:'选义',reverse:'选词',spelling:'拼写',recall:'默写',dictation:'听写',context:'语境'};
+const advancedModeCodes=new Map([[1,'选义'],[2,'选词'],[3,'拼写'],[4,'默写'],[5,'听写'],[6,'语境']]);
+const noteTicket=(id,mode)=>id+'/'+mode;
+function advancedProofs(meta){
+ if(meta.advancedProofs)return meta.advancedProofs;
+ const shared=new Map(),latest=new Map(),localMiss=new Map();
+ const mark=(map,k,row)=>{
+  const before=map.get(k);
+  if(!before||row.at>before.at)map.set(k,row);
+  else if(row.at===before.at){
+   if(row.segment!==before.segment)before.ambiguous=true;
+   else if(row.i>before.i)map.set(k,{...row,ambiguous:before.ambiguous});
+  }
+ };
+ if(meta.selectedEvidence&&meta.journals){
+  const observed=meta.readJournals();
+  if(!observed)return meta.advancedProofs=()=>false;
+  for(const [segment,rows] of observed)
+   rows.forEach(([at,source,id,suffix,code,result],i)=>{
+    const mode=advancedModeCodes.get(code);
+    if(source!==2||!mode||![2,3].includes(result))return;
+    mark(localMiss,noteTicket(id,mode),{at,key:id+'.'+suffix,day:segment.slice(0,10),segment,i});
+   });
+  for(const [segment,events] of entries(meta.journals)){
+   if(!events.some(r=>r[1]===2))continue; // compact v1 code for advanced words
+   let prefix=0;
+   try{
+    const current=parse(meta.observe('biyori.evidence.v1.'+segment)||'[]');
+    while(prefix<events.length&&prefix<current.length&&
+      JSON.stringify(current[prefix])===JSON.stringify(events[prefix]))prefix++;
+   }catch{}
+   for(let i=0;i<events.length;i++){
+    const [at,source,id,suffix,code,result,flags]=events[i];
+    const mode=advancedModeCodes.get(code);
+    if(source!==2||!mode||![1,2,3].includes(result))continue;
+    const k=noteTicket(id,mode),row={at,key:id+'.'+suffix,day:segment.slice(0,10),segment,i,result,flags};
+    mark(latest,k,row);
+    if(i<prefix&&result!==1)mark(shared,k,row);
+   }
+  }
+ }
+ const canCorrect=(id,phase,date)=>{
+  if(!has(advancedPhases,phase))return false;
+  const k=noteTicket(id,advancedPhases[phase]),prior=shared.get(k),pass=latest.get(k),local=localMiss.get(k);
+  return !!(prior&&local&&!prior.ambiguous&&!local.ambiguous&&!pass?.ambiguous&&prior.at===local.at&&prior.key===local.key&&prior.day===local.day&&prior.day===date&&prior.segment===local.segment&&prior.i===local.i&&
+    pass?.result===1&&pass.key===prior.key&&pass.at>prior.at&&(pass.flags&16)!==0&&(pass.flags&8)===0);
+ };
+ return meta.advancedProofs=canCorrect;
+}
+function mergeRegular(m,f,a,b,proof){
+ const {journals,observe}=proof;
  if(a===null)return b;
  if(f==='cursors'||f==='level'||f==='position')return a;
  switch(m+'.'+f){
@@ -584,13 +775,28 @@ function mergeRegular(m,f,a,b,{journals,observe}){
    }
    break;
   }
+  case 'extra.spelling':mergeSpecialSpelling(a,b,proof);break;
   case 'n5.daily':for(const id of b.order)if(!has(a.cards,id)){a.order.push(id);a.cards[id]=b.cards[id]}break;
   case 'n5.groups':joinGroup(a,b,'size','done','active');break;
-  case 'n5.notebook':joinN5Notebook(a,b);break;
+  case 'n5.notebook':joinN5Notebook(a,b,proof);break;
   case 'words.cards':
    fromMissing(a.seen,b.seen);fromMissing(a.cards,b.cards);
    if(b.lanes)fromMissing(a.lanes??={},b.lanes);
-   for(const [id,item] of entries(b.notes))fromMissing(a.notes[id]??={},item);
+   for(const [id,item] of entries(b.notes))for(const [phase,incoming] of entries(item)){
+    const notes=a.notes[id]??={},local=notes[phase];
+    if(!local){notes[phase]=incoming;continue}
+    if(!local.corrected&&incoming.corrected&&['count','last','date'].every(k=>local[k]===incoming[k])&&
+       advancedProofs(proof)(id,phase,local.date))notes[phase]={...local,corrected:true};
+    else if(local.corrected&&!incoming.corrected&&incoming.count>local.count&&
+            incoming.date>=local.date&&has(reopeningMode,phase)){
+     const chain=journalReopen(proof,2,+id,reopeningMode[phase]);
+     // The legacy word note has no timestamp. Require date and cumulative
+     // miss count to agree with the shared original and new exact attempts.
+     if(chain?.lastCorrection&&chain.lastMiss.day===local.date&&chain.next.day===incoming.date&&
+        incoming.count===local.count+chain.later.filter(e=>e.r[5]!==1).length)
+      notes[phase]={...local,count:incoming.count,last:incoming.last,date:incoming.date,corrected:false};
+    }
+   }
    break;
   case 'groups.course':
    for(const [level,t] of entries(b.levels)){
@@ -612,7 +818,17 @@ function plan(modules,selected){
   if(!observed.has(key))observed.set(key,localStorage.getItem(key));
   return observed.get(key);
  };
- const metadata={journals:modules.daily?.evidence?.journals,observe};
+ let inspectedJournals=null, parsedJournals;
+ const metadata={journals:modules.daily?.evidence?.journals,selectedEvidence:selected.includes('daily'),observe,readJournals(){
+  if(parsedJournals!==undefined)return parsedJournals;
+  inspectedJournals=journalKeys();
+  try{
+   const rows=inspectedJournals.map(k=>[k.slice(journalPrefix.length),parse(observe(k))]);
+   ev.inspect({app:'biyori.learning-evidence',version:1,createdAt:Date.now(),journals:Object.fromEntries(rows),contexts:{}});
+   return parsedJournals=rows;
+  }catch{return parsedJournals=null}
+ }};
+
  const queue=(key,old,raw)=>{
   if(raw!==old)writes.push({key,old,raw});
  };
@@ -620,7 +836,12 @@ function plan(modules,selected){
   if(!selected.includes(m))continue;
   const details=[],view=effective[m]={};
   for(const [f,v] of entries(t)){
-   if(f==='plan'){parts[m]=v;details.push(v.log.length+' 次作答');continue}
+   if(f==='plan'){
+    parts[m]=v;details.push(v.log.length+' 次作答');
+    const linked=m==='lower'&&v.log.filter(l=>l.mode==='词汇'&&linked5(l.id)).length;
+    if(linked)details.push('其中 N5 搭配练习 '+linked+' 次');
+    continue;
+   }
    if(f==='evidence'){
     const p=(m==='upper'?upper:ev).preview(v);
     writes.push(...p.writes);for(const row of p.writes)observed.set(row.key,row.old);details.push('新增 '+p.added+' 次作答');continue;
@@ -674,11 +895,12 @@ function plan(modules,selected){
   }
  }
  check(new Set(writes.map(v=>v.key)).size===writes.length);
- return {writes,rows,observed};
+ return {writes,rows,observed,inspectedJournals};
 }
-function apply({writes,observed}){
+function apply({writes,observed,inspectedJournals}){
  const current=({key,old})=>localStorage.getItem(key)===old;
- if([...observed].some(([key,old])=>localStorage.getItem(key)!==old)||!writes.every(current))return '记录已在其他页面更新。请重新选择文件，本次没有覆盖。';
+ if(inspectedJournals&&JSON.stringify(inspectedJournals)!==JSON.stringify(journalKeys())||
+    [...observed].some(([key,old])=>localStorage.getItem(key)!==old)||!writes.every(current))return '记录已在其他页面更新。请重新选择文件，本次没有覆盖。';
  const done=[];
  try{
   for(const row of writes){
@@ -703,6 +925,7 @@ function apply({writes,observed}){
 }
 box.innerHTML='<p>只在本机读写。换设备或从旧站迁移时，先在原浏览器导出，再在这里选文件。旧版动词、N5、计划、进阶语法和小结文件也能分次导入。</p>'+
  '<fieldset><legend>选择备份或恢复范围</legend>'+entries(names).map(([m,label])=>'<label><input type="checkbox" checked value="'+m+'">'+label+'</label>').join('')+'</fieldset>'+
+ '<p>普通 N5 词库与「搭配与语法」分开记录。后者的拼写、听写、错题与排期随「N5 / N4 语法与 N5 搭配练习」备份。</p>'+
  '<p>文件可能含已提交的答案与错题。新设备会尝试恢复首页续学位置。未提交的输入、本机语音设置和另一个网站的数据不会自动转移。</p>'+
  '<div class="controls"><button type="button" id="all-select">取消全选</button><button type="button" id="all-export">导出全部记录</button><button type="button" id="all-import">选择备份并预览</button>'+
  '<input type="file" accept=".json,application/json" id="all-file" hidden></div><p id="all-stamp"></p>'+
@@ -727,7 +950,7 @@ function ui(){
  try{
   const result=plan(file,chosen);
   status('文件预览 · '+result.rows.length+' 个模块\n'+result.rows.join('\n')+
-   (result.writes.length?'\n只补入缺失记录和可核对的错题订正。其它已有进度和当前练习以本机为准。':'\n没有需要补入的记录；本机未改动。'));
+   (result.writes.length?'\n只补入缺失记录、可核对的订正和同源续练的 N5 搭配排期。其它已有进度和当前练习以本机为准。':'\n没有需要补入的记录；本机未改动。'));
   if(result.writes.length){pending=result;$('apply').hidden=false}
  }catch{status('无法安全合并这份备份，请核对本机记录和文件格式。未改动学习进度。')}
 }

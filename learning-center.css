@@ -25,6 +25,7 @@ h2{font-size:1.16rem;letter-spacing:.02em}
 #examples span{white-space:nowrap}
 #comparison{margin:.7rem 0}
 .still{border-top:1px solid var(--db-border);margin-top:1.2rem;padding-top:.85rem;min-height:44px}
+#advanced-review-links:not([hidden]){display:flex;flex-basis:100%;flex-wrap:wrap;column-gap:1rem}
 .goal{padding:1.85rem .3rem 1.6rem}
 .track{margin:.45rem 0}
 .track span{color:var(--db-muted);font-size:.94rem;font-variant-numeric:tabular-nums}

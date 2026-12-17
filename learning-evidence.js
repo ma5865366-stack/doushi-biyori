@@ -5,11 +5,46 @@
   const catalog = window.BiyoriLearningCatalog;
   const prefix = 'biyori.evidence.v1.', contextPrefix = 'biyori.grammar.context.v1.';
   const app = 'biyori.learning-evidence', version = 1;
-  const sources = ['studio','grammar-group','advanced','transfer','verbs','legacy','n5'];
+  // Compact source codes are append-only: old device backups keep their IDs.
+  const sources = ['studio','grammar-group','advanced','transfer','verbs','legacy','n5','hearing','spelling','newyear'];
+  // Pinned public catalogue labels, in original deck order (not the filtered
+  // or shuffled UI). Journal records themselves never contain text or URLs.
+  const specialLabels = {"hear1":["できる","新しい","始まる","学生","少ない","長い","質問","答える","健康","家庭","音楽","並ぶ","幸せ","静か","毎年","祈る","ようやく","日本人","家族","見る","思い出す","番組","正月","忘れる","資料","届く","思う","行く","言う","時間","入る","作る","多い","会社"],"hear2":["食べる","飲む","行く","来る","帰る","見る","聞く","読む","書く","話す","買う","待つ","会う","起きる","寝る","する","勉強する","遊ぶ","泳ぐ","休む","乗る","降りる","歩く","走る","入る","出る","開ける","閉める","ある","いる","作る","使う","洗う","着る","切る","借りる","貸す","教える","習う","死ぬ","開く","閉まる","始まる","始める","止まる","止める","決まる","決める","変わる","変える","考える","思う","知る","覚える","忘れる","探す","見つける","手伝う","持つ","運ぶ","急ぐ","遅れる","乗り換える","通う","住む","働く","やめる","準備する","予約する","説明する","増える","増やす","減る","減らす","続く","続ける","上がる","上げる","下がる","下げる","申し込む","断る","選ぶ","比べる","調べる","伝える","受け取る","届ける","間に合う","慣れる","役立つ","支える","守る","求める","認める","取り組む","含む","表す","参加する","確認する"],"spell3":["促す","補う","検討する","応じる","見直す","省く","備える","取り戻す","示す","判断する","与える","維持する","提案する","延期する","賛成する","追い越す","失う","破る","逃す","得る","落ち着く","防ぐ","避ける","延ばす","加える","雇う","悩む","訪れる","現れる","恐れる","傾く","傷つく","限る","通す","合わせる","書き込む","行う","伸ばす","尋ねる","解ける"],"newyear":["大晦日","初詣","生放送","行列ができる","健康を祈る","できる","新しい","始まる","学生","少ない","長い","質問","答える","健康","家庭","音楽","並ぶ","幸せ","静か","毎年","祈る","ようやく","日本人","家族","見る","思い出す","番組","正月","紅白歌合戦","忘れる","資料","届く","思う","行く","言う","時間","入る","作る","多い","会社"]};
+  function specialCard(source,id,suffix){
+    if(!Number.isSafeInteger(id)||id<0)return null;
+    let key,at,mode;
+    if(source==='newyear'){
+      const kinds={spell:'拼写',meaning:'选义',sentence:'听写'};
+      if(!Object.hasOwn(kinds,suffix))return null;
+      key='newyear';at=id;mode=kinds[suffix];
+    }else if(suffix==='listen'&&source==='hearing'){
+      const deck=Math.floor(id/1000);
+      if(deck!==1&&deck!==2)return null;
+      key='hear'+deck;at=id%1000;mode='听写';
+    }else if(suffix==='listen'&&source==='spelling'&&Math.floor(id/1000)===3){
+      key='spell3';at=id%1000;mode='拼写';
+    }else return null;
+    const label=specialLabels[key][at];
+    if(typeof label!=='string')return null;
+    const href=source==='newyear'?'newyear.html?special='+suffix+'-'+id:'listen.html?special='+id;
+    return {label,mode,href};
+  }
   const modes = ['认读','选义','选词','拼写','默写','听写','语境','搭配','应用','识别','填空','排序','造句','纠错','接续','辨析','中译日','日译中','对话','短文','翻译','练习','变形','分类','阅读'];
   const results = ['read','correct','incorrect','skip','reveal','self'];
   const errors = ['','助词','语序','变形','接续','辨义','造句','拼写','时态','自他动词','听辨','选词','搭配','语境'];
-  const intervals = [1,3,7,14,30];
+  // Fixed stage IDs select skills and modes; they are not learner settings.
+  const intervals = Object.freeze([1,3,7,14,30]);
+  const validReviewGaps = a=>Array.isArray(a)&&a.length===5&&Array.from(a).every((n,i)=>
+    Number.isInteger(n)&&n>(i?a[i-1]:0)&&n<=365);
+  const canSetReviewGaps = e=>e.kind==='grammar'&&e.result==='correct'&&!e.hint&&!e.revealed;
+  function withGrammarReviewPlan(event){
+    if(!canSetReviewGaps(event)||Object.hasOwn(event,'reviewGaps'))return event;
+    let gaps;
+    try{gaps=JSON.parse(localStorage.getItem('biyori.union.1'))?.s?.gap}catch{}
+    // Capture at the time of the answer, not when recalculating a date
+    // or reading an older backup. A settings edit alone cannot move it.
+    return {...event,reviewGaps:validReviewGaps(gaps)?gaps:intervals.slice()};
+  }
   const segmentLimit = 96;
   const productiveModes = new Set(['造句','拼写','默写','听写','排序','搭配','应用','中译日','纠错','变形']);
   const grammarProficiencyModes = new Set(['造句','排序','拼写']);
@@ -44,23 +79,30 @@
   }
 
   // Only fixed enum codes and IDs from the checked-in catalog can enter the journal.
-  // Each row is [time, source code, topic ID, context suffix, mode, result, flags, error].
+  // v1 rows: [time, source, topic, context suffix, mode, result, flags, error].
+  // A new clean grammar pass can append its five review checkpoints only.
   function unpack(row,day,seq){
-    check(Array.isArray(row)&&row.length===8);
-    const [at,s,id,suffix,m,r,flags,err]=row;
+    check(Array.isArray(row)&&(row.length===8||row.length===9));
+    const [at,s,id,suffix,m,r,flags,err,gaps]=row;
     check(index(s,sources)&&index(m,modes)&&index(r,results)&&index(err,errors)&&Number.isInteger(flags)&&flags>=0&&flags<32);
     check(Number.isSafeInteger(at)&&at>=Date.UTC(2015,0,1)&&at<=Date.now()+86400000);
     const shift=at-Date.parse(day);
     check(shift>=-14*3600000&&shift<=36*3600000);
-    const grammar=s<2||sources[s]==='legacy',verb=sources[s]==='verbs',baseWord=sources[s]==='n5';
-    check(grammar?validGrammar(id):verb?index(id,catalog.verbs):baseWord?index(id,catalog.n5):validWord(id));
+    const grammar=s<2||sources[s]==='legacy',verb=sources[s]==='verbs',baseWord=sources[s]==='n5',special=s>=7;
     check(typeof suffix==='string'&&/^[a-z0-9]{1,8}$/.test(suffix));
-    const kind=grammar?'grammar':verb?'verb':'word',level=grammar?catalog.grammar[id][0]:verb?catalog.verbs[id][0]:baseWord?'N5':levelFor(id);
-    return {at,day,seq,kind,level,id,source:sources[s],exerciseId:id+'.'+suffix,mode:modes[m],result:results[r],errorType:errors[err],
+    const card=special?specialCard(sources[s],id,suffix):null;
+    check(special?card&&modes[m]===card.mode&&['read','correct','incorrect','skip','reveal'].includes(results[r]):
+      grammar?validGrammar(id):verb?index(id,catalog.verbs):baseWord?index(id,catalog.n5):validWord(id));
+    const kind=special?'special':grammar?'grammar':verb?'verb':'word',level=special?'专题':grammar?catalog.grammar[id][0]:
+      verb?catalog.verbs[id][0]:baseWord?'N5':levelFor(id);
+    const event={at,day,seq,kind,level,id,source:sources[s],exerciseId:id+'.'+suffix,mode:modes[m],result:results[r],errorType:errors[err],
       independent:!!(flags&1),fresh:!!(flags&2),hint:!!(flags&4),revealed:!!(flags&8),repeat:!!(flags&16)};
+    if(row.length===9){check(canSetReviewGaps(event)&&validReviewGaps(gaps));event.reviewGaps=gaps.slice()}
+    return event;
   }
   function pack(detail){
     check(object(detail));
+    detail=withGrammarReviewPlan(detail);
     const {source,kind,id,level,exerciseId,mode,result,ok}=detail;
     const s=sources.indexOf(source),m=modes.indexOf(mode),r=results.indexOf(result);
     check(s>=0&&m>=0&&r>=0&&contextOK(id,exerciseId));
@@ -69,7 +111,9 @@
     const at=Number.isSafeInteger(detail.at)?detail.at:Date.now(),day=ymd(new Date(at));
     const flags=['independent','fresh','hint','revealed','repeat'].reduce((v,k,i)=>v|(detail[k]===true?1<<i:0),0);
     const err=Math.max(0,errors.indexOf(detail.errorType));
-    const row=[at,s,id,exerciseId.split('.')[1],m,r,flags,err],event=unpack(row,day,0);
+    const row=[at,s,id,exerciseId.split('.')[1],m,r,flags,err];
+    if(Object.hasOwn(detail,'reviewGaps'))row.push(detail.reviewGaps);
+    const event=unpack(row,day,0);
     check(event.kind===kind&&event.level===level);
     return {row,day,event};
   }
@@ -146,34 +190,108 @@
     }
   }
 
+  // A cooperating caller stages progress and journal in ONE study-write
+  // transaction. Update the page writer/cache only after verified commit.
+  function stage(tx,detail){
+    if(detail.kind==='special'){
+      // Stable order for same-ticket operations even if another tab writes
+      // in this same millisecond. Within one writer, seq is also stable.
+      const prior=load().all.findLast(e=>e.kind==='special'&&e.source===detail.source&&e.exerciseId===detail.exerciseId);
+      if(prior)detail={...detail,at:Math.max(Number.isSafeInteger(detail.at)?detail.at:Date.now(),prior.at+1)};
+    }
+    const {day,row}=pack(detail);
+    let current=writer;
+    if(!current||current.day!==day||current.rows.length>=segmentLimit||tx.read(current.key)!==current.raw){
+      const key=prefix+randomName(day);
+      if(tx.read(key)!==null)error('学习统计批次冲突，请重试。');
+      current={day,key,rows:[],raw:null};
+    }
+    const rows=[...current.rows,row],raw=JSON.stringify(rows);
+    tx.set(current.key,rows);
+    return ()=>{
+      writer={day,key:current.key,rows,raw};cached=null;changed();
+    };
+  }
+
   // A mistake belongs to a particular exercise and task, not to its whole
   // grammar point. Even a correct answer with the same mode in another
   // context is evidence of work, never a correction of this question.
   const ticket=e=>[e.kind,e.level,e.id,e.source,e.mode,e.exerciseId].join('/');
-  const miss=e=>e.result==='incorrect'||e.result==='skip';
+  // The shared word card displays the sentence before its collocation
+  // drill. These are measured, familiar answers, NOT independent exams.
+  // Project both old and new shared-plan rows; don't duplicate the log in
+  // the journal or let this optional lane alter a studio proof/checkpoint.
+  function collocationQuestion(e){
+    if(!e||e.mode!=='搭配'||!validGrammar(e.id)||e.exerciseId||e.kind||e.i!==0||
+      typeof e.wordId!=='string'||!/^[ab](?:0|[1-9]\d{0,2})$/.test(e.wordId)||
+      !(e.wordId[0]==='a'?catalog.n5:catalog.n4)[+e.wordId.slice(1)]||
+      typeof e.raw!=='string'||e.raw.length>240||e.raw.split('【　】').length!==2||
+      typeof e.ans!=='string'||!['を','が','の','に','な','と','は','で'].includes(e.ans))return null;
+    // A checked-in sentence can change. Old history survives, but only the
+    // same word AND same prompt/answer can close its original ticket.
+    let h=2166136261;
+    for(const x of e.wordId+'\u0000'+e.raw+'\u0000'+e.ans)h=Math.imul(h^x.codePointAt(0),16777619);
+    return {kind:'grammar',level:catalog.grammar[e.id][0],id:e.id,wordId:e.wordId,
+      exerciseId:e.id+'.c'+(h>>>0).toString(36),mode:'搭配',source:'lower-collocation'};
+  }
+  function collocationAnswer(e,today){
+    const task=collocationQuestion(e);
+    if(!task||typeof e.ok!=='boolean'||(e.ok?!!e.err:e.err!==e.id)||
+      typeof e.d!=='string'||!validDate(e.d)||e.d>today||!Number.isSafeInteger(e.time)||
+      e.time<Date.UTC(2015,0,1)||e.time>Date.now()+60000||
+      e.time-Date.parse(e.d)<-14*3600000||e.time-Date.parse(e.d)>36*3600000)return null;
+    return {...task,day:e.d,at:e.time,result:e.ok?'correct':'incorrect',
+      independent:false,fresh:false,hint:false,revealed:false,repeat:true};
+  }
+  function collocations(plan,today=ymd()){
+    return Array.isArray(plan?.log)?plan.log.map(e=>collocationAnswer(e,today)).filter(Boolean):[];
+  }
+  // Only called on a validated, detached, time-sorted backup merge. A
+  // later answer must agree on the *complete* original to reconcile it.
+  // Do not move the calendar or copy in a foreign grammar mastery score.
+  function reconcileCollocations(plan,today=ymd()){
+    const pass=new Map(),corrected=new Set();
+    for(let i=plan.log.length-1;i>=0;i--){
+      const row=plan.log[i],e=collocationAnswer(row,today);
+      if(!e)continue;
+      const key=JSON.stringify([e.id,e.wordId,row.raw,row.ans]);
+      if(row.ok){
+        if(!pass.has(key))pass.set(key,e);
+      }else if(!row.fixed){
+        const after=pass.get(key);
+        if(after&&after.at>e.at&&after.day>=e.day){
+          plan.log[i]={...row,fixed:after.day};corrected.add(e.id);
+        }
+      }
+    }
+    if(corrected.size)for(const row of plan.log)
+      if(row.ok===false&&!row.fixed){corrected.delete(row.id);corrected.delete(row.err)}
+    for(const id of corrected)if(plan.g[id]?.fail)plan.g[id]={...plan.g[id],fail:0};
+  }
+  const miss=e=>e.result==='incorrect'||e.result==='skip'&&e.kind!=='special';
   function summarize(events,today=ymd()){
     if(!events?.length)return null;
     const last=events.at(-1),grammar=last.kind==='grammar',seen=new Set(),pending=new Map(),independentDays=new Set(),independentModes=new Set(),recentIds=[];
     let stage=0,dueAt='',skill=0,lastErrorType='',lastIndependent='',lastFailure='',lastAttempt=null,anchor='',lastWeak='',focusMode='',focusExerciseId='';
     let firstCorrect=0,assisted=0,corrections=0,repeats=0,novelCorrect=0,errors=0,attempts=0;
-    // 1/3/7/14/30 are checkpoints from the last difficult day, not
-    // successive gaps (which would postpone the last test until day 55).
-    function restart(day){anchor=day;stage=1;dueAt=plus(day,1)}
+    // Review values are checkpoints from the start of this cycle, not
+    // successive gaps. Mistakes and assisted answers still get tomorrow.
+    function restart(day,days=1){anchor=day;stage=1;dueAt=plus(day,days)}
     function focus(e){
       if(!grammar)return;
       // A later correct bonus cannot overwrite a writing skill just
       // practised with assistance. Keep the next-day mode and prompt.
       focusMode=e.mode;focusExerciseId=e.exerciseId;
     }
-    function advance(day){
-      if(!stage||!anchor){restart(day);return}
+    function advance(day,gaps){
+      if(!stage||!anchor){restart(day,gaps[0]);return}
       if(day<dueAt)return;
-      const next=intervals[intervals.indexOf(stage)+1];
-      if(!next){stage=30;anchor=day;dueAt=plus(day,30);return}
+      const i=intervals.indexOf(stage),next=intervals[i+1];
+      if(!next){stage=30;anchor=day;dueAt=plus(day,gaps.at(-1));return}
       // A late learner is not handed multiple overdue tests on one day.
-      const ordinary=plus(anchor,next);
-      if(ordinary<=day)anchor=plus(day,-stage);
-      stage=next;dueAt=plus(anchor,next);
+      const ordinary=plus(anchor,gaps[i+1]);
+      if(ordinary<=day)anchor=plus(day,-gaps[i]);
+      stage=next;dueAt=plus(anchor,gaps[i+1]);
     }
     for(const e of events){
       const {day,result,exerciseId,mode,source}=e,k=ticket(e);
@@ -221,7 +339,8 @@
       }
       if(grammar){
         if(lastWeak!==day&&lastIndependent!==day&&(!dueAt||dueAt<=day)){
-          advance(day);lastIndependent=day;
+          const gaps=validReviewGaps(e.reviewGaps)?e.reviewGaps:intervals;
+          advance(day,gaps);lastIndependent=day;
         }
         continue;
       }
@@ -260,7 +379,10 @@
       return items.filter(Boolean).sort((a,b)=>Number(b.due)-Number(a.due)||(a.dueAt||'9999').localeCompare(b.dueAt||'9999')||b.lastAt-a.lastAt);
     }catch{warn('无法读取本机学习统计。已暂停汇总。');return []}
   }
-  function history(){return load().all.map(e=>({...e}))}
+  function history(fresh=false){
+    if(fresh===true)cached=null;
+    return load().all.map(e=>e.reviewGaps?{...e,reviewGaps:e.reviewGaps.slice()}:{...e});
+  }
 
   // Select among already-natural sentences; never synthesize a sentence by
   // replacing a token. Existing settings supply relative preferences only.
@@ -380,7 +502,7 @@
   });
   window.addEventListener('pageshow',()=>{cached=lexicon=null});
   window.addEventListener('biyori:study',e=>append(e.detail));
-  window.BiyoriEvidence=Object.freeze({append,get,list,history,snapshot,preview,inspect,affinity,ticket,summarize,
+  window.BiyoriEvidence=Object.freeze({append,stage,specialCard,collocationQuestion,collocations,reconcileCollocations,get,list,history,snapshot,preview,inspect,affinity,ticket,summarize,
     invalidate(){cached=lexicon=writer=null;changed()},
-    levelFor,ymd,plus,get warning(){return lastWarning},get revision(){return revision}});
+    levelFor,ymd,plus,validReviewGaps,withGrammarReviewPlan,get warning(){return lastWarning},get revision(){return revision}});
 })();

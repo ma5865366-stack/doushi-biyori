@@ -137,8 +137,9 @@ const N4View=(()=>{
  }
  function card(id,soundAttrs,head,actions){
   const [w,k,m]=wordBank[id], [,zh,,parts]=N4Scenes[+id.slice(1)]
+  const ai=window.PagesVoice?.hasWord?.('N4:'+id.slice(1),four[+id.slice(1)]),native=N4Audio.file(id);
   const jp=parts.map(([surface,reading,marked])=>{const x=reading?ruby(surface,reading):esc(surface);return marked?'<strong class="blue">'+x+'</strong>':x}).join('')
-  return '<div class="n4Sheet"><div class="n4Head">'+head+'</div><div class="n4Entry"><div class="n4Term"><div lang="ja" class="n4Kana">'+esc(k)+'</div><h2 lang="ja" class="'+(w.length>4?'long':'')+'">'+esc(w)+'</h2><p>'+esc(N4Groups.clue(id))+'</p><button '+soundAttrs+' class="n4Speak">'+sound+' '+N4Audio.file(id)[1]+'</button>'+N4Audio.controls()+'</div>'+art(id)+'</div>'+artCaption(id)+
+  return '<div class="n4Sheet"><div class="n4Head">'+head+'</div><div class="n4Entry"><div class="n4Term"><div lang="ja" class="n4Kana">'+esc(k)+'</div><h2 lang="ja" class="'+(w.length>4?'long':'')+'">'+esc(w)+'</h2><p>'+esc(N4Groups.clue(id))+'</p><button '+soundAttrs+' class="n4Speak">'+sound+' '+(ai?'听单词':native[1])+'</button>'+(ai&&native[0]?btn('真人录音','n4native '+id,'legacy-word-voice'):'')+N4Audio.controls()+'</div>'+art(id)+'</div>'+artCaption(id)+
    '<div class="n4Example"><div class="row"><small>例句</small><div class="n4ExampleTools"><button type="button" id="n4Translate" aria-controls="n4Chinese" aria-expanded="'+showCn+'">'+(showCn?'隐藏中文':'显示中文')+'</button>'+btn(sound+' 朗读','n4example '+id)+N4Audio.controls(true)+'</div></div><div class="jp" lang="ja">'+jp+'</div><p id="n4Chinese" '+(showCn?'':'hidden')+' lang="zh-CN">'+esc(zh)+'</p></div><div class="n4Actions">'+actions+'</div></div>'
  }
  function bindScene(){
@@ -162,6 +163,7 @@ const N4View=(()=>{
     btn('‹ 上一词','n4prev')+btn('下一词 ›','n4next','main'))+
     '<div class="fcExtras">'+(offer?join:'')+(study?btn('换一个','skip '+id):x?.due?'<small>下次复习 '+esc(x.due)+'</small>':'')+'</div>'+
     fold('搭配与语法',related(id)),id)
+  courseWordAid.expose(id)
   if(offer)$('n4Join').onclick=()=>N4Groups.recognize(id)
   if(db.s.auto!==false)playN4Card(id)
  }

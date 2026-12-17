@@ -13,6 +13,17 @@ globalThis.N5Daily=(()=>{
  function stage(tx,daily){tx.set(storage,daily)}
  function accept(saved){p=saved}
  const currentSig=x=>[x.born,x.last,x.due,x.s,x.q].join('/')
+ const draftIdentity=(i,k,retry,x)=>[i,k,retry,x.born,x.last]
+ function exposeShelf(i){
+  const resume=window.BiyoriResume
+  if(resume?.current('n5-day')?.id!==i)return
+  try{
+   const latest=load(localStorage.getItem(storage))
+   Study.sync(latest,readRecord(),today())
+   const x=cardFor(latest,i)
+   if(x&&!x.due&&[0,2].includes(x.s))resume.markDraftAssisted('n5-day',draftIdentity(i,'s',x.s===2,x))
+  }catch{/* Viewing a word should never change a damaged calendar. */}
+ }
  function cardFor(daily,i){
   const x=daily.cards[i]
   if(!x)return
@@ -153,11 +164,20 @@ globalThis.N5Daily=(()=>{
   return shuffle(ids)
  }
  function audio(i,sentence=false){
-  const listen='<button class="mini" id="listenDay">'+soundIcon+' '+(sentence?'听例句':bank[i][4]?'听真人读音':'听日语读音')+'</button>'
-  return sentence?'<div class="dayAudio">'+listen+sentenceSpeed()+'</div>':listen
+  const ai=!sentence&&PagesVoice.hasWord?.('N5:'+i,bank[i]),native=!!bank[i][4]
+  const label=sentence?'听例句':ai?'听 AI 读音':native?'听真人读音':'听日语读音'
+  const listen='<button class="mini" id="listenDay">'+soundIcon+' '+label+'</button>'
+  if(sentence)return '<div class="dayAudio">'+listen+sentenceSpeed()+'</div>'
+  return '<div class="dayAudio" style="flex-direction:column">'+listen+(ai&&native?'<button type="button" class="mini" id="nativeDay">听真人读音</button>':'')+'</div>'
  }
+ // Keep the exercise word and score unchanged; only alternate real contexts.
+ const crossing=[
+  ['<ruby>横断歩道<rt>おうだんほどう</rt></ruby>を','<ruby>前<rt>まえ</rt></ruby>に、<ruby>右<rt>みぎ</rt></ruby>と<ruby>左<rt>ひだり</rt></ruby>を<ruby>見<rt>み</rt></ruby>ます。','走过人行横道之前，先看看左右。'],
+  ['<ruby>川<rt>かわ</rt></ruby>を','と、<ruby>近<rt>ちか</rt></ruby>くに<ruby>学校<rt>がっこう</rt></ruby>があります。','过河后，附近有一所学校。'],
+  ['<ruby>子<rt>こ</rt></ruby>どもと<ruby>一緒<rt>いっしょ</rt></ruby>に<ruby>道<rt>みち</rt></ruby>を','。','和孩子一起过马路。']
+ ]
  function sentence(i,blank){
-  const [l,r]=cur?.original?scenes[i].slice(2):drills[i],[w,k]=bank[i]
+  const [l,r]=cur?.context|| (cur?.original?scenes[i].slice(2):drills[i]),[w,k]=bank[i]
   return '<div class="situation" lang="ja">'+l+(blank?'<span class="blank">　？　</span>':'<b>'+(prefs.ruby&&/[一-龥々]/.test(w)?'<ruby>'+w+'<rt>'+k+'</rt></ruby>':w)+'</b>')+r+'</div>'
  }
  function question(){
@@ -172,26 +192,44 @@ globalThis.N5Daily=(()=>{
   const info='<div class="row"><small>'+(retry?(k==='s'?'再拼一次':'再选一次'):k==='s'?'看中文，写出日语单词':'根据句意，选出合适的词')+'</small><small>'+(retry?'待订正 '+left:(total-left+1)+' / '+total)+'</small></div><div class="meter"><i style="width:'+100*(total-left)/total+'%"></i></div>'
   const spell=k==='s'
   item.original=!!x.last&&(x.n<2||x.n%4===3)
-  item.zh=item.original?scenes[i][4]:drills[i][2]
+  if(review&&i===670&&bank[i][0]==='渡る'&&x.last&&Number.isSafeInteger(x.n)){
+   item.context=crossing[Math.max(0,x.n)%crossing.length]
+   item.original=false
+  }
+  item.zh=item.context?.[2]??(item.original?scenes[i][4]:drills[i][2])
   cur=item
   const content=spell?'<div class="row clue"><h3>'+z+'</h3>'+audio(i)+'</div><form id="dayForm"><input id="dayInput" lang="ja" placeholder="输入假名或日语写法" aria-label="今日拼写" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off"><button class="main">检查</button></form><button class="mini" id="giveUp">想不起来</button>':
     sentence(i,true)+'<p class="gloss">'+item.zh+'</p><div class="choices">'+options(i).map(j=>'<button lang="ja" data-choice="'+j+'">'+bank[j][0]+'</button>').join('')+'</div>'
   page(title,info+content+'<div id="result" aria-live="polite"></div>',true)
   cur=item
+  noteN5Test('n5-day')
   window.BiyoriResume?.mark('n5-day',{id:i,review})
   if(spell){
-   cur.drop=window.BiyoriResume?.bind($('dayInput'),'n5-day',{id:i,review},[i,k,retry,x.born,x.last],100)
-   $('listenDay').onclick=e=>play(e.currentTarget,clip(i),'word',()=>{
-    if(cur!==item||item.answered)return
-    item.hintHeard=true
-    // Count a completed answer clip only. Failed/blocked playback gives no hint credit.
+   item.hintHeard=!!x.hint||hasSpellHint(i)
+   const note=document.createElement('small')
+   note.setAttribute('role','status');note.id='dayHint'
+   $('dayForm').before(note)
+   const hintLabel='已用提示，答对后明天再练。'
+   if(item.hintHeard)note.textContent=hintLabel
+   const resume=window.BiyoriResume,identity=draftIdentity(i,k,retry,x);
+   item.shelfHint=tx=>item.lookedUp||resume?.isDraftAssisted?.('n5-day',identity,tx?.read)===true
+   item.drop=resume?.bind($('dayInput'),'n5-day',{id:i,review},identity,100,{
+    onRestore:hint=>{if(hint){item.lookedUp=true;note.textContent=hintLabel}},
+    isAssisted:()=>item.shelfHint()
+   })
+   function heardHint(){
+    if(cur!==item||item.answered||item.saving||item.hintHeard)return
+    // Commit at first sound, not button press or end. Closing the dialog or
+    // stopping playback cannot cancel this exposure once the sound started.
+    item.hintHeard=true;note.textContent=hintLabel;noteSpellHint(i)
     BiyoriStudyWrite.transaction(tx=>{
-     if(cur!==item||item.answered)return
      const r=readRecord(tx.read(key)),daily=fromTx(tx,r),card=cardFor(daily,i)
-     if(!card||currentSig(card)!==item.signature)return
+     if(!card||currentSig(card)!==item.signature||card.hint)return
      card.hint=true;daily.cards[i]=card;stage(tx,daily);return daily
     }).then(daily=>{if(daily)accept(daily)}).catch(e=>writeNotice(e,$('dayTip')))
-   })
+   }
+   $('listenDay').onclick=e=>play(e.currentTarget,clip(i),'word',undefined,true,heardHint)
+   if($('nativeDay'))$('nativeDay').onclick=e=>play(e.currentTarget,clip(i,false,true),'word',undefined,true,heardHint)
    $('dayForm').onsubmit=e=>{e.preventDefault();Spelling.submit($('dayInput'),()=>gradeDay(true),()=>{$('result').textContent='请先确认日语输入法的候选词，再点检查。'})}
    $('giveUp').onclick=()=>answer(false,'先看读音，稍后再拼一次。')
    const el=$('dayInput')
@@ -213,6 +251,8 @@ globalThis.N5Daily=(()=>{
   if(n5Accepts(w,el.value,k,alt))return answer(true,'',null,!manual)
   if(!manual)return
   if(!t){$('result').textContent='请先输入答案。';return}
+  if(Spelling.promptWordFormat(el,$('result'),input=>n5Accepts(w,input,k,alt)))return
+  if(Spelling.promptN5NearWord(bank[cur.i],el,$('result'))){cur.lookedUp=true;cur.drop?.refresh?.();return}
   if(/[一-龯々]/.test(t)&&/^[ぁ-ゖ一-龯々ー]+$/.test(t))return answer(false,errorHint(t,Spelling.kana(w)))
   if(!/^[ぁ-ゖー]+$/.test(t))return answer(false,'拼写不符，请核对下方的写法和读音。')
   const prefix=a=>{let j=0;while(a[j]&&a[j]===t[j])j++;return j}
@@ -223,7 +263,7 @@ globalThis.N5Daily=(()=>{
  async function answer(ok,msg,choice,automatic=false){
   if(!cur||cur.answered||cur.saving)return
   const item=cur,{i,k,retry}=item,[w,kana,z,alt]=bank[i],el=$('dayInput')
-  const value=el?.value??choice??'',hint=item.hintHeard===true
+  const value=el?.value??choice??'',hint=k==='s'&&(item.hintHeard===true||hasSpellHint(i))
   clearTimeout(live);item.saving=true
   let out
   try{
@@ -232,7 +272,7 @@ globalThis.N5Daily=(()=>{
     const record=readRecord(tx.read(key)),daily=fromTx(tx,record),now=today(),x=cardFor(daily,i)
     if(!x||currentSig(x)!==item.signature||x.due||x[k]!== (retry?2:0))
      return {stale:true,record,daily}
-    x.hint=x.hint||hint
+    x.hint=x.hint||hint||item.shelfHint?.(tx)===true
     const report=N5Notebook.stage(tx,i,k==='s'?'spelling':'context',ok,value,k==='s'&&x.hint)
     Study.score(x,k,ok,now);daily.cards[i]=x
     if(!ok||x.due)record[i].s=(!ok||Study.missed(x)||x.hint)?2:1
@@ -251,6 +291,7 @@ globalThis.N5Daily=(()=>{
    item.answered=true;return
   }
   out.report();undo=[];stats()
+  if(k==='s'&&!ok)noteSpellHint(i)
   if(cur!==item)return
   const {x}=out
   item.answered=true;item.drop?.()
@@ -262,14 +303,14 @@ globalThis.N5Daily=(()=>{
    b.disabled=true
    if(+b.dataset.choice===i)b.className='correct'
   }
-  const lead=ok?Spelling.badge(retry?'订正正确':k==='s'?'拼写通过':'选对了'):'<div class="mistake">'+msg+'</div>'
+  const lead=ok?Spelling.badge(retry?'订正正确':k==='s'?(x.hint?'提示后答对':'拼写通过'):'选对了'):'<div class="mistake">'+msg+'</div>'
   const full='<strong lang="ja">'+w+'　'+kana+(alt?' / '+alt:'')+'</strong> · '+z
   const outcome=x.due?'下次复习　'+short(x.due)+'（'+x.gap+' 天后）':!ok?'已加入错题，稍后重练。':''
   const preview=Study.load(p),next=Study.next(preview,batch.filter(i=>preview.cards[i]),today())
   if(!next)window.BiyoriResume?.clear('n5-day')
   const label=!next?'查看小结':next.retry&&!retry?'重练错题':k!==next.k&&!next.retry?'开始语境练习':'下一题'
   $('result').innerHTML=lead+'<div class="explain">'+full+'</div>'+(el?'':sentence(i,false)+'<div class="row"><small>'+cur.zh+'</small>'+audio(i,true)+'</div>')+'<p class="when">'+outcome+'</p><button class="main wide" id="nextTask">'+label+'</button>'
-  if(!el)$('listenDay').onclick=e=>play(e.currentTarget,cur.original?clip(i,true):{say:PagesVoice.reading(drills[i][0]+bank[i][1]+drills[i][1])},'sentence')
+  if(!el)$('listenDay').onclick=e=>play(e.currentTarget,cur.original?clip(i,true):{say:PagesVoice.reading((cur.context||drills[i])[0]+bank[i][1]+(cur.context||drills[i])[1])},'sentence')
   $('nextTask').onclick=question
   if(automatic&&prefs.auto)Spelling.proceed($('nextTask'),()=>prefs.auto&&dlg.open&&!dlg.querySelector('.speaking'))
   else if(el&&ok&&prefs.auto&&next?.k==='s'&&!next.retry)auto=setTimeout(()=>{if(!document.hidden&&dlg.open&&!dlg.querySelector('.speaking'))question()},1700)
@@ -278,9 +319,9 @@ globalThis.N5Daily=(()=>{
  }
  function summary(){
   const count=f=>batch.filter(i=>f(p.cards[i])).length
-  const total=batch.length,wrong=count(Study.missed),soon=count(x=>x.gap===1)
+  const total=batch.length,wrong=count(Study.missed),aided=count(x=>x.hint&&!Study.missed(x)),soon=count(x=>x.gap===1)
   const missed=batch.filter(i=>Study.missed(p.cards[i])).map(i=>bank[i][0]).join('、')
-  page(review?'复习小结':'今日小结','<div class="reviewHero">'+Spelling.badge(total+' 词练习完成')+'<p>一次答对 '+(total-wrong)+' 词　订正通过 '+wrong+' 词</p></div>'+(wrong?'<p class="recap">已订正　'+missed+'</p>':'')+'<p>明天再练 '+soon+' 词，间隔更久的有 '+(total-soon)+' 词。</p>'+scheduleRows(batch)+'<button class="wide main" id="seePlan">查看复习日程</button>')
+  page(review?'复习小结':'今日小结','<div class="reviewHero">'+Spelling.badge(total+' 词练习完成')+'<p>独立答对 '+(total-wrong-aided)+' 词　提示后答对 '+aided+' 词　订正通过 '+wrong+' 词</p></div>'+(wrong?'<p class="recap">已订正　'+missed+'</p>':'')+'<p>明天再练 '+soon+' 词，间隔更久的有 '+(total-soon)+' 词。</p>'+scheduleRows(batch)+'<button class="wide main" id="seePlan">查看复习日程</button>')
   $('seePlan').onclick=calendar
  }
  function enrollGroup(tx,ids,missed){
@@ -315,5 +356,5 @@ globalThis.N5Daily=(()=>{
  }
  if(new URLSearchParams(location.search).get('review')==='due')calendar()
  setInterval(()=>{if(!document.hidden&&day!==today())sync()},30000)
- return {sync,backup:()=>p,validate:Study.load,reload,fromTx,stage,accept,changeMark,enrollGroup}
+ return {sync,backup:()=>p,validate:Study.load,reload,fromTx,stage,accept,changeMark,enrollGroup,exposeShelf}
 })()

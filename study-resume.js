@@ -13,7 +13,7 @@
   const h=read(KEY);return h?.v===2&&Array.isArray(h.entries)?h.entries.slice(0,30).filter(x=>
    x&&allowed.includes(x.kind)&&Number.isSafeInteger(x.at)&&x.at>0&&x.at<=Date.now()+60000):[];
  };
- const current=kind=>history().find(e=>e.kind===kind);
+ const current=(kind,meta={})=>history().find(e=>e.kind===kind&&Object.keys(meta).every(k=>e[k]===meta[k]));
  function update(entries){try{localStorage.setItem(KEY,JSON.stringify({v:2,entries}))}catch{}}
  function mark(kind,meta={}){
   if(!allowed.includes(kind))return;
@@ -21,7 +21,10 @@
   for(const key of ['id','lane','slot','phase','group','level','sub','index','mode','review','filter']){
    const v=meta[key];if(safe(v)||int(v,10000)||typeof v==='boolean')entry[key]=v;
   }
-  update([entry,...history().filter(e=>e.kind!==kind)]);
+  // An advanced error drill can interrupt a group without replacing its
+  // real position. Keep the last actual visit ordered across those slots.
+  const same=e=>e.kind===kind&&(kind!=='adv'||e.lane===entry.lane&&e.slot===entry.slot);
+  update([entry,...history().filter(e=>!same(e))]);
  }
  function clear(kind,meta={}){
   const saved=history();
@@ -47,31 +50,79 @@
  // Never mix two exercises, two attempts of the same word, or two independent
  // tabs' drafts. Local typed text has no grading side effect and isn't exported.
  const bindings=new WeakMap();
- function bind(field,kind,meta,identity,limit=240){
+ function draft(raw,token){
+  const data=JSON.parse(raw);
+  return data?.token===token&&typeof data.text==='string'&&data.text?data:null;
+ }
+ function hasDraft(kind,identity){
+  if(!allowed.includes(kind))return false;
+  try{return !!draft(localStorage.getItem(DRAFT+kind),JSON.stringify(identity))}catch{return false}
+ }
+ function isDraftAssisted(kind,identity,readValue){
+  if(!allowed.includes(kind))return false;
+  try{
+   const k=DRAFT+kind,raw=readValue?readValue(k):localStorage.getItem(k);
+   return draft(raw,JSON.stringify(identity))?.assisted===true;
+  }catch{return false}
+ }
+ // A term view can reveal the answer after the input was unmounted.
+ function markDraftAssisted(kind,identity){
+  if(!allowed.includes(kind))return false;
+  try{
+   const k=DRAFT+kind,token=JSON.stringify(identity),raw=localStorage.getItem(k),data=draft(raw,token);
+   if(!data)return false;
+   if(data.assisted!==true){
+    if(localStorage.getItem(k)!==raw)return false;
+    localStorage.setItem(k,JSON.stringify({token,text:data.text,assisted:true}));
+   }
+   return true;
+  }catch{return false}
+ }
+ function bind(field,kind,meta,identity,limit=240,hints){
   if(!field||!allowed.includes(kind))return;
   const k=DRAFT+kind,token=JSON.stringify(identity);
   let expected;
   try{
    expected=localStorage.getItem(k);
-   const data=JSON.parse(expected);
-   if(data?.token===token&&typeof data.text==='string')field.value=data.text.slice(0,limit);
+   const data=draft(expected,token);
+   if(data){
+    field.value=data.text.slice(0,limit);
+    hints?.onRestore?.(typeof data.assisted==='boolean'?data.assisted:undefined);
+   }
   }catch{return}
+  function sameDraft(){
+   const current=localStorage.getItem(k);
+   if(current===expected)return true;
+   if(!hints)return false;
+   // A visible word card in another tab may attach a hint without editing
+   // this draft. Reconcile that one change, never a different answer/token.
+   const old=draft(expected,token),newer=draft(current,token);
+   if(!old||!newer||old.text!==newer.text||newer.assisted!==true)return false;
+   expected=current;hints.onRestore?.(true);return true;
+  }
   const previous=bindings.get(field);
   if(previous)field.removeEventListener('input',previous);
-  const input=()=>{
+  const write=bookmark=>{
    if(!field.isConnected||field.readOnly||field.disabled)return;
    try{
-    if(localStorage.getItem(k)!==expected)return;
+    if(!sameDraft())return;
     const text=field.value.slice(0,limit);
-    const raw=text?JSON.stringify({token,text}):null;
+    // Updating a hint must neither create a blank draft nor erase a draft
+    // owned by another word or attempt. Only actual edits move the bookmark.
+    if(!bookmark&&(!text||!draft(expected,token)))return;
+    const raw=text?JSON.stringify({token,text,...(hints?{assisted:hints.isAssisted?.()===true}:{})}):null;
+    if(raw===expected){if(bookmark)mark(kind,meta);return}
     if(raw)localStorage.setItem(k,raw);else localStorage.removeItem(k);
-    expected=raw;mark(kind,meta);
+    expected=raw;if(bookmark)mark(kind,meta);
    }catch{}
   };
+  const input=()=>write(true);
   bindings.set(field,input);field.addEventListener('input',input);
-  return ()=>{try{
-   if(expected===localStorage.getItem(k)&&read(k)?.token===token){localStorage.removeItem(k);expected=null}
+  const drop=()=>{try{
+   if(sameDraft()&&draft(expected,token)){localStorage.removeItem(k);expected=null}
   }catch{}};
+  if(hints)drop.refresh=()=>write(false);
+  return drop;
  }
  const names={study:'认读',meaning:'选词义',reverse:'选日语',spelling:'拼写',recall:'默写',dictation:'听写',context:'语境'};
  function group(level){
@@ -97,7 +148,10 @@
    case 'n5-day':{
     const s=read('biyori.n5.daily.v1');
     if(!s?.order?.length||!int(id,673)||!s.cards?.[id])return;
-    return {line:'N5 · '+(x.review?'到期复习':'今日练习'),href:'n5.html?resume=n5-day'};
+    const today=window.BiyoriEvidence?.ymd?.();
+    const review=x.review||(today&&s.cards[id].born!==today);
+    const title=review?(window.BiyoriDay?.n5ReviewLabel?.(today)||'到期复习'):'今日练习';
+    return {line:'N5 词汇 · '+title,href:'n5.html?resume=n5-day'};
    }
    case 'n5-retry':{
     const item=read('biyori.n5.notebook.v1');
@@ -187,5 +241,5 @@
   if(requested('legacy')&&current('legacy'))window.resumeLegacy?.();
   if(requested('alt')&&current('alt'))window.resumeUpperAlt?.();
  }),{once:true});
- window.BiyoriResume=Object.freeze({key:KEY,mark,clear,current,requested,bind,target,pin,pinned,unpin});
+ window.BiyoriResume=Object.freeze({key:KEY,mark,clear,current,requested,bind,hasDraft,isDraftAssisted,markDraftAssisted,target,pin,pinned,unpin});
 })();

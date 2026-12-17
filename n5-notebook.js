@@ -88,6 +88,15 @@ globalThis.N5Notebook=(()=>{
   add(top,'h2','N5 错题本').id='n5NotebookTitle'
   add(top,'button','关闭').onclick=()=>dialog.close()
   if(blocked)add(dialog,'p','无法读取本机错题本，没有覆盖原记录。').setAttribute('role','alert')
+  try{
+   const linked=Study.linked(Linker.read(Linker.key),today())
+   if(linked.cards.length||linked.pending.length){
+    const links=add(dialog,'div');links.className='row'
+    add(links,'a','搭配练习 · 待订正 '+linked.pending.length+' 题 ›').href='bunpo.html#n5-errors'
+    if(linked.due.length)add(links,'a','到期 '+linked.due.length+' 词 ›').href='bunpo.html#n5-due/a'+linked.due[0].id
+    add(links,'small','以上单独排期。下方是普通词库和分组的错词。')
+   }
+  }catch{/* Never block the native N5 notebook if the shared course is damaged. */}
   const tabs=add(dialog,'div');tabs.className='row'
   const list=add(dialog,'section');list.tabIndex=0
   const rows=Object.entries(data).map(([id,item])=>({

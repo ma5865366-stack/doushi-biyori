@@ -88,5 +88,71 @@ const Study=(()=>{
   x.n=0;x.gap=1
   if(x.due>day)x.due=plus(day,1)
  }
- return {plus,goal,empty,load,sync,lists,next,score,missed,flag}
+ // N5 搭配与语法 has a separate single-task schedule in the shared
+ // course. Never copy its answers into the two-task daily cards (or vice
+ // versa). Return only canonical IDs, validated calendar days and enums.
+ function linked(plan,day,history=true){
+  const valid=id=>typeof id==='string'&&/^a(?:0|[1-9]\d{0,2})$/.test(id)&&index(+id.slice(1))
+  const cards=[],due=[],latest=new Map(),tickets=new Map()
+  if(history&&Array.isArray(plan?.log))for(const e of plan.log){
+   if(e?.mode!=='词汇'||!valid(e.id)||!['spelling','dictation'].includes(e.phase)||typeof e.ok!=='boolean'||
+      !Number.isSafeInteger(e.time)||e.time<Date.UTC(2015,0,1)||e.time>Date.now()+60000||e.d>day||!date(e.d)||
+      e.time-Date.parse(e.d)<-14*3600000||e.time-Date.parse(e.d)>36*3600000)continue
+   const key=e.id+'/'+e.phase
+   if(!latest.has(e.id)||e.time>=latest.get(e.id).time)latest.set(e.id,e)
+   if(!tickets.has(key)||e.time>=tickets.get(key).time)tickets.set(key,e)
+  }
+  const pending=[...tickets.values()].filter(e=>!e.ok).sort((a,b)=>b.time-a.time)
+    .map(e=>({id:+e.id.slice(1),phase:e.phase}))
+  const retry=new Map(pending.map(e=>[e.id,e.phase]))
+  if(plan?.v&&typeof plan.v==='object'&&!Array.isArray(plan.v))for(const [key,c] of Object.entries(plan.v)){
+   if(!valid(key)||!c||!date(c.due))continue
+   const id=+key.slice(1),rec={id,dueAt:c.due,born:date(c.born)?c.born:'',last:date(c.last)?c.last:''}
+   cards.push(rec)
+   if(c.due<=day)due.push({id,dueAt:c.due,kind:'word',level:'N5',source:'n5-course-calendar',
+     lastAt:latest.get(key)?.time||0,phase:retry.get(id)||latest.get(key)?.phase||'spelling'})
+  }
+  due.sort((a,b)=>a.dueAt.localeCompare(b.dueAt)||b.lastAt-a.lastAt||String(a.id).localeCompare(String(b.id)))
+  return {cards,due,pending}
+ }
+ // A strictly longer, shared history can advance its own review card.
+ // Different branches, ambiguous dates or a stale export keep local state.
+ function linkedExtensions(local,incoming){
+  const histories=plan=>{
+   const by=new Map()
+   for(const e of plan.log){
+    const id=e.mode==='词汇'?e.id:e.err
+    if(typeof id!=='string'||!/^a(?:0|[1-9]\d{0,2})$/.test(id)||!index(+id.slice(1)))continue
+    if(!by.has(id))by.set(id,[])
+    by.get(id).push(e)
+   }
+   return by
+  }
+  const added={},next=histories(incoming),same=e=>JSON.stringify({...e,fixed:undefined})
+  for(const [id,old] of histories(local)){
+   const rows=next.get(id),x=local.v[id],y=incoming.v[id]
+   if(!x||!y||!rows||old.length>=rows.length||!date(x.born)||x.born!==y.born||
+      x.last!==old.at(-1).d||y.last!==rows.at(-1).d||!Number.isInteger(x.n)||!(x.n>=0)||
+      !old.every((e,i)=>same(e)===same(rows[i])&&(!e.fixed||e.fixed===rows[i].fixed))||
+      !rows.every((e,i)=>e.mode==='词汇'&&['spelling','dictation'].includes(e.phase)&&typeof e.ok==='boolean'&&
+       date(e.d)&&Number.isSafeInteger(e.time)&&e.time<=Date.now()+60000&&e.time-Date.parse(e.d)>=-14*3600000&&
+       e.time-Date.parse(e.d)<=36*3600000&&(!i||e.time>rows[i-1].time&&e.d>=rows[i-1].d)))continue
+   // Recompute the suffix from our local state; never take a foreign
+   // card by itself or transfer an unrelated field from a backup.
+   const card={...x}
+   for(const e of rows.slice(old.length)){
+    card.n=!e.ok?0:card.last===e.d?Math.max(1,card.n):card.n+1
+    card.fail=e.ok?0:(card.fail||0)+1
+    if(!e.ok)card.miss=true
+    else if(card.n>=3)delete card.miss
+    card.last=e.d
+   }
+   const gap=incoming.s?.gap?.[Math.min(4,Math.max(0,card.n-1))]
+   if(!Number.isInteger(gap)||gap<1||gap>365)continue
+   card.due=plus(card.last,gap)
+   if(['n','fail','miss','last','due'].every(k=>card[k]===y[k]))added[id]=card
+  }
+  return added
+ }
+ return {plus,goal,empty,load,sync,lists,next,score,missed,flag,linked,linkedExtensions}
 })()

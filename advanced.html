@@ -5,12 +5,12 @@
 <title>N3 · N2 进阶词汇｜动词日和</title>
 <link rel="icon" href="logo.svg"><link rel="stylesheet" href="pass.css?v=13">
 <link rel="stylesheet" href="n5cards.css?v=bc8a8c26e19d"><link rel="stylesheet" href="daily.css?v=23">
-<link rel="stylesheet" href="ten.css?v=39"><link rel="stylesheet" href="advanced.css?v=d6235b1b53c8">
+<link rel="stylesheet" href="ten.css?v=39"><link rel="stylesheet" href="advanced.css?v=81ee3ae55a79">
 <link rel="stylesheet" href="ui-design-tokens.css?v=6d80d049cb9a"><style>
 .advanced .otherDecks{flex-wrap:wrap;gap:0 18px}
 .reportLinks{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
 .advanced .advanceLink{display:inline-flex;align-items:center;justify-content:center;padding:0 .5rem;min-height:44px;color:var(--db-accent);font-weight:600}
-</style></head>
+</style><link rel="stylesheet" href="./grammar-rate.css?v=f0f058b8fe08"></head>
 <body class="advanced">
 <header><nav aria-label="进阶词汇导航">
 <a class="backHome" href="./" aria-label="返回今日学习"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>動詞日和</a>
@@ -20,6 +20,7 @@
 <button id="settings" aria-label="学习设置与备份">设置</button>
 </div></nav></header>
 <main>
+<div data-grammar-rate hidden></div>
 <section class="hero" aria-labelledby="levelTitle">
 <h1 id="levelTitle" class="srOnly">进阶词汇</h1>
 <div class="laneBar">
@@ -68,7 +69,7 @@
 <details id="foot"><summary>学习说明与资料来源</summary>
 <p id="levelInfo">各级分别保留练习位置。已学、复习和错题按原词条保存。</p>
 <p>N3 和 N2 分别练习，均沿用原词表顺序及原词编号。其他词保留在补充词汇中。分级参考 Tomoshi 的 <a href="https://github.com/stephenmk/yomitan-jlpt-vocab">Waller／Yomitan 词汇级别数据</a>（CC BY-SA 4.0），并非官方考纲。可选任意组，每组按认读、选词义、选日语、提示拼写、默写、听写、例句选词练习。答错后在本轮末尾再练，整组通过才加入间隔复习。自选单词练习和错题重练独立保存，不顶掉未完成的分组。</p>
-<p>未核定词留在原位置，不参加判分。例句题仅使用有明确填空位置和中文译文的样句。单词和例句优先使用设备日语语音；若不可用，可启用<a href="./read.html">本机合成</a>（首次约 59 MB）。没有可用声音的词不计为听写通过。自由拼写支持题面词形、假名及所列同词写法。</p>
+<p>未核定词留在原位置，不参加判分。例句题仅使用有明确填空位置和中文译文的样句。单词优先使用核对后的 AI 录音。词汇例句保留设备日语语音；若不可用，可启用<a href="./read.html">本机合成</a>（首次约 59 MB）。没有可用声音的词不计为听写通过。自由拼写支持题面词形、假名及所列同词写法。</p>
 <p>记录仅保存在当前浏览器，换设备前请用「设置」导出进度。<a href="advanced-credits.html">词典：JMdict（EDRDG）／Tomoshi（Y1Z）及例句授权</a> · <a href="n5-license.txt">图标许可</a></p>
 </details>
 </main>
@@ -89,12 +90,16 @@
 <div class="row"><button id="export">导出进度</button><button id="import">恢复进度</button></div>
 <input id="file" type="file" accept=".json,application/json" hidden><button id="confirm" hidden>确认替换进阶进度</button><p id="importStatus" role="status"></p>
 </dialog>
-<script src="study-resume.js?v=b07136011e7c"></script>
-<script src="./pages-voice.js?v=decline-1"></script>
-<script src="ten.js?v=a44d29a16b26"></script><script src="pass.js?v=c208c5a02243"></script>
-<script src="advanced-data.js?v=45"></script><script src="./vocab-art-release.js?v=scene-1054"></script><script src="advanced-media.js?v=trial-scenes-2"></script><script src="advanced-reviewed-scenes.js?v=470b9dbc7eb2"></script><script src="advanced-levels-data.js?v=1"></script>
+<script src="study-resume.js?v=8d5089d74520"></script>
+<script src="./word-voice-map.js?v=e53bdff77bd5"></script>
+<script src="./grammar-rate.js?v=bc27da07ecf8"></script>
+<script src="./pages-voice.js?v=b1914bcaf940"></script>
+<script src="ten.js?v=a44d29a16b26"></script><script src="pass.js?v=9acdf1925bed"></script>
+<script src="advanced-data.js?v=9eb8fb25bd6b"></script><script src="./vocab-art-release.js?v=scene-1054"></script><script src="advanced-media.js?v=b77587683698"></script><script src="advanced-reviewed-scenes.js?v=470b9dbc7eb2"></script><script src="advanced-levels-data.js?v=1"></script>
 <script src="advanced-examples-n2.js?v=9f8f8946bd32"></script><script src="advanced-examples-n3.js?v=a59418ce53ff"></script>
-<script src="advanced-review.js?v=228a74fd68d6"></script>
-<script src="learning-catalog.js?v=c8653972199d"></script><script src="learning-evidence.js?v=21d9ce23bd68"></script>
-<script src="reading-ruby.js?v=63"></script><script src="advanced-n2-ruby.js?v=2"></script><script src="advanced.js?v=d9f72065256d"></script>
+<script src="advanced-review.js?v=5145d2a9d8e1"></script>
+<script src="study-write.js?v=1d8bb64d738d"></script>
+<script src="learning-catalog.js?v=c8653972199d"></script><script src="learning-evidence.js?v=108bf358578c"></script>
+<script src="learning-advanced-schedule.js?v=b05116f48391"></script>
+<script src="reading-ruby.js?v=63"></script><script src="advanced-n2-ruby.js?v=2"></script><script src="advanced.js?v=ae9a42df09ca"></script>
 </body></html>

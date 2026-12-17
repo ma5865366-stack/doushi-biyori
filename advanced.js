@@ -5,6 +5,12 @@ const KEY='biyori.advanced.v1', STEPS=['study','meaning','reverse','spelling','r
 const int=(n,max)=>Number.isInteger(n)&&n>=1&&n<=max;
 const text=s=>typeof s==='string'&&!!s.trim();
 const norm=s=>String(s||'').normalize('NFKC').trim().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
+// Spacing variation is allowed for a Japanese headword, not mixed numeric,
+// Latin, punctuation, a way of spelling a long vowel, or sentence matching.
+const wordNorm=s=>{
+  const n=norm(s);
+  return /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}々ー・\s]+$/u.test(n)?n.replace(/\s/g,''):n;
+};
 const ready=w=>!!w&&w.status==='ready'&&[w.w,w.k,w.z].every(text);
 // These forms are already attested in the source deck. Apply them after
 // validating its immutable level signature and joining the original examples.
@@ -17,7 +23,7 @@ const preferredForms=new Map([
 const alternateForms=new Map([
   ['堀',['濠']],['濠',['堀']],['斜',['斜め']],['斜め',['斜']],
   ['たまたま',['偶々','偶']],['偶',['偶々']],
-  ['入れ物',['入物','入れもの','いれ物']],['皮膚',['皮ふ']]
+  ['入れ物',['入物','入れもの','いれ物']],['皮膚',['皮ふ']],['日本',['にっぽん']]
 ]);
 function learningWord(w){
   const primary=preferredForms.get(w.w),forms=alternateForms.get(w.w);
@@ -91,18 +97,18 @@ function retryIndex(words){
   for(const group of groups.values())for(const w of group){
     const alternatives=writingHints.get(w.w)?.slice(1)||[];
     for(const peer of group)if(peer.id!==w.id)alternatives.push(peer.w,peer.k,...(peer.alts||[]));
-    if(alternatives.length)byId.set(w.id,new Set(alternatives.filter(text).map(norm)));
+    if(alternatives.length)byId.set(w.id,new Set(alternatives.filter(text).map(wordNorm)));
   }
   return byId;
 }
 function accepts(w,value,phase){
-  const a=norm(value);
+  const a=wordNorm(value);
   if(!ready(w)||!a)return false;
-  if(norm(w.w)===a||norm(w.k)===a)return true;
+  if(wordNorm(w.w)===a||wordNorm(w.k)===a)return true;
   // The curated Han-containing alternatives are same-reading orthographies.
   // Kana-only alternatives may use a different reading (明後日 → みょうごにち);
   // the audio prompt tests only the exact reading played for this card.
-  return (phase!=='dictation'||/\p{Script=Han}/u.test(a))&&(w.alts||[]).some(v=>text(v)&&norm(v)===a);
+  return (phase!=='dictation'||/\p{Script=Han}/u.test(a))&&(w.alts||[]).some(v=>text(v)&&wordNorm(v)===a);
 }
 // Additional homophones in the N5/N4 banks + common IME conversions.
 // They only prompt for kana in audio-only dictation; never award credit.
@@ -129,11 +135,27 @@ const extraSounds=new Map([
   'ふつう 普通','ほうそう 放送','まわり 周り','むし 虫','もっとも 最も','やく 焼く',
   'よう 用','ようい 用意','ようじ 用事','わかれる 別れる','わく 沸く'
 ].map(s=>{const [reading,...words]=s.split(' ');return [reading,words]}));
+// Confirmed identical audio slices in the pinned voice manifest. Treat
+// only these exact pairs as ambiguous; never equate ー and う globally.
+const audioTwins=new Map([
+  [351,['コーチ','コーチ',1019,'耕地','こうち','教练（外来语）']],
+  [1019,['耕地','こうち',351,'コーチ','コーチ','农田（汉字词）']],
+  [2880,['コード','コード',2138,'高度','こうど','程序里的代码（外来语）']],
+  [2138,['高度','こうど',2880,'コード','コード','高度、海拔（汉字词）']]
+]);
+function audioTwinClue(w,value,words){
+  const row=audioTwins.get(w.id);
+  if(!row||w.w!==row[0]||w.k!==row[1])return '';
+  const other=words[row[2]];
+  if(!ready(other)||other.id!==row[2]||other.w!==row[3]||other.k!==row[4])return '';
+  const a=wordNorm(value);
+  return a===wordNorm(other.w)||a===wordNorm(other.k)?row[5]:'';
+}
 function ambiguous(w,value,words){
-  const input=norm(value),reading=norm(w.k);
-  if(extraSounds.get(reading)?.includes(input))return true;
-  return !!input&&words.some(other=>other.id!==w.id&&ready(other)&&norm(other.k)===reading&&
-    [other.w,...(other.alts||[])].some(v=>norm(v)===input));
+  const input=wordNorm(value),reading=wordNorm(w.k);
+  if(audioTwinClue(w,value,words)||extraSounds.get(reading)?.includes(input))return true;
+  return !!input&&words.some(other=>other.id!==w.id&&ready(other)&&wordNorm(other.k)===reading&&
+    [other.w,...(other.alts||[])].some(v=>wordNorm(v)===input));
 }
 function cloze(w){
   const c=w?.cloze;
@@ -217,15 +239,15 @@ function reviewOptions(w,supplements){
   }
   return rows;
 }
-function reviewChoice(w,evidence,supplements){
-  const rows=reviewOptions(w,supplements),seen=evidence?.recentIds||[];
+function reviewChoice(w,evidence,supplements,observed=evidence?.recentIds||[]){
+  const rows=reviewOptions(w,supplements),seen=evidence?.recentIds||[],known=new Set(observed);
   if(evidence?.needsCorrection){
     const original=rows.find(x=>x.key===evidence.lastExerciseId);
     if(original)return {...original,fresh:false,correction:true};
   }
-  const fresh=rows.find(x=>!x.original&&!seen.includes(x.key));
+  const fresh=rows.find(x=>!x.original&&!known.has(x.key));
   if(fresh)return {...fresh,fresh:true};
-  const alt=rows.find(x=>!seen.includes(x.key))||
+  const alt=rows.find(x=>!known.has(x.key))||
     rows.slice().sort((a,b)=>seen.indexOf(a.key)-seen.indexOf(b.key))[0];
   return alt?{...alt,fresh:false}:null;
 }
@@ -411,7 +433,7 @@ window.ADVANCED_WORDS=applyExamples(baseWords,partition,window.BiyoriAdvancedExa
 const words=window.ADVANCED_WORDS.map(learningWord);
 const retryForms=retryIndex(words);
 function relatedAnswer(w,field){
-  if(!retryForms.get(w.id)?.has(norm(field.value)))return false;
+  if(!retryForms.get(w.id)?.has(wordNorm(field.value)))return false;
   const result=$('feedback');
   result.textContent='这是相关的说法，不计分，也不记错。请按「'+writingClue(w)+'」再试一次。';
   result.scrollIntoView?.({block:'nearest'});field.focus({preventScroll:true});field.select();
@@ -489,7 +511,9 @@ compact.addEventListener?.('change',()=>{
   showList(false);planOpen(false);
   if(!compact.matches&&!$('aside').hidden)list(true);
 });
-const kinds={group:'分组学习',daily:'今日学习',review:'间隔复习',single:'单词练习',errors:'错题重练'};
+const wordAid=Spelling.wordPracticeAid('advanced',date),aidScope=which=>lane+'-'+which+':'
+const reviewPlan=window.BiyoriAdvancedSchedule;
+const kinds={group:'分组学习',daily:'今日学习',review:'词库分组复习',single:'单词练习',errors:'错题重练'};
 let raw=null,damaged=false,canonical=fresh(),p=laneView(canonical,lane,all),blocked='',slot='',view='browse',mode='card',id=0,filter='all',page=0,play=false;
 const readAutoKey='biyori.advanced.voice.v2';
 try{play=localStorage.getItem(readAutoKey)==='yes'}catch{}
@@ -541,35 +565,40 @@ function checkStored(){
   catch{frozen('存储不可用，已暂停写入。')}
 }
 window.addEventListener('storage',e=>{if(e.key===KEY||e.key===null)checkStored()});
-window.addEventListener('pageshow',()=>{checkStored();stats();audioLabels()});
+window.addEventListener('pageshow',()=>{checkStored();stats();audioLabels();markVisibleCard(words[id])});
 window.addEventListener('pagehide',()=>{
   stopSound();pageToken++;play=false;
   if($('answer'))Spelling.cancel($('answer'));
 });
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){stopSound();if($('answer'))Spelling.cancel($('answer'))}
-  else{checkStored();stats();audioLabels()}
+  else{checkStored();stats();audioLabels();markVisibleCard(words[id])}
 });
 function countToday(){const day=date();return all.filter(i=>p.seen[i]===day).length}
-function due(){const today=date();return pool.filter(i=>p.cards[i]?.due<=today).sort((a,b)=>p.cards[a].due.localeCompare(p.cards[b].due))}
+function due(){
+  const today=date();
+  return reviewPlan?.group(lane,today,canonical).map(x=>x.id)??
+    pool.filter(i=>p.cards[i]?.due<=today).sort((a,b)=>p.cards[a].due.localeCompare(p.cards[b].due));
+}
+function contextDue(){return reviewPlan?.context(lane)??[]}
 function trouble(i){return Object.values(p.notes[i]||{}).some(n=>!n.corrected)}
 function summary(r){return Ten.names[r.phase]+' · 剩 '+r.queue.length+' 词'}
 function stats(){
-  const done=all.filter(i=>p.cards[i]).length,n=due().length,bad=pool.filter(trouble).length;
+  const done=all.filter(i=>p.cards[i]).length,n=due().length,ctx=contextDue().length,bad=pool.filter(trouble).length;
   $('total').textContent=labels[lane]+'  /  '+all.length.toLocaleString('en-US')+' 词';
   const todayDone=countToday();
   $('today').textContent=todayDone+' / '+p.goal;
   $('daily').setAttribute('aria-label','今日已认读 '+todayDone+' 词，目标 '+p.goal+' 词，查看进度与设置');
   $('todayFill').style.width=Math.min(100,100*todayDone/p.goal)+'%';
   $('bar').style.width=(100*done/all.length)+'%';
-  $('stats').innerHTML=['已通过 '+done,'未通过 '+(pool.length-done),'到期 '+n,...(all.length!==pool.length?['待核定 '+(all.length-pool.length)]:[])].map(t=>'<span>'+t+'</span>').join('');
+  $('stats').innerHTML=['已通过 '+done,'未通过 '+(pool.length-done),'分组复习到期 '+n,'语境与错题到期 '+ctx,...(all.length!==pool.length?['待核定 '+(all.length-pool.length)]:[])].map(t=>'<span>'+t+'</span>').join('');
   $('groupHint').textContent=p.active?summary(p.active):'每组 '+p.size+' 词 · 可调整';
   $('groupAction').textContent=p.active?'继续'+kinds[p.active.kind]:'选组练习';
-  $('showPlan').classList.toggle('hasWork',!!(p.active||p.review||p.drill||n));
+  $('showPlan').classList.toggle('hasWork',!!(p.active||p.review||p.drill||n||ctx));
   $('noteCount').textContent=p.drill?'继续'+kinds[p.drill.kind]:bad+' 词待订正';
   $('newHint').textContent=p.active?'将继续上次练习':todayDone>=p.goal?'今日目标已达成':'还需 '+(p.goal-todayDone)+' 个新词';
-  $('dueCount').textContent=p.review?summary(p.review):n?'今天到期 '+n+' 词':'暂无到期词';
-  $('reviewDay').classList.toggle('due',!!n);
+  $('dueCount').textContent=(p.review?'分组进行中':'分组 '+n+' 词')+' · 语境与错题 '+ctx+' 词';
+  $('reviewDay').classList.toggle('due',!!(n||ctx||p.review));
 }
 function audioLabels(){
   const w=words[id],enabled=audible(w);
@@ -779,42 +808,61 @@ function attachArtViewer(w){
   zoom.onclick=open;img.onclick=open;
 }
 const evidence=window.BiyoriEvidence;
-function wordResult(w,phase,ok,attempted=true,repeat=false){
+function wordResult(w,phase,ok,attempted=true,repeat=false,exposed=false){
   if(!evidence||!ready(w)||phase==='study'&&!ok)return;
   const mode={study:'认读',meaning:'选义',reverse:'选词',spelling:'拼写',recall:'默写',dictation:'听写',context:'语境'}[phase];
   const result=phase==='study'?'read':ok?'correct':attempted?'incorrect':'skip';
   const exerciseId=phase==='context'||phase==='study'?exerciseKey(w,w.ex||'study'):w.id+'.'+phase.slice(0,8);
   evidence.append({source:'advanced',kind:'word',level:evidence.levelFor(w.id),id:w.id,exerciseId,mode,result,
-    ok,independent:!!ok&&!repeat&&['recall','dictation'].includes(phase),fresh:false,hint:phase==='spelling',
-    repeat,revealed:!ok,errorType:ok?'':phase==='dictation'?'听辨':phase==='meaning'?'辨义':phase==='context'?'语境':phase==='reverse'?'选词':'拼写'});
+    ok,independent:!!ok&&!repeat&&!exposed&&['recall','dictation'].includes(phase),fresh:false,hint:phase==='spelling'||exposed,
+    repeat,revealed:!ok||exposed,errorType:ok?'':phase==='dictation'?'听辨':phase==='meaning'?'辨义':phase==='context'?'语境':phase==='reverse'?'选词':'拼写'});
+}
+// Use every recorded context for this word, not just the 24 most recent
+// hints in its profile. A forgotten old example is still not a new one.
+function wordContexts(id,level,events=evidence.history()){
+  return new Set(events.filter(e=>e.kind==='word'&&e.id===id&&e.level===level).map(e=>e.exerciseId));
+}
+function transferCoverage(w,record,seen){
+  const days=Math.min(3,record?.independentDays||0);
+  const spare=reviewOptions(w,window.BiyoriTransferExamples).filter(row=>!row.original&&!seen.has(row.key)).length;
+  const shortage=Math.max(0,3-days-spare);
+  return '跨天独立新语境 '+days+' / 3 天。还有 '+spare+' 道未练的新语境。'+
+    (shortage?'题库还缺至少 '+shortage+' 道；不影响分组复习。':'')+' 原句或旧题不计为新语境。';
 }
 function transfer(i){
   if(!evidence||!position.has(i)||!ready(words[i])||blocked)return false;
-  const w=words[i],level=evidence.levelFor(i),record=evidence.get('word',level,i);
+  const w=words[i],level=evidence.levelFor(i),events=evidence.history(true),record=evidence.get('word',level,i);
   if(!record?.due)return false;
   if(record.needsCorrection&&!['搭配','应用'].includes(record.lastMode)){
     start('drill',[i],'errors');return true;
   }
-  const row=reviewChoice(w,record,window.BiyoriTransferExamples);
+  const seen=wordContexts(i,level,events);
+  const row=reviewChoice(w,record,window.BiyoriTransferExamples,seen);
   if(!row)return false;
+  const sameContext=e=>e.kind==='word'&&e.level===level&&e.id===i&&e.exerciseId===row.key;
+  const isAttempt=e=>sameContext(e)&&e.source==='transfer';
+  const openedCount=events.filter(isAttempt).length;
   slot='';id=i;shell('transfer',true);stage.dataset.phase='transfer';
   $('rows').replaceChildren();
-  const caption=row.correction?'再试一次':row.mode==='搭配'?'还原搭配':row.fresh?'换个语境':'原句回练';
+  const caption=row.correction?'原题订正':row.original?'原句巩固':
+    row.fresh?(row.mode==='搭配'?'新搭配验证':'新语境验证'):'旧语境巩固';
   const title=row.mode==='搭配'?'词义：':'';
   stage.innerHTML='<div class="sheet"><div class="head"><span>'+escape(level)+' · '+caption+'</span><a class="advanceLink" href="./">返回今日学习</a></div>'+
     '<div class="prompt"><small>写出词条原形或假名</small><h2 lang="ja">'+escape(row.c.before)+'<mark class="blank">？</mark>'+escape(row.c.after)+'</h2>'+
     '<p>'+title+escape(hiddenTarget(row.exZh,w,row.c))+'</p></div>'+
+    '<p id="transferProgress" aria-live="polite">'+escape(transferCoverage(w,record,seen))+'</p>'+
     '<form id="spell" autocomplete="off"><label for="answer">日语单词或假名</label><input lang="ja" id="answer" maxlength="100" placeholder="输入日语" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><button id="check" class="main" type="submit">检查</button></form>'+
     actions(btn('hintTransfer','看首音'),btn('skip','想不起来'))+'<div id="feedback" role="status" aria-live="polite"></div></div>';
-  const field=$('answer'),turn=roundToken;
-  const prior=window.BiyoriResume?.current('transfer');
-  let hint=prior?.lane===lane&&prior?.id===i&&prior?.sub==='hint';
-  const meta={id:i,lane,sub:hint?'hint':'open'};
-  window.BiyoriResume?.mark('transfer',meta);
-  const drop=window.BiyoriResume?.bind(field,'transfer',meta,[i,row.key,row.correction],100);
+  const field=$('answer'),turn=roundToken,resume=window.BiyoriResume;
+  const identity=[i,row.key,row.correction],ref={id:i,lane,phase:'context-'+row.key.replace('.','-')};
+  const prior=resume?.current('transfer',ref)||resume?.current('transfer',{id:i,lane});
+  let hint=prior?.sub==='hint'&&(prior.phase===ref.phase||!prior.phase&&resume?.hasDraft('transfer',identity));
+  const meta={...ref,sub:hint?'hint':'open'};
+  resume?.mark('transfer',meta);
+  const drop=resume?.bind(field,'transfer',meta,identity,100);
   on('hintTransfer',()=>{hint=true;meta.sub='hint';window.BiyoriResume?.mark('transfer',meta);$('hintTransfer').disabled=true;say('开头读作「'+Array.from(w.k)[0]+'」 · '+w.pos+'，这题不计独立答对。')});
   if(hint)$('hintTransfer').click();
-  function checkTransfer(skip=false){
+  async function checkTransfer(skip=false){
     if(blocked||locked||turn!==roundToken||!field.isConnected||Spelling.busy(field)||$('prefs').open)return;
     const input=field.value.trim();
     if(!input&&!skip){say('先输入答案，或点「想不起来」。');return}
@@ -823,16 +871,49 @@ function transfer(i){
       hint=true;meta.sub='hint';window.BiyoriResume?.mark('transfer',meta);return;
     }
     locked=true;Spelling.cancel(field);stopSound();
-    const saved=evidence.append({kind:'word',level,id:i,exerciseId:row.key,source:'transfer',mode:row.mode,
-      result:skip?'skip':ok?'correct':'incorrect',ok,independent:ok&&!hint&&!row.correction,fresh:row.fresh&&!hint,
-      repeat:!row.fresh,hint,revealed:!ok,errorType:ok?'':row.mode==='搭配'?'搭配':'语境'});
-    if(saved){drop?.();window.BiyoriResume?.clear('transfer',{id:i,lane})}
+    const active=()=>turn===roundToken&&field.isConnected&&!blocked;
+    let grade;
+    try{
+      grade=await window.BiyoriStudyWrite.transaction(tx=>{
+        if(!active())return null;
+        // Re-read while holding the shared write lock: a rendered “new”
+        // context is not proof that another tab hasn't completed it yet.
+        const history=evidence.history(true).filter(sameContext),count=history.length,attempts=history.filter(isAttempt);
+        const parallel=attempts.length>openedCount;
+        const now=Date.now(),today=evidence.ymd(new Date(now));
+        // A same-millisecond replay must sort after the answer it followed.
+        const at=Math.max(now,(history.findLast(e=>e.day===today)?.at??0)+1);
+        const pending=evidence.get('word',level,i)?.unresolved.some(e=>e.source==='transfer'&&e.mode===row.mode&&e.exerciseId===row.key);
+        const correction=ok&&pending===true;
+        if(parallel&&(!ok||attempts.at(-1)?.day!==today))return {stale:true};
+        const fresh=row.fresh&&!count&&!correction&&!hint,independent=ok&&fresh;
+        const publish=evidence.stage(tx,{at,kind:'word',level,id:i,exerciseId:row.key,source:'transfer',mode:row.mode,
+          result:skip?'skip':ok?'correct':'incorrect',ok,independent,fresh,repeat:!row.fresh||count>0,
+          hint,revealed:!ok,errorType:ok?'':row.mode==='搭配'?'搭配':'语境'});
+        return {publish,correction,independent,parallel};
+      });
+    }catch{
+      if(active()){locked=false;say('本次未保存，也没有计分。请检查本地存储后重试。');}
+      return;
+    }
+    if(!grade)return;
+    grade.publish?.();
+    drop?.();resume?.clear('transfer',ref);
+    if(!active())return;
+    const latest=evidence.get('word',level,i);
+    $('transferProgress').textContent=transferCoverage(w,latest,wordContexts(i,level));
     $('skip').hidden=$('hintTransfer').hidden=true;field.readOnly=true;$('check').disabled=true;say('');
+    const summaryLink='<a class="advanceLink" href="learning-center.html">今日小结</a>';
+    if(grade.stale){
+      $('feedback').innerHTML='<p>另一标签已提交这个语境，本次'+(ok?'不重复计入。':'不重复记错。')+'</p>'+actions(summaryLink);
+      return;
+    }
     field.classList.add(ok?'ok':'wrong');
-    const message=ok?row.correction?'已订正，不计独立答对':hint?'提示后答对':row.fresh?'独立答对':'原题答对':'对照完整用法，再试一次';
+    const message=ok?grade.correction?'已订正，不计独立答对':hint?'提示后答对':
+      grade.independent?'独立答对':grade.parallel?'另一标签已提交，本次只记熟悉练习':'旧题答对，不新增跨天验证':'对照完整用法，再试一次';
     $('feedback').innerHTML=Ten.feedback(ok,message)+'<p><b lang="ja">'+escape(w.w)+'（'+escape(w.k)+'）</b> · '+escape(writingClue(w))+'</p>'+
       '<p lang="ja">'+escape(row.ex)+'</p><p>'+escape(row.exZh)+'</p>'+
-      (saved?'':'<p>本次小结未保存，请检查存储空间。</p>')+actions((!ok&&saved?btn('retryTransfer','再试一次','main'):'')+'<a class="advanceLink" href="learning-center.html">今日小结</a>');
+      actions((!ok?btn('retryTransfer','再试一次','main'):'')+summaryLink);
     on('retryTransfer',()=>{if(!transfer(i))home()});
     $('feedback').scrollIntoView({block:'nearest'});
   }
@@ -840,8 +921,28 @@ function transfer(i){
   $('spell').onsubmit=e=>{e.preventDefault();Spelling.submit(field,()=>checkTransfer(),()=>say('请先确认日语输入法候选字。'))};
   on('skip',()=>checkTransfer(true));stage.focus({preventScroll:true});revealStage();return true;
 }
+const wordDraftIdentity=(deck,which,id,phase,r)=>[deck,which,id,phase,r?.queue.length,r?.ids];
+function markVisibleCard(w){
+  // An unloaded document, an empty answer box and a hidden word card
+  // cannot reveal an answer; even a visible card needs an exact typed draft.
+  if(!ready(w)||document.hidden||stage.dataset.phase!=='study'||
+     !stage.querySelector('.term h2')?.getClientRects().length)return;
+  wordAid.expose(w.id);
+  if(!window.BiyoriResume?.markDraftAssisted)return;
+  const classified=['n3','n2','other'].find(k=>partition?.[k]?.includes(w.id));
+  for(const deck of new Set([lane,'all',classified].filter(Boolean))){
+    const progress=deck===lane?p:laneView(canonical,deck,deck==='all'?every:partition[deck]);
+    const mark=(which,phase,r)=>window.BiyoriResume.markDraftAssisted('adv',wordDraftIdentity(deck,which,w.id,phase,r));
+    mark('browse','recall');
+    for(const which of slots){
+      const r=progress[which];
+      if(r?.queue[0]===w.id&&!['study','meaning','reverse','context'].includes(r.phase))mark(which,r.phase,r);
+    }
+  }
+}
 function study(head,w,r){
   stage.innerHTML='<div class="sheet">'+head+card(w)+(ready(w)?actions(btn('again',r?'再看一次':'放进错题本','againBtn'),btn('known',r?'认识，下一词':'已认读，下一词','main')):'')+'</div>';
+  markVisibleCard(w);
   attachArtViewer(w);
   if(!r)syncBrowseScope(matching());
   bindAudio();
@@ -858,9 +959,9 @@ function study(head,w,r){
   }});
   if(play&&ready(w))sound();
 }
-let dropAdv;
-function draw(){
-  dropAdv=null;
+let dropAdv,activeAid;
+function draw(resumeAid=false){
+  dropAdv=activeAid=null;
   const r=slot?p[slot]:null;
   if(slot&&!r){home();return}
   if(r)id=r.queue[0];
@@ -891,7 +992,7 @@ function draw(){
   if(r)window.BiyoriResume?.mark('adv',{lane,id,phase,slot});
   if(r||phase!=='study')window.BiyoriResume?.pin('adv',{lane,id,phase:r?phase:mode,slot:r?slot:'browse'});
   if(phase==='study')study(head,w,r);
-  else quiz(head,w,phase,r);
+  else{activeAid=wordAid.begin(w.id,aidScope(slot||'browse')+phase,{hold:!!r,resume:resumeAid===true});quiz(head,w,phase,r)}
   on('pause',home);
 }
 function quiz(head,w,phase,r){
@@ -913,16 +1014,25 @@ function quiz(head,w,phase,r){
   if(!choice){
     const field=$('answer');
     const meta={lane,id,phase:r?phase:mode,slot:r?slot:'browse'};
-    dropAdv=window.BiyoriResume?.bind(field,'adv',meta,[lane,meta.slot,id,phase,r?.queue.length,r?.ids],100);
+    const identity=wordDraftIdentity(lane,meta.slot,id,phase,r);
+    dropAdv=window.BiyoriResume?.bind(field,'adv',meta,identity,100,wordAid.draftHints(activeAid,'adv',identity));
+    if(wordAid.hinted(activeAid))dropAdv?.refresh?.();
     $('spell').onsubmit=e=>{
       e.preventDefault();
       Spelling.submit(field,()=>{
       if(!field.isConnected||field!==$('answer')||Spelling.busy(field)||locked)return;
       if(!field.value.trim()){say('先输入答案，或点「想不起来」。');field.focus();return}
+      if(dict&&lastReady!==true){submit(false,field.value);return}
       const ok=accepts(w,field.value,phase);
+      if(!ok&&Spelling.promptWordFormat(field,$('feedback'),v=>accepts(w,v,phase)||dict&&ambiguous(w,v,words)))return;
       if(!ok&&!dict&&relatedAnswer(w,field))return;
       if(!ok&&dict&&ambiguous(w,field.value,words)){
-        say('你写的是同音词，不记错。请改用假名再试一次。');field.focus();return;
+        const cue=audioTwinClue(w,field.value,words);
+        if(cue){
+          wordAid.note(activeAid);dropAdv?.refresh?.();
+          say('仅凭这段录音无法区分，不计分也不记错。本题指「'+cue+'」，请再写一次。');
+        }else say('你写的是同音词，不记错。请改用假名再试一次。');
+        field.focus();return;
       }
       submit(ok,field.value);
       },()=>say('请先确认日语输入法候选字。'));
@@ -945,7 +1055,7 @@ function skipAudio(){
       q[slot]=null;
     }
   }))return;
-  dropAdv?.();
+  wordAid.done(activeAid);dropAdv?.();
   if(p[slot])draw();else finish({...r,audio:r.audio.filter(i=>i!==id)});
   say('该词未参加听写，不记为听写通过。');
 }
@@ -955,18 +1065,18 @@ function submit(ok,input,selected){
   if(r&&(r.queue[0]!==id||phase!==r.phase))return;
   if(phase==='dictation'&&lastReady!==true){say(playing?'等读音播完再提交。':lastReady===false?'读音未播放成功，请重试或略过本词听写，本次不记分。':'请先播放这道题的读音，再提交答案。');return}
   if($('answer')&&Spelling.busy($('answer')))return;
-  const retry=!!p.notes[id]?.[phase]&&!p.notes[id][phase].corrected;
+  const retry=!!p.notes[id]?.[phase]&&!p.notes[id][phase].corrected,exposed=wordAid.hinted(activeAid);
   locked=true;stopSound();if($('answer'))Spelling.cancel($('answer'));
   if(!write(q=>{
     if(r)grade(q,slot,ok,input,Ten.shuffle);
     else record(q,id,phase,ok,input,new Date());
   }))return;
-  dropAdv?.();
+  wordAid.done(activeAid);dropAdv?.();
   if(r){
-    if(!p[slot]){window.BiyoriResume?.clear('adv',{lane,slot});window.BiyoriResume?.unpin('adv')}
+    if(!p[slot]){clearRoundBookmark(slot);window.BiyoriResume?.unpin('adv')}
     else window.BiyoriResume?.pin('adv',{lane,id:p[slot].queue[0],phase:p[slot].phase,slot});
   }
-  wordResult(w,phase,ok,!!input,retry);
+  wordResult(w,phase,ok,!!input,retry,exposed);
   stats();
   if(phase==='study'){
     draw();revealStage();
@@ -984,7 +1094,7 @@ function submit(ok,input,selected){
   const done=r&&!p[slot],nextPhase=r?p[slot]?.phase:null;
   const lastInView=!r&&ok&&!matching().some(i=>i!==id&&ready(words[i]));
   const label=done?'查看本组结果':lastInView?'返回词卡':!r&&!ok?'再试一次':nextPhase&&nextPhase!==phase?'开始'+Ten.names[nextPhase]:'下一题';
-  const message=ok?'答对了':r?'已记入错题本，排到本轮末尾':'已记入错题本，请再试一次';
+  const message=ok?(exposed?'提示后答对':'答对了'):r?'已记入错题本，排到本轮末尾':'已记入错题本，请再试一次';
   const result=$('feedback');
   result.innerHTML=Ten.feedback(ok,message)+
     '<p class="'+(ok?'passText':'keep')+'"><strong lang="ja">'+escape(w.w)+'</strong>（'+escape(w.k)+'） · '+escape(writingClue(w))+'</p>'+
@@ -1003,8 +1113,21 @@ function submit(ok,input,selected){
   });
   if(ok&&p.auto&&!done&&!lastInView)Spelling.proceed($('after'),()=>generation===pageToken&&turn===roundToken&&!blocked&&!playing&&!$('prefs').open&&p.auto);
 }
+function clearRoundBookmark(which){
+  const resume=window.BiyoriResume;
+  if(!resume||!slots.includes(which)||p[which])return;
+  resume.clear('adv',{lane,slot:which});
+  // A migrated backup or older client may only have kept the interrupted
+  // drill's link. Recover a real remaining queue, never a default word.
+  if(which!=='drill')return;
+  const remaining=slots.filter(s=>p[s]?.queue.length);
+  if(remaining.some(s=>resume.current('adv',{lane,slot:s})))return;
+  const fallback=remaining[0],r=p[fallback];
+  if(r)resume.mark('adv',{lane,slot:fallback,id:r.queue[0],phase:r.phase});
+}
 function finish(r){
-  window.BiyoriResume?.clear('adv',{lane,slot});
+  wordAid.clear(aidScope(slot));
+  clearRoundBookmark(slot);
   const complete=r.kind!=='single'&&r.kind!=='errors';
   const next=complete?[...new Set(r.ids.map(i=>p.cards[i]?.due))].sort()[0]:null;
   panel('本组完成','<p>'+kinds[r.kind]+' · '+r.ids.length+' 词全部完成，'+r.missed.length+' 词曾重练。</p>'+
@@ -1022,6 +1145,7 @@ function start(which,ids,kind,size){
   const r=createRound(ids,kind,words,audible);
   if(!r){say('没有可练习的词条。');return}
   if(write(q=>{q[which]=r;if(size&&size!==q.size){q.size=size;q.scope=null}})){
+    wordAid.clear(aidScope(which));
     resume(which);
     if(!r.audio.length)say('本组暂时没有可用的日语读音，将跳过听写。');
   }
@@ -1031,6 +1155,7 @@ function groupSetup(){
   panel('分组练习','<label for="groupSize">每组词数（1–100）<input id="groupSize" value="'+p.size+'" type="number" min="1" max="100" step="1" inputmode="numeric"></label>'+
     '<label for="groupPick">练习范围<select id="groupPick"></select></label><label for="groupJump">直达组号<input id="groupJump" type="number" placeholder="自动" min="1" step="1" inputmode="numeric"></label><p id="groupPreview" role="status"></p>'+
     '<p>先认读和双向选词，再拼写、默写、听写和例句选词。答错后会在本轮末尾再遇到，全部通过才加入复习。</p>'+
+    '<p>今日小结把选词义、选日语和例句选词算作练习。只有当天首次作答且未用提示、未回看答案的默写和听写才计入独立答对。</p>'+
     '<p>无可用读音或核定例句时，略过对应题型，不算该项通过。</p>'+actions(btn('groupStart','开始本组','main')),'groupSetup');
   const size=$('groupSize'),pick=$('groupPick'),jump=$('groupJump');
   function selected(){
@@ -1075,13 +1200,17 @@ function daily(){
   }
 }
 function review(){
-  if(p.review)return resume('review');
-  const items=due(),dates={};
+  const items=due(),contexts=contextDue(),nextContext=reviewPlan?.nextContext(lane),dates={};
   for(const i of all){const card=p.cards[i];if(card)dates[card.due]=(dates[card.due]||0)+1;}
-  panel('复习日程','<p>到期 '+items.length+' 词。每次通过后间隔 1、3、7、14、30、60 天，答错后从 1 天重新开始。</p>'+
-    (items.length?actions(btn('reviewStart','复习最早到期的 '+Math.min(items.length,p.size)+' 词','main')):'')+
-    (Object.keys(dates).length?Object.keys(dates).sort().map(t=>'<div class="noteRow"><strong>'+escape(t)+'</strong><span>'+dates[t]+' 词</span></div>').join(''):'<p>完成第一组后，复习日期会显示在这里。</p>'),'schedule');
+  panel('复习日程','<h3>词库分组复习</h3><p>到期 '+items.length+' 词。每次通过后间隔 1、3、7、14、30、60 天，答错后从 1 天重新开始。</p>'+
+    (p.review||items.length?actions(btn('reviewStart',p.review?'继续分组复习：'+summary(p.review):
+      '分组复习最早到期的 '+Math.min(items.length,p.size)+' 词','main')):'')+
+    '<h3>语境练习与错题</h3><p>到期 '+contexts.length+' 词。稳定掌握需要在三个不同日期各独立答对一道新语境。缺少新语境时仍可巩固旧题，但不计入这三天。</p>'+
+    (contexts.length?actions(btn('reviewContext',contexts[0].needsCorrection?'开始语境练习与错题':'开始到期语境练习','main')):'')+
+    (nextContext?'<p>下一次语境练习：<time id="contextNextDate" datetime="'+escape(nextContext)+'">'+escape(nextContext)+'</time>。</p>':'')+
+    (Object.keys(dates).length?'<h3>分组复习日期</h3>'+Object.keys(dates).sort().map(t=>'<div class="noteRow"><strong>'+escape(t)+'</strong><span>'+dates[t]+' 词</span></div>').join(''):'<p>完成第一组后，分组复习日期会显示在这里。</p>'),'schedule');
   on('reviewStart',()=>start('review',items.slice(0,p.size),'review'));
+  on('reviewContext',()=>{if(!transfer(contexts[0].id)){review();say('这个复习任务已变动，请重新选择。')}});
 }
 function notebook(n=0){
   const ids=pool.filter(i=>p.notes[i]).sort((a,b)=>Number(trouble(b))-Number(trouble(a))||b-a);
@@ -1140,7 +1269,7 @@ on('confirm',()=>{
   if(!imported)return;
   if(damaged)blocked=''; // explicit valid restore still compares original bytes
   if(commit(imported)){
-    damaged=false;groupSize=0;$('notice').hidden=true;$('prefs').close();home();say('已恢复进阶词汇进度。');
+    wordAid.clear();damaged=false;groupSize=0;$('notice').hidden=true;$('prefs').close();home();say('已恢复进阶词汇进度。');
   }
 });
 $('prefs').onclose=()=>{imported=null};
@@ -1200,17 +1329,19 @@ on('earlier',()=>{page--;list()});on('later',()=>{page++;list()});
 $('goal').max=String(all.length);
 id=p.last;
 const params=new URLSearchParams(location.search),fromDaily=params.get('continue'),reviewId=params.get('transfer');
+const openSchedule=params.get('review')==='group';
 const pinnedAdv=window.BiyoriResume?.pinned('adv');
-const requestedAdv=window.BiyoriResume?.requested('adv')?window.BiyoriResume.current('adv'):
-  reviewId===null&&!fromDaily?pinnedAdv:null;
+const requestedAdv=window.BiyoriResume?.requested('adv')?window.BiyoriResume.current('adv',{lane,slot:'browse'}):
+  reviewId===null&&!fromDaily&&!openSchedule?pinnedAdv:null;
 if(!blocked&&requestedAdv?.lane===lane&&requestedAdv.slot==='browse'&&position.has(requestedAdv.id)&&
  ['card','spell'].includes(requestedAdv.phase)){
   id=requestedAdv.id;mode=requestedAdv.phase;
 }
 const activeSlot=slots.includes(fromDaily)?fromDaily:(!fromDaily&&reviewId===null&&pinnedAdv?.lane===lane&&slots.includes(pinnedAdv.slot)?pinnedAdv.slot:null);
-if(!blocked&&activeSlot&&p[activeSlot])resume(activeSlot);
+if(!blocked&&openSchedule)review();
+else if(!blocked&&activeSlot&&p[activeSlot])resume(activeSlot);
 else if(reviewId===null||!/^\d{1,4}$/.test(reviewId)||!transfer(Number(reviewId))){
-  draw();
+  draw(!!(requestedAdv?.lane===lane&&requestedAdv.slot==='browse'&&requestedAdv.id===id&&requestedAdv.phase==='spell'));
   if(!blocked&&(reviewId!==null||fromDaily))say('上次练习已结束或记录已变动，可以从当前词卡继续。');
 }
 })();

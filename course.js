@@ -7,22 +7,29 @@ function stop(){
 }
 $('stop').onclick=stop
 function playN4Card(id){return speak(wordBank[id][1],id,false,db.s.auto!==false)}
-function sayLocally(text,rate,after){
+function sayLocally(text,rate,after,grammar=false,headword,wordIdentity){
  const n=playNum,host=$('status'); host.textContent='';$('soundbar').hidden=false
- return PagesVoice.play(text,{rate,host,onEnd(){
+ return PagesVoice.play(text,{rate,host,grammar,headword,wordIdentity,onEnd(){
    if(n!==playNum)return
    $('soundbar').hidden=true;after?.()
  },onError(error){if(n===playNum){host.textContent=error;$('soundbar').hidden=!error}}})
 }
 function playGrammarClip(text,rate=.9){
- stop();sayLocally(text,rate);return true
+ stop();sayLocally(text,rate,undefined,true);return true
 }
-function speak(text,id,usage=false,sequence=false,skipGrammar=false,after){
+function speak(text,id,usage=false,sequence=false,skipGrammar=false,after,preferNative=false){
  if(!id&&!skipGrammar&&playGrammarClip(text))return
  stop();let n=playNum,a=$('audio'),msg=$('status');$('soundbar').hidden=false
  if(after)a.onended=()=>{if(n===playNum)after()}
- const play=(src,name)=>{msg.textContent=name;a.src=src;a.hidden=false;a.playbackRate=id?1:.8;a.preservesPitch=true;a.onerror=()=>msg.textContent='音频加载失败';a.play().catch(()=>{if(n===playNum)msg.textContent='点播放继续'})}
+ const play=(src,name)=>{msg.textContent=name;a.src=src;a.hidden=false;a.defaultPlaybackRate=a.playbackRate=window.BiyoriGrammarRate?.rate()??.9;a.preservesPitch=true;a.onerror=()=>msg.textContent='音频加载失败';a.play().catch(()=>{if(n===playNum)msg.textContent='点播放继续'})}
  if(id?.startsWith('b')){
+  const headword='N4:'+id.slice(1),wordIdentity=four[+id.slice(1)].slice(0,2)
+  if(!usage&&!preferNative&&PagesVoice.hasWord?.(headword,wordIdentity)){
+   return sayLocally(text,N4Audio.rate(),()=>{
+    if(n===playNum)after?.()
+    if(sequence&&n===playNum&&db.s.auto!==false)speak(N4Scenes[+id.slice(1)][0],id,true,true)
+   },false,headword,wordIdentity)
+  }
   const [src,name]=N4Audio.file(id,usage)
   if(!src){
    const spoken=usage ? N4Scenes[+id.slice(1)][3].map(([w,k])=>k||w).join('') : text
@@ -43,8 +50,11 @@ function speak(text,id,usage=false,sequence=false,skipGrammar=false,after){
   return
  }
  if(id?.startsWith('a')){
-  const i=+id.slice(1)
+  const i=+id.slice(1),headword='N5:'+i,wordIdentity=bank[i].slice(0,2)
+  if(!preferNative&&PagesVoice.hasWord?.(headword,wordIdentity))
+   return sayLocally(text,window.BiyoriGrammarRate?.rate()??.9,after,false,headword,wordIdentity)
   if(bank[i][4])return play('n5sound/'+i+'.mp3','真人录音')
+  return sayLocally(text,window.BiyoriGrammarRate?.rate()??.9,after)
  }
  return sayLocally(text,id?1:.9,after)
 }
@@ -94,11 +104,12 @@ function contexts(a){
  if(!samples.length)return ''
  return box('关联词卡 · 搭配填空',samples.map(r=>row(link(wordBank[r.id][0]+' · '+tags[bucket(r.id)],'word/'+r.id)+btn(r.s.slice(0,r.p)+'【　】'+r.s.slice(r.p+1),'local '+a.id+' '+r.id))).join(''))
 }
+const localPrompt=r=>r.s.slice(0,r.p)+'【　】'+r.s.slice(r.p+1)
 function localTask(id,wordId){
  const r=refs[id]?.find(r=>r.id===wordId)
  if(!r)return
  round=null
- const p=r.s.slice(0,r.p)+'【　】'+r.s.slice(r.p+1)
+ const p=localPrompt(r)
  q={id,i:0,mode:'搭配',raw:p,ans:r.s[r.p],reading:r.s[r.p],e:null,step:r.s,wordId}
  app.innerHTML=box('补全原词卡 · '+by[id].mean,'<div lang="ja">'+p+'</div>'+wordBank[wordId][2]+input())+
  '<div id="feedback" aria-live="polite"></div>';hook();scrollTo(0,0)
@@ -300,6 +311,7 @@ const SceneSingle=(()=>{
     '<div lang="ja">'+esc(m.head??C.gap(c).head)+'<mark>'+esc(m.wrong||'　')+'</mark>'+esc(m.tail??C.gap(c).tail)+'</div>'+intro)
    choices=m.choices.map(x=>[x,''])
   }
+  if(blank||i===4)prompt+=C.literalNotice?.(c,ans,blank?.head.length??0)||''
   return {prompt,mode,ans,choices,blank,chips,reading:blank?spoken(c,blank):ans}
  }
  function remember(){
@@ -346,13 +358,9 @@ const SceneSingle=(()=>{
   if(!C.clean(input))return 'empty'
   if(mode==='造句')return C.judge(c,input,{readings:readings(c),fixed})
   if(C.isParticle(ans)&&({wa:'は',o:'を',e:'へ'})[val.trim().normalize('NFKC').toLowerCase()]===ans)return 'ok'
-  if(C.match?C.match(c,input,ans,blank.head.length):C.spell(input,ans,readings(c)))return 'ok'
+  const verdict=C.gapJudge(c,input,blank,{readings:readings(c),fixed:fixed&&id!=='there'})
+  if(verdict==='ok'||verdict==='translation')return verdict
   if(C.readingMissing?.(c,ans))return 'unloaded'
-  const complete=blank.head+input+blank.tail
-  if(c.alts.length){
-   const result=C.judge(c,complete,{readings:readings(c),fixed})
-   if(result==='ok'||result==='translation')return result
-  }
   return 'wrong'
  }
  function submitAnswer(val){
@@ -364,9 +372,10 @@ const SceneSingle=(()=>{
   }
   const ok=check?null:v==='ok',d=today(),independent=ok===true&&fresh&&!hint
   const readingNote=v==='wrong'&&mode==='造句'&&C.readingIssue?.(c,norm(val))
-  const type=readingNote?'拼写':mode==='排序'?'语序':['识别','阅读','辨析'].includes(mode)?'辨义':
-   C.isParticle(c.answer)?'助词':mode==='接续'?'接续':mode==='造句'?'造句':'拼写'
-  const why=readingNote?readingNote:ok?'回答正确':v==='translation'?'意思相近，但目标句型不同。保留待核对，不计错。':
+  const syntaxIssue=v==='wrong'&&(mode==='造句'||q.blank)&&C.existenceIssue?.(c,q.blank?q.blank.head+norm(val)+q.blank.tail:norm(val))
+  const type=readingNote?'拼写':syntaxIssue?syntaxIssue.type:mode==='排序'?'语序':['识别','阅读','辨析'].includes(mode)?'辨义':
+   C.isParticle(c.answer)&&id!=='there'?'助词':mode==='接续'?'接续':mode==='造句'?'造句':'拼写'
+  const why=readingNote||syntaxIssue?readingNote||syntaxIssue.note:ok?'回答正确':v==='translation'?'意思相近，但目标句型不同。保留待核对，不计错。':
    check?'与参考不同，已保留待核对，不计错。':mode==='排序'?'对照语序：'+c.chunks.join(' → '):a.rule+'。'+(c.note||a.note)
   const event={source:'legacy',level:level(a),id,mode:mode==='阅读'?'日译中':mode,exerciseId:c.key,
    result:ok===true?'correct':ok===false?'incorrect':'self',ok,fresh,hint,repeat:!fresh,revealed:check,independent,errorType:ok===false?type:''}
@@ -525,9 +534,23 @@ function submit(val,automatic=false){
  }
  let {ok,why,err,type}=res,foreign=err&&err!==id
  if(ok===false){err??=id;why??=a.rule+'。'+a.note;type??=mode}
- q.done=true;q.val=val
- let w=(mode==='识别'||choices?.length)?0.5:free?1.5:1
+ const collocation=mode==='搭配'&&!!q.wordId
+ let w=collocation&&ok?0:(mode==='识别'||choices?.length)?0.5:free?1.5:1
  let l={id,i,mode,d,focusAligned:!q.legacy,time:Date.now(),wordId:q.wordId,ok,why,err,type,ans,val,kind,raw:q.raw,w,idx:q.idx}
+ let corrected=false
+ if(collocation){
+  const x={...db.g[id]}
+  const log=db.log.map(prev=>{
+   if(!ok||prev.ok!==false||prev.fixed||prev.id!==id||prev.err!==id||prev.mode!==mode||
+      prev.wordId!==q.wordId||prev.raw!==q.raw||prev.ans!==ans||prev.exerciseId||prev.kind)return prev
+   corrected=true;return {...prev,fixed:d}
+  })
+  // The model sentence is visible on the word card. A correct fill may
+  // start a review, but doesn't advance an existing independent interval.
+  if(!ok||!x.born)schedule(x,ok,w,d)
+  else if(corrected&&!log.some(e=>e.id===id&&e.ok===false&&!e.fixed))x.fail=0
+  if(!save({...db,g:{...db.g,[id]:x},log:[...log,l]}))return
+ }else{
  if(type==='词汇'){let v=db.v[err]??={};v.miss=true;schedule(v,false,1)}
  if(ok!==null){
  if(!foreign){
@@ -540,13 +563,16 @@ function submit(val,automatic=false){
  db.log.push(l)
  if(round){round.h.push({...l,ok:foreign?true:ok});if(ok===false&&!foreign)round.retry={i,mode,idx:q.idx,focusAligned:!q.legacy};if(round.h.length>=Math.min(10,size(round.h)))round.done=true}
  if(!save())return
- let score=ok===null?'待批改':ok?(automatic?'✓ 通过 · 100':'通过 · 100'):foreign?'需订正 · 80':'需订正 · 50'
+ }
+ q.done=true;q.val=val
+ let score=collocation&&ok?(corrected?'原题订正正确':'对照练习 · 正确'):ok===null?'待批改':ok?(automatic?'✓ 通过 · 100':'通过 · 100'):foreign?'需订正 · 80':'需订正 · 50'
  let html=box(score,`<div class="${ok?'green success':'orange'}">${esc(why||'回答正确')}</div>`+(ok===false&&!choices&&!free?diff(val,/[一-龥]/.test(val)?ans:reading):'')+'<p class="green jp">'+esc(ans)+'</p><b>核心 · '+a.name+'</b>　'+a.mean+
  (free?row(['核心语法','旧知识','助词','变形','信息还原','词汇'].map((k,j)=>'<small>'+k+' '+(ok===null?'待核':ok?'✓':(type==='词汇'?j===5:type==='助词'?j===2:type==='语义'?j===4:j===3)?'需订正':foreign&&j===0?'未扣分':'—')+'</small>').join('')):'')+
  (choices?choices.map(([c,r])=>'<div class="'+(c===ans?'green':'gray')+'">'+c+' · '+r+'</div>').join(''):'')+
  row(btn('复制题目和答案','copy')+link('查看精讲','learn/'+id)+(q.wordId?
   (ok===false?btn('再练这一题','local '+id+' '+q.wordId,'main'):'')+
-  link('返回词卡','word/'+q.wordId,ok===false?'btn':'btn main'):
+  link('返回词卡','word/'+q.wordId,ok===false?'btn':'btn main')+
+  '<a class="btn" href="learning-center.html">今日小结</a>':
   btn(round?.done?'本轮完成':'下一题','next','main')))+'<div id="copytext"></div>')
  if(ok===false&&type!=='词汇')html+=box('修复这一步',esc(val)+' → '+esc(ans)+'<br>'+esc(q.step))+rules(by[err],by[err].examples)
  if(!q.wordId&&(free||!ok||kind==='mix'))html+=analysis(e)
@@ -602,6 +628,42 @@ function related(id){
  (items.length?box('词在句中 · '+items.length,primary.slice(0,4).map(e=>SceneSingle.sample(e,false)).join('')+fold('更多用法 · 含尚未学习的语法',primary.slice(4).concat(other).map(e=>SceneSingle.sample(e,false)).join(''))):'<small>暂未收录更多拆句。</small>')+
  (err.length?fold('相关错误 · '+err.length,err.slice().reverse().map(l=>'<p>'+esc(l.val)+'　'+esc(l.why||l.ans)+'</p>').join('')):'')
 }
+const courseAid=Spelling.wordPracticeAid('course',today)
+const courseWordAid={...courseAid,expose(id){
+ watchCourseWord(id,id.startsWith('b')?$('n4Stage')?.querySelector('.n4Term h2'):app.querySelector('.big ruby'))
+}}
+const courseWordDraft=(id,phase)=>[id,phase,db.log.length]
+let visibleCourseWord
+function seeCourseWord(){
+ const {id,head}=visibleCourseWord||{}
+ if(document.hidden||!head?.isConnected||document.querySelector('dialog[open]'))return
+ const r=head.getBoundingClientRect()
+ if(!r.width||!r.height||r.bottom<=0||r.top>=innerHeight||r.right<=0||r.left>=innerWidth)return
+ courseAid.expose(id)
+ Spelling.markCourseWordDraft(id)
+ if(id.startsWith('a'))Spelling.markN5ShelfWordDraft(+id.slice(1))
+}
+const courseWordObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+ if(entries.some(e=>e.isIntersecting&&e.target===visibleCourseWord?.head))seeCourseWord()
+}):null
+function watchCourseWord(id,head){
+ courseWordObserver?.disconnect()
+ visibleCourseWord=head?{id,head}:null
+ if(!head)return
+ courseWordObserver?.observe(head)
+ seeCourseWord()
+ requestAnimationFrame(seeCourseWord)
+}
+window.addEventListener('pageshow',seeCourseWord)
+document.addEventListener('visibilitychange',seeCourseWord)
+function n5SpellingWasHelped(id){
+ if(!id.startsWith('a'))return false
+ try{
+  const p=JSON.parse(localStorage.getItem('n5.plan.v2')||'null')?.pos,n=Number(id.slice(1))
+  return p?.spellDay===today()&&((p.id===n&&p.spellingAid===true)||
+   (Array.isArray(p.spellHints)&&p.spellHints.length<=673&&p.spellHints.includes(n)))
+ }catch{return false}
+}
 function word(id,study=false){
  if(study&&db.cursor!==id&&!save({...db,cursor:id}))return
  if(id.startsWith('b')){
@@ -611,7 +673,8 @@ function word(id,study=false){
  window.BiyoriResume?.mark('n4-card',{id,phase:'card'})
  let [w,k,m]=wordBank[id],x=db.v[id],c=context[id]
  app.innerHTML=row(link('语法地图','map')+link('N4 词库','four')+'<a class="btn" href="n5.html">N5 词库</a>')+
- box((id[0]==='a'?'N5':'拓展')+' · '+tags[bucket(id)],'<div class="big">'+ruby(w,k,'purple')+'</div><h2>'+m+'</h2>'+row(btn(id[0]==='a'&&bank[+id.slice(1)][4]?'真人读音':'日语朗读','sound '+id)+btn('打字拼写','spell '+id)+btn('听写','dictate '+id))+(c?'<div class="line"><small>常用搭配与语境</small><div lang="ja">'+esc(c.s)+'</div>'+btn('慢速朗读','audio '+c.s)+'</div>':'')+(x?.due?'<small>下次复习 '+x.due+'</small>':''))+related(id)
+ box(id[0]==='a'?'N5 · 搭配练习（单独排期）':'拓展 · '+tags[bucket(id)],'<div class="big">'+ruby(w,k,'purple')+'</div><h2>'+m+'</h2>'+row(btn(id[0]==='a'&&PagesVoice.hasWord?.('N5:'+id.slice(1),bank[+id.slice(1)])?'听单词':id[0]==='a'&&bank[+id.slice(1)][4]?'真人读音':'日语朗读','sound '+id)+(id[0]==='a'&&bank[+id.slice(1)][4]&&PagesVoice.hasWord?.('N5:'+id.slice(1),bank[+id.slice(1)])?btn('真人录音','n5native '+id):'')+btn('打字拼写','spell '+id)+btn('听写','dictate '+id))+(c?'<div class="line"><small>常用搭配与语境</small><div lang="ja">'+esc(c.s)+'</div>'+btn('慢速朗读','wordScene '+c.s)+'</div>':'')+(x?.due?'<small>下次复习 '+x.due+'</small>':''))+related(id)
+ if(id.startsWith('a'))courseWordAid.expose(id)
  if(study&&db.s.auto!==false)speak(k,id)
  scrollTo(0,0)
 }
@@ -645,18 +708,21 @@ function wordMatches(id,val){
  return Spelling.accepts(w,val,k)||norm(val)===kana(k)
 }
 const dailyWord=kind=>kind==='due'||kind==='new'
-function spell(id,kind){
+function spell(id,kind,resume=false){
  stop();let [w,k,m]=wordBank[id],hear=['due','dictate'].includes(kind)
- q={word:id,kind,ans:k,raw:m};const content=box(hear?'听写':'拼写',`<h2>${hear?'听读音，写出假名或日语写法':m}</h2>`+(hear?btn('重听','sound '+id):'')+input())+'<div id="feedback"></div>'
+ q={word:id,kind,ans:k,raw:m};const content=box(hear?'听写':'拼写',`<h2>${hear?'听读音，写出假名或日语写法':m}</h2>`+(hear?btn('重听','sound '+id):'')+input())+'<div id="feedback" aria-live="polite"></div>'
  if(id.startsWith('b')){
   if(kind==='new')setN4StudyRoute(id,true)
   N4View.practice(id,hear,content,kind==='new')
  }else app.innerHTML=content
  hook()
  const el=$('answer'),question=q,meta={id,phase:kind}
+ if(/^[ab]/.test(id))question.aid=courseWordAid.begin(id,kind,{resume})
  window.BiyoriResume?.mark('n4-spell',meta)
  window.BiyoriResume?.pin('n4-spell',meta)
- question.drop=window.BiyoriResume?.bind(el,'n4-spell',meta,[id,kind,db.log.length],100)
+ const identity=courseWordDraft(id,kind)
+ question.drop=window.BiyoriResume?.bind(el,'n4-spell',meta,identity,100,courseWordAid.draftHints(question.aid,'n4-spell',identity))
+ if(courseWordAid.hinted(question.aid))question.drop?.refresh?.()
  if(hear)speak(k,id,false,false,false,()=>{question.heard=true})
  Spelling.watch($('form'),'#answer',()=>{
   if(q!==question||question.done||!wordMatches(id,el.value))return
@@ -667,7 +733,13 @@ function spell(id,kind){
 function scoreV(val){
  const id=q.word,[w,k,m]=wordBank[id],ok=wordMatches(id,val),hear=['due','dictate'].includes(q.kind)
  if(hear&&!q.heard){$('feedback').textContent='还没播完读音，不记错。请重听后再作答。';return}
+ if(!ok&&Spelling.promptWordFormat($('answer'),$('feedback'),input=>wordMatches(id,input)))return
+ if(!hear&&!ok&&id.startsWith('a')&&Spelling.promptN5NearWord(bank[+id.slice(1)],$('answer'),$('feedback'))){
+  courseWordAid.note(q.aid);q.drop?.refresh?.();return
+ }
+ if(hear&&!ok&&/^[ab]/.test(id)&&Spelling.promptHomophone((id[0]==='a'?'N5:':'N4:')+id.slice(1),wordBank[id],$('answer'),$('feedback')))return
  const phase=hear?'dictation':'spelling',x={...db.v[id]},d=today()
+ const hint=courseWordAid.hinted(q.aid)||!hear&&n5SpellingWasHelped(id)
  const isN4=id.startsWith('b'),retryN4=isN4&&!ok
  if(!ok)x.miss=true
  if(!db.n4Group?.ids.includes(id)){
@@ -675,9 +747,13 @@ function scoreV(val){
   if(retryN4){x.n=0;x.fail=(x.fail||0)+1}
   else schedule(x,ok,1,d)
  }
- const log=db.log.map(l=>ok&&l.err===id&&l.type==='词汇'&&!l.fixed&&(!l.phase||l.phase===phase)?{...l,fixed:d}:l)
- log.push({id,phase,mode:'词汇',type:'词汇',err:ok?null:id,raw:m,val,ans:k,d,time:Date.now(),wordId:q.wordId,ok,why:ok?'读音正确':'读音应为 '+k})
+ const exact=l=>l.err===id&&l.type==='词汇'&&!l.fixed&&(!l.phase||l.phase===phase)&&
+   (!id.startsWith('a')||l.mode==='词汇'&&l.id===id)
+ const corrected=ok&&id.startsWith('a')&&db.log.some(exact)
+ const log=db.log.map(l=>ok&&exact(l)?{...l,fixed:d}:l)
+ log.push({id,phase,mode:'词汇',type:'词汇',hint,err:ok?null:id,raw:m,val,ans:k,d,time:Date.now(),wordId:q.wordId,ok,why:ok?'读音正确':'读音应为 '+k})
  if(!save({...db,v:{...db.v,[id]:x},log}))return
+ courseWordAid.done(q.aid)
  q.drop?.()
  window.BiyoriResume?.unpin('n4-spell')
  if(ok)window.BiyoriResume?.clear('n4-spell',{id,phase:q.kind})
@@ -687,15 +763,30 @@ function scoreV(val){
   if(keyboard?.matches('details'))keyboard.hidden=true
   N4View.update();N4View.listings()
  }
- $('feedback').innerHTML=box(Ten.feedback(ok,ok?(hear?'听写通过':'拼写通过'):'拼错了 · 看看对应写法'),(!ok?diff(val,/[一-龯々]/.test(val)?w:k)+(retryN4?'<br>':''):'')+ruby(w,k,ok?'green success':'red')+'　'+m+
+ $('feedback').innerHTML=box(Ten.feedback(ok,ok?(corrected?'原题订正正确':hint?'提示后答对':hear?'听写通过':'拼写通过'):'拼错了 · 看看对应写法'),(!ok?diff(val,/[一-龯々]/.test(val)?w:k)+(retryN4?'<br>':''):'')+ruby(w,k,ok?'green success':'red')+'　'+m+
    (retryN4?'<p>本题还未通过，改对后再继续。</p>':'')+row(btn(retryN4?'重练这个词':'重练','repeatWord '+id+' '+q.kind,retryN4?'main':'')+
    link(dailyWord(q.kind)?'搭配与语法':'返回词卡','word/'+id,dailyWord(q.kind)?'btn':'btn main')+
    (dailyWord(q.kind)&&!retryN4?btn('下一词','next','main'):id[0]==='a'?'<a class="btn" href="n5.html">回到 N5</a>':'')))
+ if(id.startsWith('a'))$('feedback').insertAdjacentHTML('beforeend',row(link('搭配练习错题','n5-errors')+
+   link('今日任务','today')+'<a class="btn" href="learning-center.html">今日小结</a>')+'<p>搭配练习单独排期 · 下次复习 '+x.due+'</p>')
  if(isN4&&ok&&dailyWord(q.kind))Spelling.proceed($('feedback').querySelector('[data-act="next"]'))
 }
+// The shared N5 word card is not an N4 daily word. Open the actual
+// prompt (never the answer card), rechecking the live queue on entry.
+function linkedN5(tab,id,phase){
+ const {due,pending}=Study.linked(db,today()),match=r=>'a'+r.id===id
+ const retry=tab==='n5-retry',item=retry?pending.find(r=>match(r)&&r.phase===phase):due.find(match)
+ if(!item||!retry&&!stats().remain)return retry?mistakes(false,true):todayPage()
+ spell(id,item.phase==='dictation'?'dictate':'manual')
+}
 function todayPage(){
+ const linked=Study.linked(db,today())
  let s=stats(),id=recommended(),due=list.filter(a=>db.g[a.id]?.due<=today()).sort((a,b)=>db.g[a.id].due.localeCompare(db.g[b.id].due)),minutes=Math.floor((read('biyori.minutes.1')[today()]||0)/60)
- app.innerHTML=resumeBar()+'<h1>今日学习</h1>'+box(db.s.goal+' · '+db.s.date.slice(0,7),'<p>学习页面前台时长 '+minutes+' / '+db.s.minutes+' 分钟</p>'+grid('<a class="block" href="n5.html">N5 新词　'+Object.values(r5).filter(x=>x.date===today()).length+' / '+s.goal+'</a>'+link('N4 新词　'+vlist().count+' / '+s.goalV,'four','block')+link('新语法　'+s.newG+' / '+s.goalG,'map','block')+link('薄弱语法　'+s.weak,'wrong','block'))+row((id&&s.newG<s.goalG?btn('下一项摸底','start '+id,'main'):'')+link('设置与备份','plan')))+box('到期复习 · 今日还可安排 '+s.remain+' 项',row('<a href="n5.html">到期单词 '+s.dueV+'</a>'+link('其中 N4 '+vlist().due.length,'four')+'语法 '+due.length)+grid(due.slice(0,s.remain).map(a=>btn(a.name,'start '+a.id)).join('')))+progress()
+ app.innerHTML=resumeBar()+'<h1>今日学习</h1>'+box(db.s.goal+' · '+db.s.date.slice(0,7),'<p>学习页面前台时长 '+minutes+' / '+db.s.minutes+' 分钟</p>'+grid('<a class="block" href="n5.html">N5 新词　'+Object.values(r5).filter(x=>x.date===today()).length+' / '+s.goal+'</a>'+link('N4 新词　'+vlist().count+' / '+s.goalV,'four','block')+link('新语法　'+s.newG+' / '+s.goalG,'map','block')+link('薄弱语法　'+s.weak,'wrong','block'))+row((id&&s.newG<s.goalG?btn('下一项摸底','start '+id,'main'):'')+link('设置与备份','plan')))+box('到期复习 · 今日还可安排 '+s.remain+' 项',row('到期单词 '+s.dueV+'（同词去重）· 语法 '+due.length)+
+ row('<a class="btn" href="n5.html?review=due">N5 普通 '+s.due5+'</a>'+link('N4 '+vlist().due.length,'four-due'))+
+ (linked.cards.length||linked.pending.length?row('N5 搭配练习 · 单独排期'+
+   (linked.due.length&&s.remain?link('到期 '+linked.due.length+' 词','n5-due/a'+linked.due[0].id,'btn main'):'到期 '+linked.due.length+' 词')+
+   link('待订正 '+linked.pending.length+' 题','n5-errors')):'')+grid(due.slice(0,s.remain).map(a=>btn(a.name,'start '+a.id)).join('')))+progress()
 }
 function progress(){
  let left=Math.ceil((Date.parse(db.s.date)-Date.parse(today()))/86400000)
@@ -715,12 +806,14 @@ function progress(){
  }
  return box('备考进度 · '+db.s.goal,(left>0?'距计划日期 '+left+' 天。已收录基础库剩余 '+v+' 词、'+g+' 项语法，平均每天 '+Math.ceil(v/left)+' 词、'+Math.ceil(g/left)+' 项。':'已到计划日期，请更新。')+'<p><small>首次练习 / 总量 · 测试通过率 · 稳定率。N5 按最近拼写及语境结果，词汇稳定按连续复习阶段 ≥3 估算。N3、N2 进度单独保存，不计入基础库。</small></p>'+out)
 }
-function mistakes(n4Only=false){
- const ls=db.log.filter(l=>!l.ok&&(!n4Only||l.mode==='词汇'&&order.includes(l.id))).reverse()
- app.innerHTML=(n4Only?'<h1>N4 错题本</h1>'+row(link('返回词库','four')+link('全部错题','wrong')):'<h1>错题与待批改</h1>'+row(link('今日任务','today')+'<a class="btn" href="n5.html">N5 复习</a>')+grid(list.filter(a=>state(a.id)>2).map(a=>item(a.id)).join('')))+
+function mistakes(n4Only=false,linkedOnly=false){
+ n4Only ||= location.hash.startsWith('#four-errors/')
+ const ls=db.log.filter(l=>!l.ok&&(!n4Only||l.mode==='词汇'&&order.includes(l.id))&&
+   (!linkedOnly||l.mode==='词汇'&&l.id?.startsWith('a')&&Object.hasOwn(wordBank,l.id))).reverse()
+ app.innerHTML=(linkedOnly?'<h1>N5 搭配练习错题</h1>'+row(link('今日任务','today')+'<a class="btn" href="n5.html">N5 普通词库</a>'):n4Only?'<h1>N4 错题本</h1>'+row('<a class="btn" href="learning-center.html">今日小结</a>'+link('返回词库','four')+link('全部错题','wrong')):'<h1>错题与待批改</h1>'+row(link('今日任务','today')+'<a class="btn" href="n5.html">N5 复习</a>')+grid(list.filter(a=>state(a.id)>2).map(a=>item(a.id)).join('')))+
  (ls.length?ls.map(l=>{
  let a=by[l.err],x=a?db.g[l.err]:db.v[l.err]
- return box(l.ok===null?'待核对':(l.type+' · '+label(l.err)),`<small>${l.d} · ${l.mode}　${l.fixed?'已订正 '+l.fixed:l.ok===null?'暂不计分':'错 '+ls.filter(y=>y.err===l.err).length+' 次　下次 '+(x?.due||'专项复测')}</small><p>${esc(l.raw)}</p><b class="orange">${esc(l.val)}</b><p class="green">参考　${esc(l.ans)}</p>${esc(l.why)}`+row(btn('原题复测','retry '+db.log.indexOf(l))+btn('复制','log '+db.log.indexOf(l))+(a?link('专项精讲','learn/'+a.id):wordBank[l.err]?link('复习词汇','word/'+l.err):'')))
+ return box(l.ok===null?'待核对':(l.mode==='词汇'&&l.id?.startsWith('a')?'N5 搭配练习 · '+(l.phase==='dictation'?'听写':l.phase==='spelling'?'拼写':'词汇')+' · '+label(l.id):l.type+' · '+label(l.err)),`<small>${l.d} · ${l.mode}　${l.fixed?'已订正 '+l.fixed:l.ok===null?'暂不计分':'错 '+ls.filter(y=>y.err===l.err).length+' 次　下次 '+(x?.due||'专项复测')}</small><p>${esc(l.raw)}</p><b class="orange">${esc(l.val)}</b><p class="green">参考　${esc(l.ans)}</p>${esc(l.why)}`+row(btn('原题复测','retry '+db.log.indexOf(l))+btn('复制','log '+db.log.indexOf(l))+(a?link('专项精讲','learn/'+a.id):wordBank[l.err]?link('复习词汇','word/'+l.err):'')))
  }).join(''):box('尚无错题','完成练习后在这里查看错因。'))+'<div id="copytext"></div>'
 }
 const fields={newV:'N4 每日新词',newG:'每日新语法',minutes:'每日分钟',cap:'每日复习上限',known:'熟词偏好 %',review:'近期与复习 %'}
@@ -850,8 +943,36 @@ function combine(p,old){
     a.n4Group=b.n4Group
     a.n4Size=b.n4Size??a.n4Size
    }
+   Object.assign(a.v,Study.linkedExtensions(a,b))
    for(let f of ['g','v'])for(let [id,v] of Object.entries(b[f]))if(!a[f][id]||(v.last||'')>(a[f][id].last||''))a[f][id]=v
-   a.log=[...new Map([...b.log,...a.log].map(l=>[[l.id,l.time,l.mode].join(),l])).values()].sort((a,b)=>a.time-b.time)
+   // Distinct vocabulary phases can have the same timestamp in a backup.
+   const logKey=l=>JSON.stringify([l.id,l.time,l.mode,l.mode==='词汇'?Ten.steps.indexOf(l.phase):
+    l.mode==='搭配'?[l.wordId,l.raw,l.ans,l.ok,l.val]:-1])
+   const passKey=(l,d=l.d)=>[l.id,l.phase,d].join('/');
+   const correctionPasses=log=>{
+    const latest=new Map();
+    for(const l of log)if(l.mode==='词汇'&&l.ok===true&&typeof l.id==='string'&&Object.hasOwn(wordBank,l.id)&&
+       (l.id[0]==='b'&&Ten.steps.indexOf(l.phase)>0||l.id[0]==='a'&&['spelling','dictation'].includes(l.phase))){
+     const k=passKey(l);latest.set(k,Math.max(latest.get(k)??-1,l.time));
+    }
+    return latest;
+   };
+   function importCorrection(local,incoming,passes){
+    if(!passes||local?.mode!=='词汇'||local.ok!==false||local.fixed||
+       incoming?.ok!==false||local.err!==local.id||!incoming.fixed||incoming.fixed<local.d||
+       !['id','mode','phase','kind','d','time','err','type','raw','val','ans'].every(k=>local[k]===incoming[k])||
+       !(passes.get(passKey(incoming,incoming.fixed))>local.time))return local;
+    // A dated flag and a later pass for this exact original error may supply
+    // the missing correction. Do not revise any other local payload or card.
+    return {...local,fixed:incoming.fixed};
+   }
+   const passes=correctionPasses(b.log),entries=new Map(b.log.map(l=>[logKey(l),l]))
+   for(const l of a.log){
+    const k=logKey(l)
+    entries.set(k,importCorrection(l,entries.get(k),passes))
+   }
+   a.log=[...entries.values()].sort((a,b)=>a.time-b.time)
+   window.BiyoriEvidence?.reconcileCollocations(a)
   }else if(i===1){for(let j of b.order)if(!a.cards[j]){a.order.push(j);a.cards[j]=b.cards[j]}}
   else if(i===4||i===5){
    backupRatings(a,b)
@@ -918,11 +1039,12 @@ async function restore(merge){
  return true
  })}catch{return alert('无法安全访问学习记录，没有执行恢复。')}
  if(committed!==true)return alert(committed)
+ if(changes.includes(key))courseWordAid.clear()
  location.reload()
 }
 function plan(){
  let s=db.s
- app.innerHTML='<h1>计划与备份</h1>'+box('备考安排',grid(Object.entries({...fields,nfive:'N5 每日新词'}).map(([k,title])=>`<label>${title}<input type="number" id="${k}" value="${s[k]??stats().goal}"></label>`).join('')+`<label>目标等级<select id="goal">${['N5','N4','N3','N2'].map(n=>'<option '+(n===s.goal?'selected':'')+'>'+n+'</option>').join('')}</select></label><label>计划日期<input type="date" id="exam" value="${s.date}"></label>`)+'<small>日期可调整。剩余比例留给新词与拓展词（当前 '+Math.max(0,100-s.known-s.review)+'%）。选句时还会根据错题与阶段调整。</small><p>语法与 N4 复习间隔（天）<input id="gap" value="'+s.gap.join(',')+'"></p><small>分档间隔复习，独立输入权重更高。N5 保持原有改编 SM-2。</small>'+row(btn('保存计划','save','main')+btn('N4 自动朗读 · '+(s.auto===false?'关':'开'),'auto')))+box('本机数据','记录只存在当前浏览器，不会跨设备同步。这里可以一起备份动词、N4 词汇、N3/N2 进阶词汇、N5–N2 的 10 点分组练习、N3/N2 语法库的掌握标记与辨析成绩，以及学习计划。<p>支持恢复旧版 JSON；旧备份不包含的模块会保留本机进度。本页不含语法精练的题内位置。N5 词汇分组和错题本请另到 <a href="n5.html">N5 长期计划</a> → 设置 → 导出进度。建议恢复前先备份并关闭其他学习标签页。</p>'+row(btn('导出 JSON','export'))+'<input type="file" id="file" accept=".json"><div id="preview" role="status"></div>')+progress()
+ app.innerHTML='<h1>计划与备份</h1>'+box('备考安排',grid(Object.entries({...fields,nfive:'N5 每日新词'}).map(([k,title])=>`<label>${title}<input type="number" id="${k}" value="${s[k]??stats().goal}"></label>`).join('')+`<label>目标等级<select id="goal">${['N5','N4','N3','N2'].map(n=>'<option '+(n===s.goal?'selected':'')+'>'+n+'</option>').join('')}</select></label><label>计划日期<input type="date" id="exam" value="${s.date}"></label>`)+'<small>日期可调整。剩余比例留给新词与拓展词（当前 '+Math.max(0,100-s.known-s.review)+'%）。选句时还会根据错题与阶段调整。</small><p>语法与 N4 复习间隔（天）<input id="gap" value="'+s.gap.join(',')+'"></p><small>语法精练答对后按五档日期复习；答错、跳过或看过提示后仍优先次日巩固。保存不改已排日期。N5 词汇保持原有复习算法。</small>'+row(btn('保存计划','save','main')+btn('N4 自动朗读 · '+(s.auto===false?'关':'开'),'auto')))+box('本机数据','记录只存在当前浏览器，不会跨设备同步。这里可以一起备份动词、N4 词汇、N3/N2 进阶词汇、N5–N2 的 10 点分组练习、N3/N2 语法库的掌握标记与辨析成绩，以及学习计划。<p>支持恢复旧版 JSON；旧备份不包含的模块会保留本机进度。本页不含语法精练的题内位置。N5 词汇分组和错题本请另到 <a href="n5.html">N5 长期计划</a> → 设置 → 导出进度。建议恢复前先备份并关闭其他学习标签页。</p>'+row(btn('导出 JSON','export'))+'<input type="file" id="file" accept=".json"><div id="preview" role="status"></div>')+progress()
  PagesVoice.settings?.(app)
  $('file').onchange=async ev=>{pending=null;try{let file=ev.target.files[0];check(file.size<16000000);pending=validate(JSON.parse(await file.text()));$('preview').innerHTML='校验通过 · '+row(btn('合并','merge')+btn('恢复','restore'))}catch{$('preview').textContent='备份无效，原数据未变动。'}}
 }
@@ -931,12 +1053,26 @@ function contrasts(){
  app.innerHTML='<h1>易混语法</h1>'+pairs.map(p=>{let a=p.split(' ').map(k=>by[k]||list.find(a=>a.name===k)).filter(Boolean);return fold(a.map(x=>x.name).join(' ／ '),a.map(x=>item(x.id)+x.note+SceneSingle.intro(x).slice(0,1).map(c=>SceneSingle.sample(c,false)).join('')).join(''))}).join('')+fold('特殊敬语 · 尊敬 / 自谦','する なさる いたす|行く いらっしゃる 参る・伺う|来る いらっしゃる 参る|いる いらっしゃる おる|言う おっしゃる 申す・申し上げる|食べる・飲む 召し上がる いただく|見る ご覧になる 拝見する|聞く お聞きになる 伺う|会う お会いになる お目にかかる|知っている ご存じだ 存じている|くれる くださる —|もらう お受け取りになる いただく|あげる — 差し上げる'.split('|').map(s=>'<div class="line">'+s+'</div>').join('')+'尊敬语抬高对方，自谦语用于己方动作。先判断动作的方向。')
 }
 app.addEventListener('click',ev=>{let a=ev.target.closest('a');if(a?.hash&&a.hash===location.hash){ev.preventDefault();route()}})
+function retryN4Original(id,phase,stamp){
+ const at=Number(stamp)
+ if(currentUnion()&&order.includes(id)&&Ten.steps.indexOf(phase)>0&&Number.isSafeInteger(at)&&String(at)===stamp){
+  let latest=null,tied=false
+  for(const l of db.log){
+   if(l.id!==id||l.phase!==phase||l.mode!=='词汇'||typeof l.ok!=='boolean'||!Number.isSafeInteger(l.time))continue
+   if(!latest||l.time>latest.time){latest=l;tied=false}
+   else if(l.time===latest.time)tied=true
+  }
+  if(!tied&&latest?.time===at&&latest.ok===false&&latest.err===id&&!latest.fixed&&N4Groups.retry(latest))return
+ }
+ mistakes(true)
+ app.querySelector('h1')?.insertAdjacentHTML('afterend','<p role="status">这道原题已经订正，或记录已更新。请从今日小结或本错题本重新选择。</p>')
+}
 function route(){
  window.BiyoriResume?.unpin('n4-spell')
  stop();round=null;q=null
  let parts
  try{parts=decodeURIComponent(location.hash.slice(1)).split('/')}catch{parts=['map']}
- const [tab,id,i]=parts
+ const [tab,id,i,suffix]=parts
  const section=tab.startsWith('four')||tab==='word'&&id?.startsWith('b')?'four':['today','wrong','plan'].includes(tab)?tab:'map'
  for(const a of document.querySelectorAll('nav a')){
   const active=a.hash==='#'+section
@@ -944,16 +1080,34 @@ function route(){
   if(active)a.setAttribute('aria-current','location')
   else a.removeAttribute('aria-current')
  }
- if(n4RouteOnBoot){const x=n4RouteOnBoot;n4RouteOnBoot=null;return spell(x.id,x.phase)}
+ if(tab==='four-errors'&&parts.length>1){n4RouteOnBoot=null;return retryN4Original(id,i,parts.length===4?parts[3]:undefined)}
+ if(n4RouteOnBoot){const x=n4RouteOnBoot;n4RouteOnBoot=null;return spell(x.id,x.phase,true)}
  if(tab==='studio'&&Object.hasOwn(by,id))GrammarStudio.open(id,i)
  else if(tab==='learn'&&Object.hasOwn(by,id))learn(by[id])
  else if(tab==='word'&&Object.hasOwn(wordBank,id))word(id)
+ else if(tab==='collocation'){
+  const r=Object.hasOwn(by,id)&&refs[id]?.find(r=>r.id===i),ev=window.BiyoriEvidence
+  const current=r&&ev?.collocationQuestion({id,wordId:i,mode:'搭配',i:0,raw:localPrompt(r),ans:r.s[r.p]})
+  const attempt=current&&current.exerciseId===id+'.'+suffix&&ev.collocations(db,today()).findLast(e=>e.exerciseId===current.exerciseId&&e.wordId===i)
+  if(attempt?.result==='incorrect')return localTask(id,i)
+  mistakes()
+  app.insertAdjacentHTML('afterbegin','<p role="status">该搭配原题已订正，或题面已更新。原有作答仍保留在错题记录中。</p>')
+ }
  else if(tab==='forms')app.innerHTML='<h1>动词变形对照</h1>'+['書く','食べる','する','来る','買う','行く','読む','泳ぐ','話す','持つ','忘れる','降る','働く','寒い','静か','学生'].map(w=>fold(w+' · '+types[pos(w)],variations(w),w==='書く')).join('')
  else if(tab==='contrast')contrasts()
  else if(tab==='today')todayPage()
  else if(tab==='wrong')mistakes()
  else if(tab==='plan')plan()
  else if(tab==='four')fourPage()
+ else if(tab==='n5-errors')mistakes(false,true)
+ else if(tab==='n5-retry'||tab==='n5-due')linkedN5(tab,id,i)
+ else if(tab==='four-due'){
+  const ids=vlist().due
+  if(!ids.length)fourPage()
+  else if(ids.every(i=>db.n4Group?.ids.includes(i)))N4Groups.show()
+  else if(!stats().remain)todayPage()
+  else nextV('due')
+ }
  else if(tab==='four-study'){
   if(!canStudyN4(id)||vlist().count>=db.s.newV)nextV('new')
   else if(i==='spell')spell(id,'new')
@@ -983,7 +1137,10 @@ app.onclick=async ev=>{
  case 'sceneHint':return SceneSingle.showHint()
  case 'contextSound':{const a=by[id],c=a&&window.BiyoriGrammarContext?.bank(id,'N'+a.ch[0]).find(x=>x.key===i);if(c){window.BiyoriGrammarContext.seen(a.id,c.key);return speak(c.ja)}break}
  case 'audio':return speak(id)
+ case 'wordScene':stop();return sayLocally(id,.9)
  case 'n4card':return playN4Card(id)
+ case 'n4native':return speak(wordBank[id][1],id,false,false,false,undefined,true)
+ case 'n5native':return speak(wordBank[id][1],id,false,false,false,undefined,true)
  case 'n4example':return speak(N4Scenes[+id.slice(1)][0],id,true)
  case 'sound':{
   const question=q
@@ -1007,7 +1164,7 @@ app.onclick=async ev=>{
  case 'convert':$('answer').value=norm($('answer').value);$('answer').dispatchEvent(new Event('input'));break
  case 'key':{let t=$('answer'),p=t.selectionStart;t.setRangeText(id==='⌫'?'':id,id==='⌫'?Math.max(0,p-1):p,t.selectionEnd,'end');t.dispatchEvent(new Event('input'));break}
  case 'next':return next()
- case 'retry':{let l=db.log[id];round=null;if(/^studio-context-[0-5]$/.test(l.kind)&&Object.hasOwn(by,l.id)&&typeof l.exerciseId==='string'&&l.exerciseId.startsWith(l.id+'.')&&/^[a-z0-9]{1,8}$/.test(l.exerciseId.split('.')[1])){location.hash='#studio/'+l.id+'/ctx-'+l.kind.slice(-1)+'-'+l.exerciseId.split('.')[1];return}if(/^studio-[0-4]$/.test(l.kind)&&by[l.id]?.examples[l.i]){location.hash='#studio/'+l.id+'/'+l.kind.slice(-1)+'-'+l.i;return}if(l.wordId){localTask(l.id,l.wordId);q.retry=l;return}if(l.mode==='词汇'&&N4Groups.retry(l))return;if(l.mode==='词汇')return spell(l.id,l.phase==='dictation'?'dictate':'manual');if(l.exerciseId)return quiz(l.id,testModes.indexOf(l.mode),0,l.kind,false,l.exerciseId);quiz(l.id,testModes.indexOf(l.mode),l.idx??l.i,l.kind,!l.focusAligned);if(q)q.retry=l;break}
+ case 'retry':{let l=db.log[id];round=null;if(/^studio-context-[0-5]$/.test(l.kind)&&Object.hasOwn(by,l.id)&&typeof l.exerciseId==='string'&&l.exerciseId.startsWith(l.id+'.')&&/^[a-z0-9]{1,8}$/.test(l.exerciseId.split('.')[1])){location.hash='#studio/'+l.id+'/ctx-'+l.kind.slice(-1)+'-'+l.exerciseId.split('.')[1];return}if(/^studio-[0-4]$/.test(l.kind)&&by[l.id]?.examples[l.i]){location.hash='#studio/'+l.id+'/'+l.kind.slice(-1)+'-'+l.i;return}if(l.wordId){const r=refs[l.id]?.find(r=>r.id===l.wordId);if(r&&l.raw===localPrompt(r)&&l.ans===r.s[r.p])return localTask(l.id,l.wordId);app.insertAdjacentHTML('afterbegin','<p role="status">这道搭配题的题面已更新，原作答仍保留。</p>');return}if(l.mode==='词汇'&&N4Groups.retry(l))return;if(l.mode==='词汇')return spell(l.id,l.phase==='dictation'?'dictate':'manual');if(l.exerciseId)return quiz(l.id,testModes.indexOf(l.mode),0,l.kind,false,l.exerciseId);quiz(l.id,testModes.indexOf(l.mode),l.idx??l.i,l.kind,!l.focusAligned);if(q)q.retry=l;break}
  case 'copy':return copy(q)
  case 'log':return copy(db.log[id])
  case 'filter':return N4View.filter(id)
@@ -1049,7 +1206,7 @@ if(n4Spell&&typeof n4Spell.id==='string'&&Object.hasOwn(wordBank,n4Spell.id)&&(
  n4RouteOnBoot=n4Spell;
 }
 route();
-if(window.BiyoriResume?.requested('n4-retry')){
+if(!location.hash.startsWith('#four-errors/')&&window.BiyoriResume?.requested('n4-retry')){
  const x=BiyoriResume.current('n4-retry')
  if(x)N4Groups.retry(db.log.slice().reverse().find(l=>l.err===x.id&&l.phase===x.phase&&!l.fixed))
 }

@@ -3,7 +3,7 @@
 window.PagesVoice=(()=>{
   'use strict';
   let serial=0, timer=0, utter=null, engine=null, pending=false, audio=null,
-      objectURL='', note=null, optedIn=false;
+      objectURL='', note=null, optedIn=false, clipRequest=null;
   const settingsKey='biyori.voice.settings.v2',sessionKey='biyori.voice.snooze.v2';
   let once=false,forever=false,automatic=true;
   try{
@@ -12,7 +12,22 @@ window.PagesVoice=(()=>{
   }catch{}
   try{once=sessionStorage.getItem(sessionKey)==='yes'}catch{}
   const suppressed=()=>once||forever;
-  const auto=()=>automatic&&(!!device()||(!suppressed()&&local()));
+  const recorded=text=>{
+    const clips=window.GrammarVoiceMap?.clips;
+    return clips&&Object.hasOwn(clips,text)?clips[text]:null;
+  };
+  const wordRecord=(key,expected)=>{
+    const {clips,identities}=window.WordVoiceMap||{};
+    if(!/^(?:N[2-5]|ADV):(?:0|[1-9][0-9]*)$/.test(key||'')||!clips||!Object.hasOwn(clips,key))return null;
+    const actual=identities&&Object.hasOwn(identities,key)&&identities[key];
+    const norm=value=>typeof value==='string'?value.normalize('NFC').trim():'';
+    if(!Array.isArray(expected)||!Array.isArray(actual)||
+       ![0,1].every(i=>norm(expected[i])&&norm(expected[i])===norm(actual[i])))return null;
+    return clips[key];
+  };
+  const advancedWordKey=(id,expected)=>Number.isSafeInteger(id)&&id>=0?
+    ['N3','N2','ADV'].map(l=>l+':'+id).find(key=>!!wordRecord(key,expected)):undefined;
+  const auto=text=>automatic&&(!!recorded(text)||!!device()||(!suppressed()&&local()));
   function store(){
     try{if(once)sessionStorage.setItem(sessionKey,'yes');else sessionStorage.removeItem(sessionKey)}catch{}
     try{localStorage.setItem(settingsKey,JSON.stringify({auto:automatic,dismiss:forever,enabled:optedIn}))}catch{}
@@ -25,7 +40,7 @@ window.PagesVoice=(()=>{
     const check=wrapper.querySelector('input'),status=wrapper.querySelector('p'),restore=wrapper.querySelector('button');
     const sync=()=>{
       check.checked=automatic;
-      status.textContent=device()?'设备日语语音可用。':optedIn?'已允许本机合成。':forever?'已关闭本机语音下载提醒。':once?'本次学习不再提醒。':'无日语语音时，可以自行选择是否启用本机合成。';
+      status.textContent=window.GrammarVoiceMap?.clips?'语法例句优先播放 AI 录音，其他内容保留原朗读方式。':device()?'设备日语语音可用。':optedIn?'已允许本机合成。':forever?'已关闭本机语音下载提醒。':once?'本次学习不再提醒。':'无日语语音时，可以自行选择是否启用本机合成。';
       restore.textContent=optedIn?'关闭本机合成':'恢复语音提醒';
       restore.disabled=!optedIn&&!suppressed();
     };
@@ -56,6 +71,7 @@ window.PagesVoice=(()=>{
   function stop(){
     ++serial;
     clearTimeout(timer);closeNote();
+    if(clipRequest){clipRequest.abort();clipRequest=null}
     if(utter){
       utter.onstart=utter.onend=utter.onerror=null;utter=null;
       try{window.speechSynthesis.cancel()}catch{}
@@ -82,7 +98,8 @@ window.PagesVoice=(()=>{
   function play(text,options={}){
     stop();
     const key=serial, active=()=>key===serial;
-    const rate=Math.max(.5,Math.min(1.75,Number(options.rate)||1));
+    const legacyRate=Math.max(.5,Math.min(1.75,Number(options.rate)||1));
+    const playbackRate=()=>options.grammar||options.headword?(window.BiyoriGrammarRate?.rate(options.rate)??legacyRate):legacyRate;
     const host=options.host||document.getElementById('tips')||document.body;
     const message=(s,choices=[])=>{
       closeNote();
@@ -99,6 +116,8 @@ window.PagesVoice=(()=>{
       }
       host.append(note);
     };
+    let started=false;
+    const playing=()=>{if(active()&&!started){started=true;options.onStart?.()}};
     const done=()=>{if(active()){stop();options.onEnd?.()}};
     const fail=(m,reason)=>{if(active()){stop();options.onError?.(m,reason)}return false};
     const canceled='未播放。可以在系统中安装日语语音，或再点朗读。';
@@ -125,9 +144,9 @@ window.PagesVoice=(()=>{
           try{
             objectURL=wav(data.parts);
             audio=new Audio(objectURL);audio.playsInline=true;
-            audio.defaultPlaybackRate=audio.playbackRate=rate;audio.preservesPitch=true;
+            audio.defaultPlaybackRate=audio.playbackRate=playbackRate();audio.preservesPitch=true;
             audio.onended=done;
-            audio.onplaying=()=>{if(active())message('本机合成 · Piper Plus')};
+            audio.onplaying=()=>{if(active()){playing();if(active())message('本机合成 · Piper Plus')}};
             audio.onerror=()=>fail('本机语音播放失败，请重试。');
             const attempt=()=>{
               if(!active())return;
@@ -160,12 +179,66 @@ window.PagesVoice=(()=>{
     };
     text=String(text||'').trim();
     if(!text)return fail('当前没有可用的读音。');
+    const fromWord=!!options.headword;
+    const scope=fromWord?'单词':'例句';
+    const clip=fromWord?wordRecord(options.headword,options.wordIdentity):options.grammar?recorded(text):null;
+    if(clip){
+      const [pack,offset,bytes]=clip,map=fromWord?window.WordVoiceMap:window.GrammarVoiceMap;
+      const directory=fromWord?'word-audio':'grammar-audio';
+      const [name,size]=map.packs[pack]||[];
+      if(!/^p[0-9]{3,}-[0-9a-f]{24}\.mp3$/.test(name||'')||
+         ![offset,bytes,size].every(Number.isSafeInteger)||offset<0||bytes<=0||
+         size>2097152||offset+bytes>size)return fail('当前'+scope+'的录音索引无效。');
+      const end=offset+bytes-1;
+      const controller=new AbortController();
+      clipRequest=controller;
+      const retry=()=>play(text,options);
+      const abandon=fromWord?()=>fail('单词朗读未完成，请再播放。','word-voice-canceled'):done;
+      const showFailure=()=>{if(active()){
+        clearTimeout(timer);
+        message('AI '+scope+'录音暂时无法加载。',[['重试',retry],['取消',abandon]]);
+      }};
+      timer=setTimeout(()=>{controller.abort();showFailure()},15000);
+      message('正在加载 AI '+scope+'录音…',[['取消',abandon]]);
+      fetch('./'+directory+'/'+name,{headers:{Range:'bytes='+offset+'-'+end},signal:controller.signal})
+       .then(async response=>{
+         if(response.status===206){
+           if(response.headers.get('Content-Range')!=='bytes '+offset+'-'+end+'/'+size)throw Error('range');
+           const data=await response.arrayBuffer();
+           if(data.byteLength!==bytes)throw Error('clip length');
+           return data;
+         }
+         // Some static preview servers ignore Range. Pack size is capped.
+         if(response.status===200&&Number(response.headers.get('Content-Length'))===size){
+           const data=await response.arrayBuffer();
+           if(data.byteLength!==size)throw Error('pack length');
+           return data.slice(offset,end+1);
+         }
+         controller.abort();
+         throw Error('clip unavailable');
+       }).then(data=>{
+         if(!active()||controller.signal.aborted)return;
+         clearTimeout(timer);
+         objectURL=URL.createObjectURL(new Blob([data],{type:'audio/mpeg'}));
+         audio=new Audio(objectURL);audio.playsInline=true;
+         audio.defaultPlaybackRate=audio.playbackRate=playbackRate();
+         audio.preservesPitch=true; audio.onended=done;audio.onerror=showFailure;
+         audio.onplaying=()=>{if(active()){playing();if(active())message('AI '+scope+'朗读 · VOICEVOX Nemo / 女声1',[['停止',abandon]])}};
+         const attempt=()=>{if(active())audio.play()?.catch(e=>{
+           if(!active())return;
+           if(e.name==='NotAllowedError')message('点按播放 AI '+scope+'录音。',[['播放',attempt],['取消',abandon]]);
+           else showFailure();
+         })};
+         attempt();
+       }).catch(showFailure);
+      return true;
+    }
     const v=device();
     if(!v)return fallback();
     try {
       utter=new window.SpeechSynthesisUtterance(text);
-      utter.lang='ja-JP';utter.voice=v;utter.rate=rate;
-      utter.onstart=()=>{if(active())message('设备日语朗读')};
+      utter.lang='ja-JP';utter.voice=v;utter.rate=playbackRate();
+      utter.onstart=()=>{if(active()){playing();if(active())message('设备日语朗读')}};
       utter.onend=done;
       utter.onerror=e=>{
         if(!active())return;
@@ -181,5 +254,5 @@ window.PagesVoice=(()=>{
   }
   device(); // Ask the browser for its voice list; do not start speech or downloads.
   window.addEventListener('pagehide',stop);
-  return Object.freeze({available,label,play,stop,reading,auto,settings});
+  return Object.freeze({available,label,play,stop,reading,auto,settings,hasClip:text=>!!recorded(text),hasWord:(key,expected)=>!!wordRecord(key,expected),advancedWordKey});
 })();

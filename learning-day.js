@@ -2,13 +2,16 @@
 (() => {
   'use strict';
   const catalog=window.BiyoriLearningCatalog, ev=window.BiyoriEvidence;
+  const advancedSchedule=window.BiyoriAdvancedSchedule;
   if(!catalog||!ev)return;
   const advancedKey='biyori.advanced.v1',studioKey='biyori.grammar.studio.v1.';
   const upperPrefix='biyori.grammar.upper.v1.',deferPrefix='biyori.grammar.defer.v1.';
   const markedKey='doushi-biyori:grammar-n32:standalone:1';
   const read=(key)=>JSON.parse(localStorage.getItem(key)||'null');
   const upperLabels={"N3-01-01":"～間","N3-01-02":"～間に","N3-01-03":"～うちに","N3-01-04":"～最中に","N3-01-05":"～途中で","N3-01-06":"～たびに","N3-01-07":"～ついでに","N3-01-08":"～て以来","N3-01-09":"～てからでないと","N3-01-10":"～ところだった","N3-01-11":"～ばかりの","N3-01-12":"～ぶりに","N3-01-13":"～ごとに","N3-01-14":"～おきに","N3-01-15":"～から～にかけて","N3-01-16":"～とともに","N3-01-17":"～一方だ","N3-02-01":"～おかげで","N3-02-02":"～せいで","N3-02-03":"～ために","N3-02-04":"～によって","N3-02-05":"～ことから","N3-02-06":"～結果","N3-02-07":"～あまり","N3-02-08":"～からこそ","N3-02-09":"～というわけで","N3-02-10":"～わけだ","N3-02-11":"～ものだから","N3-02-12":"～による","N3-03-01":"～と","N3-03-02":"～ば～ほど","N3-03-03":"～さえ～ば","N3-03-04":"～としたら","N3-03-05":"～とすれば","N3-03-06":"～場合は","N3-03-07":"～ないことには","N3-03-08":"～ない限り","N3-03-09":"～限り","N3-03-10":"～ばよかった","N3-03-11":"～ばいいのに","N3-03-12":"～たとしても","N3-03-13":"たとえ～ても","N3-03-14":"いくら～ても","N3-04-01":"～くせに","N3-04-02":"～わりに","N3-04-03":"～にしては","N3-04-04":"～反面","N3-04-05":"～一方で","N3-04-06":"～ながらも","N3-04-07":"～てもかまわない","N3-04-08":"～にもかかわらず","N3-04-09":"～とはいえ","N3-04-10":"～代わりに","N3-04-11":"～に対して","N3-05-01":"～に違いない","N3-05-02":"～に決まっている","N3-05-03":"～わけがない","N3-05-04":"～わけではない","N3-05-05":"～とは限らない","N3-05-06":"～ということだ","N3-05-07":"～とのことだ","N3-05-08":"～とみえる","N3-05-09":"～ような気がする","N3-05-10":"～気がする","N3-05-11":"～っけ","N3-05-12":"～って","N3-05-13":"～そうにない","N3-05-14":"～恐れがある","N3-06-01":"～べきだ","N3-06-02":"～べきではない","N3-06-03":"～ことだ","N3-06-04":"～ことになっている","N3-06-05":"～ようにする","N3-06-06":"～ようにしている","N3-06-07":"～ようとする","N3-06-08":"～ようとしない","N3-06-09":"～ことはない","N3-06-10":"～しかない","N3-06-11":"～ほかない","N3-06-12":"～わけにはいかない","N3-06-13":"～ないわけにはいかない","N3-07-01":"～ための","N3-07-02":"～として","N3-07-03":"～について","N3-07-04":"～に関して","N3-07-05":"～に関する","N3-07-06":"～に対する","N3-07-07":"～にとって","N3-07-08":"～によると","N3-07-09":"～に応じて","N3-07-10":"～に合わせて","N3-07-11":"～に比べて","N3-07-12":"～において","N3-07-13":"～を通して／通じて","N3-07-14":"～を中心に","N3-07-15":"～に沿って","N3-07-16":"～に基づいて","N3-07-17":"～向け","N3-07-18":"～向き","N3-08-01":"～ほど","N3-08-02":"～ほど～ない","N3-08-03":"～くらい／ぐらい","N3-08-04":"～だけでなく","N3-08-05":"～ばかりでなく","N3-08-06":"～さえ","N3-08-07":"～こそ","N3-08-08":"～まで","N3-08-09":"～なんか／なんて","N3-08-10":"～にすぎない","N3-08-11":"～にほかならない","N3-08-12":"～だらけ","N3-08-13":"～きり","N3-08-14":"～くらいなら","N3-09-01":"～始める","N3-09-02":"～終わる","N3-09-03":"～続ける","N3-09-04":"～出す","N3-09-05":"～上げる","N3-09-06":"～切る","N3-09-07":"～切れない","N3-09-08":"～かける／かけの","N3-09-09":"～直す","N3-09-10":"～合う","N3-09-11":"～込む","N3-09-12":"～がち","N3-09-13":"～気味","N3-09-14":"～っぽい","N3-09-15":"～がたい","N3-09-16":"～づらい","N3-09-17":"～がる","N3-09-18":"～たがる","N3-09-19":"～っぱなし","N3-09-20":"～まま","N3-09-21":"～ふりをする","N3-10-01":"～てたまらない","N3-10-02":"～てしょうがない","N3-10-03":"～て仕方がない","N3-10-04":"～てならない","N3-10-05":"～てばかりいる","N3-10-06":"～てほしくない","N3-10-07":"～させてもらう","N3-10-08":"～させていただく","N3-10-09":"～てもらえないか","N3-10-10":"～というより","N3-10-11":"～といえば","N3-10-12":"～ってば","N3-10-13":"～じゃないか","N3-10-14":"～ことか","N2-01-01":"～に先立って","N2-01-02":"～にあたって","N2-01-03":"～際に","N2-01-04":"～に際して","N2-01-05":"～に伴って","N2-01-06":"～につれて","N2-01-07":"～に従って","N2-01-08":"～次第","N2-01-09":"～次第で","N2-01-10":"～次第だ","N2-01-11":"～や否や","N2-01-12":"～かと思うと","N2-01-13":"～か～ないかのうちに","N2-01-14":"～そばから","N2-01-15":"～たとたんに","N2-01-16":"～つつある","N2-01-17":"～ばかりだ","N2-02-01":"～あげく","N2-02-02":"～末に","N2-02-03":"～ばかりに","N2-02-04":"～だけに","N2-02-05":"～だけあって","N2-02-06":"～だけのことはある","N2-02-07":"～からには","N2-02-08":"～以上は","N2-02-09":"～上は","N2-02-10":"～をきっかけに","N2-02-11":"～を契機に","N2-02-12":"～につき","N2-02-13":"～ことだから","N2-02-14":"～というものだから","N2-02-15":"～ゆえに","N2-03-01":"～ものなら","N2-03-02":"～ようものなら","N2-03-03":"～ないことには","N2-03-04":"～とあれば","N2-03-05":"～に限り","N2-03-06":"～に限って","N2-03-07":"～に限らず","N2-03-08":"～を問わず","N2-03-09":"～にかかわらず","N2-03-10":"～いかんで","N2-03-11":"～抜きでは","N2-03-12":"～なくしては","N2-03-13":"～としたところで","N2-03-14":"～ても始まらない","N2-04-01":"～ものの","N2-04-02":"～つつも","N2-04-03":"～とはいうものの","N2-04-04":"～にもかかわらず","N2-04-05":"～にしても","N2-04-06":"～にしろ","N2-04-07":"～にせよ","N2-04-08":"～としても","N2-04-09":"～どころか","N2-04-10":"～どころではない","N2-04-11":"～というものではない","N2-04-12":"～からといって","N2-04-13":"～といっても","N2-04-14":"～に反して","N2-04-15":"～をよそに","N2-05-01":"～得る","N2-05-02":"～得ない","N2-05-03":"～かねる","N2-05-04":"～かねない","N2-05-05":"～まい","N2-05-06":"～ではあるまいか","N2-05-07":"～とは","N2-05-08":"～というわけではない","N2-05-09":"～ないとも限らない","N2-05-10":"～と考えられる","N2-05-11":"～と思われる","N2-05-12":"～に相違ない","N2-05-13":"～としか思えない","N2-05-14":"～と見られる","N2-05-15":"～ということになる","N2-06-01":"～ざるを得ない","N2-06-02":"～ないではいられない","N2-06-03":"～ずにはいられない","N2-06-04":"～ずには済まない","N2-06-05":"～ないでは済まない","N2-06-06":"～ずに済む","N2-06-07":"～ないで済む","N2-06-08":"～ことなく","N2-06-09":"～ことだろう","N2-06-10":"～ものだ","N2-06-11":"～ものではない","N2-06-12":"～なくてはならない","N2-07-01":"～ほどのことではない","N2-07-02":"～ばかりか","N2-07-03":"～のみならず","N2-07-04":"～はもとより","N2-07-05":"～はもちろん","N2-07-06":"～どころの話ではない","N2-07-07":"～に越したことはない","N2-07-08":"～に限る","N2-07-09":"～だけましだ","N2-07-10":"～というほどではない","N2-07-11":"～に値する","N2-07-12":"～に足る","N2-07-13":"～極まりない","N2-07-14":"～この上ない","N2-07-15":"～というもの","N2-08-01":"～をめぐって","N2-08-02":"～を踏まえて","N2-08-03":"～をもとに","N2-08-04":"～に基づく","N2-08-05":"～に沿った","N2-08-06":"～にわたって","N2-08-07":"～にわたる","N2-08-08":"～を通じて","N2-08-09":"～をはじめ","N2-08-10":"～に加えて","N2-08-11":"～に代わって","N2-08-12":"～に応えて","N2-08-13":"～に即して","N2-08-14":"～に照らして","N2-08-15":"～のもとで","N2-08-16":"～のもとに","N2-08-17":"～としての","N2-08-18":"～上","N2-09-01":"～を境に","N2-09-02":"～を皮切りに","N2-09-03":"～をもって","N2-09-04":"～に至るまで","N2-09-05":"～に至って","N2-09-06":"～からして","N2-09-07":"～からすると","N2-09-08":"～からすれば","N2-09-09":"～から見ると","N2-09-10":"～にかけては","N2-09-11":"～を除いて","N2-09-12":"～における","N2-10-01":"～抜く","N2-10-02":"～通す","N2-10-03":"～損なう","N2-10-04":"～そびれる","N2-10-05":"～かけ","N2-10-06":"～がたい","N2-10-07":"～がちになる","N2-10-08":"～げ","N2-10-09":"～まみれ","N2-10-10":"～ずくめ","N2-10-11":"～っぱなしにする","N2-10-12":"～きれずに","N2-10-13":"～ぬ","N2-10-14":"～かのように","N2-10-15":"～ふうに","N2-10-16":"～つつ","N2-11-01":"～上で","N2-11-02":"～上で","N2-11-03":"～上に","N2-11-04":"～てこそ","N2-11-05":"～てでも","N2-11-06":"～てまで","N2-11-07":"～ていては","N2-11-08":"～て済む","N2-11-09":"～にして","N2-11-10":"～抜きで","N2-11-11":"～抜きにして","N2-11-12":"～はさておき","N2-11-13":"～はともかく","N2-11-14":"～こととする","N2-12-01":"～ことに","N2-12-02":"～ことには","N2-12-03":"～ものだ","N2-12-04":"～ものだ","N2-12-05":"～ものか","N2-12-06":"～てはいられない","N2-12-07":"～てかなわない","N2-12-08":"～気にはなれない","N2-12-09":"～気が知れない","N2-12-10":"～てみせる","N2-12-11":"～というか","N2-12-12":"～といったら","N2-12-13":"～ったらありゃしない／～といったらありゃしない","N2-13-01":"したがって","N2-13-02":"そのため","N2-13-03":"それゆえ","N2-13-04":"ところが","N2-13-05":"それにもかかわらず","N2-13-06":"それでも","N2-13-07":"ただし","N2-13-08":"もっとも","N2-13-09":"むしろ","N2-13-10":"逆に","N2-13-11":"一方","N2-13-12":"つまり","N2-13-13":"すなわち","N2-13-14":"要するに","N2-13-15":"なお","N2-13-16":"ちなみに","N2-13-17":"あるいは","N2-13-18":"もしくは","N2-13-19":"しかも","N2-13-20":"かえって","N2-13-21":"そもそも","N2-13-22":"いわゆる"};
-  const label=e=>e.kind==='grammar'?(catalog.grammar[e.id]?.[1]??upperLabels[e.id]):e.kind==='verb'?catalog.verbs[e.id][1]:e.level==='N5'?catalog.n5[e.id]:e.level==='N4'?catalog.n4[e.id]:catalog.words[e.id];
+  const special=e=>e.kind==='special'&&typeof e.exerciseId==='string'&&e.exerciseId.startsWith(e.id+'.')?ev.specialCard(e.source,e.id,e.exerciseId.slice(e.exerciseId.indexOf('.')+1)):null;
+  const subjectOf=e=>e.kind+':'+e.level+':'+(e.kind==='special'?e.source+':':'')+e.id;
+  const label=e=>e.kind==='special'?special(e)?.label??'专题练习':e.kind==='grammar'?(catalog.grammar[e.id]?.[1]??upperLabels[e.id]):e.kind==='verb'?catalog.verbs[e.id][1]:e.level==='N5'?catalog.n5[e.id]:e.level==='N4'?catalog.n4[e.id]:catalog.words[e.id];
   const lanes={N3:'n3',N2:'n2','补充':'other'};
   const laneNames={n3:'N3 词汇',n2:'N2 词汇',other:'补充词汇',all:'进阶词汇'};
   const advancedURL=(lane,action)=>'advanced.html?'+(lane==='all'?'':'level='+lane+'&')+action;
@@ -37,6 +40,12 @@
     }
     if(row.kind==='word'&&row.level==='N5'&&row.source==='n5-calendar'&&Number.isInteger(row.id)&&catalog.n5[row.id])
       return 'n5.html?review=due';
+    if(row.kind==='word'&&row.level==='N5'&&row.source==='n5-course-calendar'&&Number.isInteger(row.id)&&catalog.n5[row.id])
+      return 'bunpo.html#n5-due/a'+row.id;
+    if(row.kind==='word'&&row.level==='N4'&&row.source==='n4-calendar'&&Number.isInteger(row.id)&&catalog.n4[row.id])
+      return 'bunpo.html#four-due';
+    const advanced=advancedSchedule?.url(row);
+    if(advanced)return advanced;
     if(row.kind==='word'&&Object.hasOwn(lanes,row.level)&&validWord(row.id,lanes[row.level]))
       return advancedURL(lanes[row.level],'transfer='+row.id);
     return './';
@@ -81,26 +90,85 @@
     }
     return {counts,events,profiles};
   }
-  function n5Due(today){
+  function n5Calendar(today){
     try{
       const stored=read('biyori.n5.v1');
-      if(!stored||typeof stored!=='object'||Array.isArray(stored))return [];
+      if(!stored||typeof stored!=='object'||Array.isArray(stored))return null;
       const screened=Object.fromEntries(Object.entries(stored).filter(([id,x])=>
         String(+id)===id&&Number.isInteger(+id)&&!!catalog.n5[id]&&date(x?.date)&&[1,2].includes(x.s)));
       const daily=Study.load(read('biyori.n5.daily.v1'));
       Study.sync(daily,screened,today);
-      return Study.lists(daily,today).due.map(id=>({
-        id,kind:'word',level:'N5',source:'n5-calendar',dueAt:daily.cards[id].due||daily.cards[id].born,lastAt:0}));
-    }catch{return []}
+      return {daily,due:Study.lists(daily,today).due};
+    }catch{return null}
   }
-  function actionable(items,today,upper=upperRecords(today)){
-    return [...items.filter(x=>x.due&&x.kind!=='verb'&&(x.kind!=='word'||Object.hasOwn(lanes,x.level))),...upper.counts,...n5Due(today)]
+  function n5Due(today){
+    const plan=n5Calendar(today);
+    return plan?plan.due.map(id=>({
+      id,kind:'word',level:'N5',source:'n5-calendar',dueAt:plan.daily.cards[id].due||plan.daily.cards[id].born,lastAt:0})):[];
+  }
+  // Match daily.js: cap the *calendar* queue before choosing a question.
+  // Study.next prepares cards in place, so only use this detached snapshot.
+  function n5ReviewLabel(today=ev.ymd()){
+    try{
+      const plan=n5Calendar(today);
+      if(!plan?.due.length)return '复习日程';
+      const remain=typeof Linker==='undefined'?plan.due.length:Linker.stats().remain;
+      if(!remain)return '今日复习已达上限';
+      const item=Study.next(plan.daily,plan.due.slice(0,remain),today);
+      if(item)return item.retry?'错题订正':item.k==='s'?'到期拼写复习':'语境选词复习';
+    }catch{/* Never let a damaged plan hide the other home links. */}
+    return '到期复习';
+  }
+  function unionPlan(){
+    try{return read('biyori.union.1')}catch{return null}
+  }
+  // The calendar belongs to the N4 course. Count overdue cards, not log
+  // rows, and let the course re-check its queue and review cap on entry.
+  function n4Due(today,plan){
+    const cards=plan?.v;
+    if(!cards||typeof cards!=='object'||Array.isArray(cards))return [];
+    return catalog.n4.flatMap((name,id)=>{
+      const dueAt=cards['b'+id]?.due;
+      if(!name||!date(dueAt)||dueAt>today)return [];
+      return [{id,kind:'word',level:'N4',source:'n4-calendar',dueAt,lastAt:0}];
+    });
+  }
+  function actionable(items,today,upper=upperRecords(today),plan=unionPlan(),collocations=ev.collocations(plan,today)){
+    const grammar=items.filter(x=>x.due&&x.kind==='grammar'),known=new Set(grammar.map(subjectOf));
+    // Studio/group evidence remains authoritative after a later measured
+    // attempt. An overdue legacy course card may add a missing point, but
+    // a second lane must never queue that same grammar point again.
+    const modern=new Map(items.filter(x=>x.kind==='grammar').map(x=>[subjectOf(x),x.lastAt]));
+    const latest=new Map();
+    for(const e of collocations){
+      const key=subjectOf(e);
+      if(!latest.has(key)||latest.get(key).at<=e.at)latest.set(key,e);
+    }
+    for(const [k,e] of latest){
+      const dueAt=plan?.g?.[e.id]?.due;
+      if(known.has(k)||(modern.get(k)||0)>e.at||!date(dueAt)||dueAt>today)continue;
+      grammar.push({id:e.id,kind:'grammar',level:e.level,source:'lower-collocation-calendar',dueAt,lastAt:e.at});
+    }
+    const contexts=advancedSchedule?.context('all',today,items)??items.filter(x=>x.due&&x.kind==='word'&&Object.hasOwn(lanes,x.level));
+    return [...grammar,...upper.counts,...n5Due(today),...n4Due(today,plan),
+      ...(typeof Study!=='undefined'&&Study.linked?Study.linked(plan,today).due:[]),
+      ...(advancedSchedule?.group('all',today)??[]),...contexts]
       .sort((a,b)=>a.dueAt.localeCompare(b.dueAt)||b.lastAt-a.lastAt||a.id.toString().localeCompare(b.id.toString()));
   }
   // Only canonical IDs, enums and validated suffixes can become navigation.
   function retryURL(e){
+    if(e.kind==='special')return special(e)?.href||'';
+    if(e.source==='n5-course'&&e.kind==='word'&&e.level==='N5'&&Number.isInteger(e.id)&&catalog.n5[e.id]){
+      const phase=e.mode==='拼写'?'spelling':e.mode==='听写'?'dictation':'';
+      return phase&&e.exerciseId===e.id+'.'+phase.slice(0,8)?'bunpo.html#n5-retry/a'+e.id+'/'+phase:'';
+    }
+    if(e.source==='n4'&&e.kind==='word'&&e.level==='N4'&&Number.isInteger(e.id)&&catalog.n4[e.id]&&e.retryPhase)
+      return 'bunpo.html#four-errors/b'+e.id+'/'+e.retryPhase+'/'+e.at;
     if(e.kind!=='grammar'||!e.exerciseId?.startsWith(e.id+'.')||!/^[a-z0-9]{1,8}$/.test(e.exerciseId.slice(e.id.length+1)))return '';
     const suffix=e.exerciseId.slice(e.id.length+1);
+    if(e.source==='lower-collocation'&&ownLower(e)&&/^c[a-z0-9]{1,7}$/.test(suffix)&&
+      /^[ab](?:0|[1-9]\d{0,2})$/.test(e.wordId)&&(e.wordId[0]==='a'?catalog.n5:catalog.n4)[+e.wordId.slice(1)])
+      return 'bunpo.html#collocation/'+e.id+'/'+e.wordId+'/'+suffix;
     if(e.source==='grammar-group')return 'grammar-group.html#'+e.level.toLowerCase();
     if(ownLower(e)){
       const mode=['纠错','日译中'].includes(e.mode)?5:['识别','填空','排序','拼写','造句','辨析'].indexOf(e.mode);
@@ -112,38 +180,57 @@
     }
     return '';
   }
-  function n4Attempts(){
-    // N4 already commits a timestamped, typed question log with each save.
-    // Project only the flags and ID into the report, never the typed answer.
-    try{
-      const all=read('biyori.union.1')?.log;
-      if(!Array.isArray(all))return [];
-      const modes={meaning:'选义',reverse:'选词',spelling:'拼写',recall:'默写',dictation:'听写',context:'语境'};
-      return all.flatMap(e=>{
-        const id=typeof e?.id==='string'&&/^b\d{1,3}$/.test(e.id)?Number(e.id.slice(1)):-1;
-        if(!catalog.n4[id]||e.mode!=='词汇'||typeof e.ok!=='boolean'||!Object.hasOwn(modes,e.phase)||!datedAt(e.d,e.time))return [];
-        const hint=e.phase==='spelling';
-        return [{kind:'word',level:'N4',id,mode:modes[e.phase],source:'n4',exerciseId:id+'.'+e.phase.slice(0,8),day:e.d,at:e.time,
-          independent:e.ok&&!hint,fresh:false,repeat:false,hint,revealed:false,result:e.ok?'correct':'incorrect'}];
-      });
-    }catch{return []}
+  // The shared course also hosts N5 word cards. Only canonical vocabulary
+  // IDs and typed, dated answers may enter the summary. Never copy user text.
+  function courseAttempts(plan,native){
+    if(!Array.isArray(plan?.log))return [];
+    const modes={meaning:'选义',reverse:'选词',spelling:'拼写',recall:'默写',dictation:'听写',context:'语境'};
+    // Prefer a native journal entry for an identical submission. Do not
+    // collapse a second attempt later in the same day or a different phase.
+    const fingerprint=e=>[e.day,e.at,e.level,e.exerciseId,e.mode,e.result].join('/');
+    const recorded=new Set(native.filter(e=>e.kind==='word'&&e.level==='N5').map(fingerprint));
+    const events=[];
+    for(const e of plan.log){
+      if(e?.mode!=='词汇'||typeof e.id!=='string'||!/^[ab](?:0|[1-9]\d{0,2})$/.test(e.id)||
+         typeof e.ok!=='boolean'||typeof e.phase!=='string'||!Object.hasOwn(modes,e.phase)||!datedAt(e.d,e.time))continue;
+      const n5=e.id[0]==='a',id=Number(e.id.slice(1));
+      if(!(n5?catalog.n5:catalog.n4)[id])continue;
+      // Prior exports distinguish the free spelling form from the grouped
+      // kana hint in a fixed feedback code. Unknown formats prove neither.
+      const hint=typeof e.hint==='boolean'?e.hint:e.phase!=='spelling'||e.why==='读音正确'?false:
+        e.why==='提示拼写通过'?true:null;
+      const event={kind:'word',level:n5?'N5':'N4',id,mode:modes[e.phase],source:n5?'n5-course':'n4',
+        exerciseId:id+'.'+e.phase.slice(0,8),day:e.d,at:e.time,independent:e.ok&&hint===false,
+        fresh:false,repeat:false,hint:hint===true,revealed:false,result:e.ok?'correct':'incorrect'};
+      // Only a still-open word/phase in the actual N4 notebook can have
+      // a direct retry address. Do not expose answers or mutable log indexes.
+      if(!n5&&!e.ok&&e.err===e.id&&!e.fixed)event.retryPhase=e.phase;
+      if(!n5||!recorded.has(fingerprint(event)))events.push(event);
+    }
+    return events;
   }
   function timeline(){
     const today=ev.ymd(),yesterday=ev.plus(today,-1),upper=upperRecords(today,true);
-    const history=[...ev.history(),...upper.events,...n4Attempts()].sort((a,b)=>a.at-b.at);
+    const plan=unionPlan(),native=ev.history();
+    const collocations=ev.collocations(plan,today);
+    const history=[...native,...upper.events,...courseAttempts(plan,native),...collocations].sort((a,b)=>a.at-b.at);
     const day=()=>({attempts:0,read:0,independent:[],first:[],corrected:0,errors:0,independentAnswers:0,
       assisted:0,verified:0,skipped:0,reviewOnly:0,pendingCheck:0});
     const now=day(),before=day(),days=new Map([[today,now],[yesterday,before]]);
-    const firstDay=new Map(),subjects=new Map(),pending=new Map(),previous=new Map(),known=new Set(),seenToday=new Set();
+    const firstDay=new Map(),subjects=new Map(),pending=new Map(),previous=new Map(),known=new Set(),seenToday=new Set(),shownSpecial=new Set();
     for(const e of history){
       if(e.day>today)continue;
-      const d=days.get(e.day),subject=e.kind+':'+e.level+':'+e.id,key=ev.ticket(e);
-      if(e.result==='read'){if(d)d.read++;continue}
-      if(e.result==='reveal')continue;
-      if(e.result==='self'){if(d)d.pendingCheck++;continue}
+      const d=days.get(e.day),subject=subjectOf(e),key=ev.ticket(e);
+      // Keep each notebook's corrections separate, but grant only one
+      // first try per word and phase across the two N5 entry points.
+      const ticketDay=e.day+'/'+(e.source==='n5-course'?ev.ticket({...e,source:'n5'}):key);
       const context=subject+'/'+e.exerciseId,unseen=!known.has(context);
       known.add(context);
-      const firstAttempt=!seenToday.has(e.day+'/'+key);seenToday.add(e.day+'/'+key);
+      if(e.result==='read'){if(d)d.read++;continue}
+      if(e.result==='reveal'){if(e.kind==='special')shownSpecial.add(ticketDay);continue;}
+      if(e.result==='self'){if(d)d.pendingCheck++;continue}
+      if(e.kind==='special'&&e.result==='skip'){if(d)d.skipped++;continue;}
+      const firstAttempt=!seenToday.has(ticketDay);seenToday.add(ticketDay);
       if(e.result==='skip'){if(d)d.skipped++;continue}
       if(!['correct','incorrect'].includes(e.result))continue;
       if(d)d.attempts++;
@@ -156,13 +243,19 @@
         pending.delete(key);if(d)d.corrected++;
         continue;
       }
-      if(e.hint){if(d)d.assisted++;continue}
+      if(e.hint||e.kind==='special'&&(e.revealed||shownSpecial.has(ticketDay))){if(d)d.assisted++;continue}
       if(!firstAttempt||!e.independent||e.revealed||e.repeat){if(d)d.reviewOnly++;continue}
       if(!firstDay.has(subject))firstDay.set(subject,e.day);
+      // Consume the latest mistake on the first eligible transfer, even
+      // when the success is older than both days shown in this report.
+      // This is not an original-ticket correction. A new error re-arms it.
+      const failed=previous.get(subject);
+      if(failed&&failed.day<e.day&&unseen&&e.fresh&&failed.exerciseId!==e.exerciseId){
+        previous.delete(subject);
+        if(d)d.verified++;
+      }
       if(!d)continue;
       d.independentAnswers++;
-      const failed=previous.get(subject);
-      if(failed&&failed.day<e.day&&unseen&&e.fresh&&failed.exerciseId!==e.exerciseId)d.verified++;
       subjects.set(e.day+'/'+subject,{d,subject,hit:{name:label(e),level:e.level,kind:e.kind,mode:e.mode,at:e.at}});
     }
     for(const {d,subject,hit} of subjects.values()){
@@ -171,11 +264,12 @@
     }
     for(const d of [now,before])for(const a of [d.first,d.independent])a.sort((x,y)=>y.at-x.at);
     const items=ev.list();
-    const allDue=actionable(items,today,upper),deferredUntil=ev.plus(today,1);
+    const allDue=actionable(items,today,upper,plan,collocations),deferredUntil=ev.plus(today,1);
     const due=allDue.filter(x=>!deferred(x,today)),deferredCount=allDue.length-due.length;
-    const corrections=[...pending.values()].filter(e=>e.kind==='grammar').reverse().map(e=>({
-      level:e.level,name:label(e),mode:e.mode,href:retryURL(e),source:e.source,date:e.day}));
-    const remain=new Set([...allDue,...pending.values()].map(e=>e.kind+':'+e.level+':'+e.id));
+    const corrections=[...pending.values()].filter(e=>e.kind==='grammar'||e.kind==='special'||
+      (e.source==='n5-course'||e.source==='n4')&&retryURL(e)).reverse().map(e=>({
+      kind:e.kind,level:e.level,name:label(e),mode:e.mode,href:retryURL(e),source:e.source,date:e.day}));
+    const remain=new Set([...allDue,...pending.values()].map(subjectOf));
     const stable=[...items,...upper.profiles].filter(x=>x.mastery==='稳定掌握');
     return {today,now,before,due,corrections,pendingCount:pending.size,remaining:remain.size,
       deferredCount,deferredUntil,stable,warning:ev.warning};
@@ -248,9 +342,14 @@
       if(g)return g;
       const u=upperActive();if(u)return u;
       const today=ev.ymd(),due=actionable(ev.list(),today).find(x=>!deferred(x,today));
+      if(due?.source==='n4-calendar')return {line:'N4 词汇 · 到期听写',href:dueURL(due)};
+      if(due?.source==='advanced-group'||due?.source==='advanced-context')
+        return {line:due.level+' 词汇 · '+(due.source==='advanced-group'?'词库分组复习':due.needsCorrection?'语境练习与错题':'到期语境练习'),href:dueURL(due)};
+      if(due?.source==='n5-course-calendar')return {line:'N5 搭配练习 · 到期'+(due.phase==='dictation'?'听写':'拼写'),href:dueURL(due)};
+      if(due?.source==='n5-calendar')return {line:'N5 词汇 · '+n5ReviewLabel(today),href:dueURL(due)};
       if(due)return {line:due.level+(due.kind==='word'?' 词汇':' 语法')+' · '+(due.kind==='grammar'?'换个语境复习':due.needsCorrection?'再试一道错题':'换个语境复习'),href:dueURL(due)};
     }catch{/* Fall back to the original verb path. */}
     return null;
   }
-  window.BiyoriDay=Object.freeze({timeline,n2,next,dueURL,retryURL});
+  window.BiyoriDay=Object.freeze({timeline,n2,next,dueURL,retryURL,n5ReviewLabel});
 })();

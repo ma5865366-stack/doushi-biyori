@@ -27,7 +27,9 @@ function bandOf(id,key){
 const eventKey=e=>[e.exerciseId,e.mode,e.day,e.source,e.at,e.result].join('/');
 const eventFields=['kind','id','level','exerciseId','band','at','day','source','mode','result','ok','hint','fresh','repeat','revealed','independent','errorType'];
 function validateEvent(e,id){
- check(hasFields(e,eventFields)&&e.kind==='grammar'&&e.id===id&&e.level===id.slice(0,2));
+ const hasPlan=!!e&&own(e,'reviewGaps');
+ check(hasFields(e,hasPlan?[...eventFields,'reviewGaps']:eventFields)&&e.kind==='grammar'&&e.id===id&&e.level===id.slice(0,2));
+ if(hasPlan)check(e.result==='correct'&&!e.hint&&!e.revealed&&window.BiyoriEvidence?.validReviewGaps(e.reviewGaps));
  check(bands.includes(e.band)&&bandOf(id,e.exerciseId)===e.band&&time(e.at)&&validDate(e.day));
  // A valid local day stays attached to the attempt when the learner
  // moves between time zones (UTC+14 through UTC−12).
@@ -41,6 +43,20 @@ function validateEvent(e,id){
  check(['','辨义','接续','语序','造句','助词'].includes(e.errorType));
  check((e.result==='incorrect'||e.result==='skip')===!!e.errorType);
 }
+function provenOverdueCorrection(record){
+ // Correcting the original can legitimately leave a different task overdue.
+ // Admit that past date only when this exact correction and calendar state
+ // can both be recovered from the verified history, without changing it.
+ const events=record.events.slice().sort((a,b)=>a.at-b.at);
+ if(events.some((e,i)=>i&&events[i-1].at===e.at))return false;
+ const scored=events.filter(e=>['correct','incorrect','skip'].includes(e.result));
+ const last=scored.at(-1);
+ if(!last||last.result!=='correct'||!last.repeat||last.day<=record.dueAt)return false;
+ const prior=scored.slice(0,-1).findLast(e=>e.exerciseId===last.exerciseId&&e.mode===last.mode&&e.source===last.source);
+ if(prior?.result!=='incorrect'||prior.day>=record.dueAt)return false;
+ const actual=window.BiyoriEvidence?.summarize(events,last.day);
+ return actual?.stage===record.stage&&actual.dueAt===record.dueAt;
+}
 function validateRecord(x,id){
  check(typeof id==='string'&&own(manifest,id)&&hasFields(x,['v','id','level','seen','events','stage','dueAt']));
  check(x.v===1&&x.id===id&&x.level===id.slice(0,2));
@@ -53,7 +69,8 @@ function validateRecord(x,id){
  if(!scored.length&&!x.stage){check(x.dueAt==='');return}
  const newest=(scored.length?scored:x.events).reduce((p,e)=>p.at>=e.at?p:e);
  const distance=(Date.parse(x.dueAt)-Date.parse(newest.day))/86400000;
- check([1,3,7,14,30].includes(x.stage)&&validDate(x.dueAt)&&distance>=0&&distance<=30);
+ check([1,3,7,14,30].includes(x.stage)&&validDate(x.dueAt)&&
+  (distance>=0&&distance<=365||distance<0&&provenOverdueCorrection(x)));
 }
 function snapshot(){
  const records=[];

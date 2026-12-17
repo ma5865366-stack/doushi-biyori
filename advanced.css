@@ -396,3 +396,8 @@ details a{text-decoration:underline;text-underline-offset:3px}
   #rows{flex:none;height:48vh;min-height:180px}
 }
 @media(prefers-reduced-motion:reduce){#todayFill{transition:none}}
+
+/* In a short narrow viewport the controls should never cover the current card. */
+@media(max-width:371px) and (max-height:720px){
+  .advanced:not(.inExercise) #footNav{position:static}
+}

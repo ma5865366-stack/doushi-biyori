@@ -5,14 +5,15 @@ function setAI(on){window.sessionVoice=on?'ai':'auto';try{localStorage.setItem(v
 
 function makeRecordingPlayer(media,report){
  const key='doushi-audio-path-1'
- let ctx,source,watch,gap,epoch=0,active='',chosen='',clip=null,buffer=null,rate=1
+ const coverage=window.BiyoriListeningCoverage?.(media)
+ let ctx,source,watch,gap,scheduled,epoch=0,active='',chosen='',clip=null,buffer=null,rate=1
  try{chosen=localStorage.getItem(key)||''}catch{}
  const other=m=>m==='media'?'buffer':'media'
  const label=m=>m==='media'?'播放器二':'播放器一'
  function preferred(){return chosen|| (rate===1?'buffer':'media')}
  function remember(m){chosen=m;try{localStorage.setItem(key,m)}catch{}}
  function cancel(pause=true){
-  epoch++;clearTimeout(watch);clearTimeout(gap)
+  epoch++;clearTimeout(watch);clearTimeout(gap);clearTimeout(scheduled)
   if(source){
    source.onended=null
    try{source.stop()}catch{}
@@ -22,7 +23,7 @@ function makeRecordingPlayer(media,report){
   if(pause)media.pause()
  }
  function select(next,speed=1){
-  cancel()
+  cancel();coverage?.reset()
   rate=Number.isFinite(speed)&&speed>=.6&&speed<=1.25?speed:1
   if(!next){
    clip=buffer=null
@@ -53,15 +54,21 @@ function makeRecordingPlayer(media,report){
     if(retry)return attempt(other(mode),false)
     report('error','无法播放，请点下方 ▶ 或换个方式重试')
    }
+   let announced=false
    function start(){
-    if(!live())return
-    clearTimeout(watch)
+    if(!live()||announced)return
+    announced=true;clearTimeout(watch)
     if(swap||!retry)remember(mode)
     report('playing',label(mode)+' · 播放中')
     watch=setTimeout(fail,15000)
    }
    function end(){
     if(!live())return
+    if(mode==='media'&&!coverage?.complete()){
+     cancel();report('incomplete','这次没有从头听完，请从头重播。');return
+    }
+    // A background tab may run the timer after the source has ended.
+    if(!announced)start()
     cancel()
     if(--left>0){gap=setTimeout(()=>attempt(mode,true),480);return}
     report('done',label(mode)+' · 已播完')
@@ -70,6 +77,7 @@ function makeRecordingPlayer(media,report){
    watch=setTimeout(fail,clip.data?1700:5000)
    try{
     if(mode==='media'){
+     coverage?.reset()
      if(media.error)media.load()
      if(media.readyState>0&&media.currentTime>0)media.currentTime=0
      media.onplaying=start;media.onended=end;media.onerror=fail
@@ -95,8 +103,16 @@ function makeRecordingPlayer(media,report){
      source=ctx.createBufferSource();source.buffer=audio;source.playbackRate.value=rate
      source.connect(ctx.destination);source.onended=end
      // Give a newly opened output route enough time to play the first syllable.
-     source.start(ctx.currentTime+.15)
-     start()
+     const at=ctx.currentTime+.15
+     source.start(at)
+     // The buffer is scheduled ahead. Do not award an exposure if the learner
+     // cancels during that silent lead-in or decoding/playback fails.
+     const audible=()=>{
+      if(!live())return
+      if(ctx.state==='running'&&ctx.currentTime>=at)return start()
+      scheduled=setTimeout(audible,Math.max(10,Math.ceil((at-ctx.currentTime)*1000)))
+     }
+     audible()
     }).catch(fail)
    }catch{fail()}
   }
@@ -107,7 +123,11 @@ function makeRecordingPlayer(media,report){
   if(active==='media'||media.paused)return
   cancel(false);active='manual';remember('media')
   media.onplaying=()=>report('playing','播放器二 · 播放中')
-  media.onended=()=>{active='';report('done','播放器二 · 已播完')}
+  media.onended=()=>{
+   active=''
+   if(coverage?.complete())report('done','播放器二 · 已播完')
+   else report('incomplete','这次没有从头听完，请从头重播。')
+  }
   media.onerror=()=>{active='';report('error','播放失败，请换个方式重试')}
  })
  media.addEventListener('pause',()=>{
@@ -115,7 +135,7 @@ function makeRecordingPlayer(media,report){
    cancel(false);report('done','已暂停')
   }
  })
- function stop(){cancel()}
+ function stop(){cancel();coverage?.reset()}
  window.addEventListener('pagehide',stop)
  return {play,stop,select,mode:()=>label(preferred())}
 }

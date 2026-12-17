@@ -215,3 +215,15 @@ main[data-page="2"] .nycourse{order:2;margin:0;min-height:44px;padding:8px 12px;
 
 .desk .deskDue{display:flex;align-items:center;width:max-content;max-width:100%;min-height:40px;margin:4px 0 -8px;padding:0 4px;color:var(--blue);font-size:14px;font-weight:650;line-height:1.5}
 .desk .deskDue:hover{text-decoration:underline;text-underline-offset:4px}
+
+/* Keep the example's first action above the fixed phone navigation. */
+  .card .example>div:has(>.studyEntry){
+    display:grid;grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:"label study" "sentence sentence" "translation translation";
+    gap:6px 8px;align-items:center;
+  }
+  .card .example>div:has(>.studyEntry)>.caption{grid-area:label;margin:0}
+  .card .example>div:has(>.studyEntry)>.sentence{grid-area:sentence}
+  .card .example>div:has(>.studyEntry)>.trans{grid-area:translation}
+  .card .example>div>.studyEntry{grid-area:study;margin:0;white-space:nowrap}
+

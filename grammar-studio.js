@@ -763,7 +763,8 @@ const GrammarStudio = (() => {
         if(m===3)body+=contextSentence(c,gap,blank)
         body+='<p class="gs-zh">'+esc(c.zh)+'</p>'
         if(fixedStyle[id])body+='<small>本题用'+esc(fixedStyle[id])+'</small>'
-        else if(m===3&&C.potentialRegister?.(c,ans,blank.head.length))body+='<small>普通体、礼貌体均可，时态和肯否不变。</small>'
+        else if(C.registerFlexible(c,ans,m===3?blank.head.length:0))body+='<small>普通体、礼貌体均可，时态和肯否不变。</small>'
+        body+=C.literalNotice?.(c,m===3?blank.answer:c.ja,m===3?blank.head.length:0)||''
         const label=m===3?'补全词组，不只填助词':'日语作答'
         body+='<label class="gs-write"><span>'+label+'</span><textarea id="gs-input" rows="'+(m===3?1:3)+'" maxlength="240" autocomplete="off" autocapitalize="off" autocorrect="off" lang="ja" spellcheck="false" enterkeyhint="done"></textarea></label>'+
           '<div class="gs-between">'+action(hints?'收起提示':'看提示','hint','gs-skip')+action('清空','clear','gs-skip')+'</div>'+
@@ -840,16 +841,19 @@ const GrammarStudio = (() => {
       const repeated=repeat.includes(m)||!fresh.includes(m)
       const ok=result==='correct'?true:result==='incorrect'?false:null
       const type=m===0?'辨义':m===2?'语序':m===5&&mixed.kind==='translate'?'辨义':
-        id==='auto'||id==='trans'?'自他动词':C.isParticle(c.answer)?'助词':
+        id==='auto'||id==='trans'?'自他动词':C.isParticle(c.answer)&&!(id==='there'&&[3,4].includes(m))?'助词':
         ['past','vx','mx','ipast','ix','mashita'].includes(id)?'时态':m===4?'造句':m===3?'拼写':'接续'
-      return {source:'studio',level,id,exerciseId:c.key,mode:m===5?(mixed.kind==='fix'?'纠错':mixed.kind==='translate'?'日译中':'辨析'):modesCtx[m],
+      const event={kind:'grammar',at:Date.now(),source:'studio',level,id,exerciseId:c.key,
+        mode:m===5?(mixed.kind==='fix'?'纠错':mixed.kind==='translate'?'日译中':'辨析'):modesCtx[m],
         result,ok,independent:ok===true&&!hint&&!exposed&&!repeated,fresh:fresh.includes(m)&&!repeat.includes(m),
         hint,revealed:exposed,repeat:repeated,errorType:ok===false||result==='skip'?type:''}
+      return window.BiyoriEvidence?.withGrammarReviewPlan?.(event)||event
     }
     function saveResult(event,val,explanation){
       try{
         if(!currentUnion())return false
-        const d=today(),ok=event.ok,mode=modesCtx[m],kind='studio-context-'+m
+        const ev=window.BiyoriEvidence
+        const d=ev?.ymd(new Date(event.at))||today(),ok=event.ok,mode=modesCtx[m],kind='studio-context-'+m
         const x={...db.g[id],read:db.g[id]?.read||d}
         const w=event.independent?(m<2 ? .5 : 1):ok===false?1:0
         // Corrections are valuable but must not inflate the independent
@@ -861,15 +865,14 @@ const GrammarStudio = (() => {
         else if(ok===true&&!unresolved&&x.fail){x.fail=0;x.due=Study.plus(d,1);x.last=d}
         // The course and the day planner must point at the same review date,
         // even if another question on this point was passed today.
-        const ev=window.BiyoriEvidence
         if(ev?.summarize)try{
           const events=ev.history().filter(e=>e.kind==='grammar'&&e.id===id)
-          const schedule=ev.summarize([...events,{...event,kind:'grammar',day:d,at:Date.now()}],d)
+          const schedule=ev.summarize([...events,{...event,day:d}],d)
           if(schedule?.dueAt)x.due=schedule.dueAt
         }catch{/* Existing course save is still available if the journal is unavailable. */}
         // i remains a valid legacy lesson anchor for old backups. Only
         // exerciseId + kind identifies an actual context prompt.
-        log.push({id,i:c.legacyIndex??modelIndex(a),kind,mode,exerciseId:c.key,time:Date.now(),d,w,ok,
+        log.push({id,i:c.legacyIndex??modelIndex(a),kind,mode,exerciseId:c.key,time:event.at,d,w,ok,
           independent:event.independent,revealed:event.revealed,hint:event.hint,repeat:event.repeat,
           val,ans,raw:m===0||m===5&&mixed.kind==='translate'?c.ja:c.zh,
           ...(ok?{}:{err:id,why:explanation,type:event.result==='self'?'待核对':event.errorType||'造句'})})
@@ -889,12 +892,12 @@ const GrammarStudio = (() => {
       const skip=reason==='skip',self=reason==='self'
       let verdict=skip?'skip':self?'self':val===ans?'ok':'wrong'
       if(!skip&&!self){
+        if(m===1&&verdict==='wrong'&&!fixedStyle[id]&&C.registerFlexible(c,ans,blank.head.length)&&
+           C.match(c,val,ans,blank.head.length,readings))verdict='ok'
         if(m===2)verdict=window.BiyoriGrammarOrder?.judge(c,val,{sort:true})||
           ([c.ja,...c.alts].some(v=>C.clean(v)===C.clean(val))?'ok':'wrong')
         if(m===3){
-          verdict=C.match(c,norm(val),ans,blank.head.length,readings)?'ok':'wrong'
-          if(verdict==='wrong'&&c.alts.some(x=>C.match(c,blank.head+norm(val)+blank.tail,x,0,readings)))
-            verdict=C.judge(c,blank.head+norm(val)+blank.tail,{readings,fixed:!!fixedStyle[id]})
+          verdict=C.gapJudge(c,norm(val),blank,{readings,fixed:!!fixedStyle[id]&&id!=='there'})
           if(verdict==='wrong'&&C.readingMissing(c,ans)){
             $('gs-alert').textContent='这题的注音未载入，未扣分。请刷新后再试。';$('gs-input').focus();return
           }
@@ -918,8 +921,10 @@ const GrammarStudio = (() => {
       }
       const ok=verdict==='ok',event=evidence(ok?'correct':skip?'skip':self?'self':'incorrect')
       const readingNote=verdict==='wrong'&&m===4&&C.readingIssue?.(c,norm(val))
-      const numberNote=verdict==='wrong'&&(m===3||m===4)&&C.numberJoinIssue?.(c,m===3?blank.head+norm(val)+blank.tail:norm(val))
-      if(readingNote||numberNote)event.errorType=numberNote?'数值':'拼写'
+      const whole=verdict==='wrong'&&(m===3||m===4)?(m===3?blank.head+norm(val)+blank.tail:norm(val)):''
+      const numberNote=whole&&C.numberJoinIssue?.(c,whole)
+      const syntaxIssue=whole&&C.existenceIssue?.(c,whole)
+      if(readingNote||numberNote||syntaxIssue)event.errorType=numberNote?'数值':readingNote?'拼写':syntaxIssue.type
       const pending=!(ok||self),ctx={...s.ctx}
       const next={...s,ctx,queue:s.queue.slice(1),independent:s.independent+Number(event.independent)}
       if(pending){
@@ -934,7 +939,7 @@ const GrammarStudio = (() => {
         ctx.limit=5
         next.queue.push(ctx.bonus)
       }
-      const why=readingNote||numberNote?readingNote||numberNote:self?'不同表达，保留待核对，不计错。':m===2?'对照语序：'+c.chunks.join(' → '):
+      const why=readingNote||numberNote||syntaxIssue?readingNote||numberNote||syntaxIssue.note:self?'不同表达，保留待核对，不计错。':m===2?'对照语序：'+c.chunks.join(' → '):
         m===3?'这里要写完整词组：'+ans+'。'+spellRule(a):
         m===5&&mixed.kind==='fix'?'把「'+mixed.wrong+'」改成「'+ans+'」。'+a.mean:
         a.mean+'。'+(c.note||note(a))
@@ -965,7 +970,7 @@ const GrammarStudio = (() => {
         contextExample(c)+(pending?'<p>'+esc(why)+'</p>':'')+explainContext()+'</div>'+
         '<div class="gs-actions">'+action(nextText+'　→','next','gs-primary')+'</div>'
       draw()
-      if(!skip&&!self){window.GrammarFeedback?.show(ok,$('gs').querySelector('[data-grade-result]'));if(window.PagesVoice?.auto?.()!==false)voice(c.ja,.9)}
+      if(!skip&&!self){window.GrammarFeedback?.show(ok,$('gs').querySelector('[data-grade-result]'));if(window.PagesVoice?.auto?.(c.ja)!==false)voice(c.ja,.9)}
     }
     function respond(cmd,n){
       if(cmd==='sound'||cmd==='slow')return voice(shown.ja,cmd==='slow' ? .68 : .9)
@@ -1221,7 +1226,7 @@ const GrammarStudio = (() => {
       if(automatic&&ok){
         // Keep the feedback visible briefly; stop at the end of this point.
         if(s.queue.length)Spelling.proceed($('gs').querySelector('[data-gs="next"]'))
-      }else if(!skipped&&window.PagesVoice?.auto?.()!==false)voice(e.ja,.9)
+      }else if(!skipped&&window.PagesVoice?.auto?.(e.ja)!==false)voice(e.ja,.9)
     }
     function respond(cmd,n){
       if(cmd==='sound'||cmd==='slow')return voice(reviewing?a.examples[modelIndex(a)].ja:e.ja,cmd==='slow' ? .68 : .9)

@@ -50,7 +50,8 @@ function createStudio(halt){
  const media=document.createElement('audio')
  media.controls=true;media.setAttribute('playsinline','');media.preload='auto';media.hidden=true
  let last=-1,playlist=false,timer,parts,index,active,speed=1,ex,meaning,word,explain,mode,record
- let heard,dropSentence
+ let heard,dropSentence,attempt
+ const rounds=window.BiyoriSentenceAttempt
  function clear(){
   playlist=false;clearTimeout(timer);player.stop()
   all('.now').forEach(b=>b.classList.remove('now'))
@@ -59,7 +60,7 @@ function createStudio(halt){
  const player=makeRecordingPlayer(media,(state,label)=>{
   msg((last>=0?'第 '+(last+1)+' 段 · ':'')+'Kokoro 合成录音 · '+label)
   if(active)active.classList.toggle('now',state==='playing')
-  if(state==='error'){playlist=false;media.hidden=false}
+  if(state==='error'||state==='incomplete'){playlist=false;media.hidden=false}
   if(state==='done'&&label.includes('已播完'))heard?.add(last)
   if(state==='done'&&playlist&&label.includes('已播完')){
    if(last+1<parts.length)timer=setTimeout(()=>say(last+1,true),780)
@@ -67,12 +68,56 @@ function createStudio(halt){
   }
  })
  const keys='sentence-hearing-v1'
- function getRecord(){try{return JSON.parse(localStorage.getItem(keys))||{}}catch{return {}}}
- function status(){return record[index]===1?'整句听写 ✓':record[index]===0?'听写 · 待重练':'整句听写'}
- function mark(ok){
-  record=getRecord();record[index]=+ok
-  try{localStorage.setItem(keys,JSON.stringify(record))}catch{}
+ // Keep the existing 0 (needs independent review) / 1 (independent pass)
+ // format. The existing evidence journal distinguishes reveal, correction and
+ // unaided dictation, including after a reload or an all-site backup restore.
+ function getRecord(raw=localStorage.getItem(keys)){
+  const r=JSON.parse(raw??'{}')
+  if(!r||typeof r!=='object'||Array.isArray(r)||!Object.entries(r).every(([id,x])=>
+    String(+id)===id&&Number.isInteger(+id)&&+id>=0&&+id<50000&&[0,1].includes(x)))throw Error('听写记录格式无效')
+  return r
+ }
+ function priorHint(i){
+  const today=BiyoriEvidence.ymd()
+  return BiyoriEvidence.history(true).some(e=>e.day===today&&e.source==='verbs'&&e.exerciseId===i+'.sentence'&&
+   (e.revealed||e.hint||e.result==='incorrect'))
+ }
+ function eventFor(a,result,hint){
+  return {kind:'verb',source:'verbs',id:a.id,level:a.level,mode:'听写',exerciseId:a.id+'.sentence',
+   result,ok:result==='correct',hint,independent:result==='correct'&&!hint,revealed:result==='reveal',
+   repeat:a.missed,errorType:result==='incorrect'?'听辨':'',at:Date.now()}
+ }
+ function status(){
+  if(attempt.invalid)return '听写 · 未保存'
+  if(attempt.aided)return '听写 · 待重练'
+  return record[index]===1?'整句听写 ✓':record[index]===0?'听写 · 待重练':'整句听写'
+ }
+ function reveal(){
+  if(attempt.aided||attempt.passed)return
+  attempt.aided=true
+  rounds.showAnswer(attempt.id,attempt.text)
+  if(!attempt.invalid&&!BiyoriEvidence.append(eventFor(attempt,'reveal',true)))attempt.invalid=true
   get('[data-st="write"]').textContent=status()
+ }
+ async function mark(a,ok,value){
+  if(a.invalid)throw Error('听写记录不可用')
+  // Same lock and rollback as the rest of the site. Failed writes never
+  // display an earned checkmark or discard an older valid result.
+  const out=await BiyoriStudyWrite.transaction(tx=>{
+   const r=getRecord(tx.read(keys)),round=rounds.grade(tx,a.id,a.text,value,ok)
+   if(round.duplicate)return {duplicate:true}
+   const hint=a.aided||round.aided||round.retry||priorHint(a.id),missed=a.missed||round.retry
+   r[a.id]=+(ok&&!hint)
+   tx.set(keys,r)
+   return {r,hint,missed,commit:BiyoriEvidence.stage(tx,eventFor({...a,missed},ok?'correct':'incorrect',hint))}
+  })
+  if(out.duplicate)return out
+  out.commit()
+  if(attempt===a){
+   record=out.r;a.aided=out.hint||!ok;a.missed=out.missed||!ok;a.passed=ok
+   get('[data-st="write"]').textContent=status()
+  }
+  return out
  }
  function say(i,chain=false,swap=false){
   clear();last=i;playlist=chain
@@ -89,7 +134,7 @@ function createStudio(halt){
   return [word+' → '+v,rules.find(([end])=>v.endsWith(end))?.[1]||labels.谓[1],'']
  }
  function render(){
-  clear();last=-1;media.hidden=true
+  clear();last=-1;media.hidden=true;heard.clear()
   const write=mode==='write',title=write?'整句听写':'逐句精读'
   const control=(a,t)=>'<button type="button" data-st="'+a+'">'+t+'</button>'
   const tabs='<div class="stTabs">'+control('read','分段精读')+control('write',status())+'</div>'
@@ -101,7 +146,7 @@ function createStudio(halt){
    return '<section class="stPart '+tone+'"><button type="button" data-st="unit'+i+'" aria-label="分段朗读'+(write?i+1:plain(t))+'"><span class="stNum">'+(i+1)+'</span><span class="stTerm" lang="ja">'+(write?'第 '+(i+1)+' 段':jpText)+'</span><span class="stRole">'+(write?'重听':tag)+'</span><span aria-hidden="true">▶</span></button>'+(write?'':'<div class="stExplain"><b>'+zh+'</b>　'+note+'</div>')+'</section>'
   }).join('')
   const info='<div class="stConclusion"><b lang="ja">'+explain[0]+'</b>'+(explain[2]?'<div>'+explain[2]+'</div>':'')+'</div>'
-  const input='<form><label for="stTyped">用假名打出整句话，标点可省略</label><textarea id="stTyped" lang="ja" rows="2" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="输入听到的日语"></textarea><div class="stTools"><button type="submit">检查听写</button>'+control('answer','查看原句')+'</div><div role="status" class="stResult"></div></form>'
+  const input='<form><label for="stTyped">用假名打出整句话，标点可省略</label><textarea id="stTyped" lang="ja" rows="2" maxlength="512" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="输入听到的日语"></textarea><div class="stTools"><button type="submit">检查听写</button>'+control('answer','查看原句')+'</div><div role="status" class="stResult"></div></form>'
   panel.innerHTML='<div class="stHead"><h2 id="studioTitle">'+title+'</h2>'+control('close','关闭')+'</div>'+tabs+'<div class="stLead">'+(write?'':'<div lang="ja">'+jp(ex)+'</div>')+meaning+'</div>'+tools+audioBar+'<div class="stMain">'+(write?input:'')+units+(write?'':info)+'</div>'
   get('[data-st="'+mode+'"]').setAttribute('aria-pressed','true')
   get('.stAudio').after(media)
@@ -110,15 +155,33 @@ function createStudio(halt){
   if(write)dropSentence=window.BiyoriResume?.bind(get('textarea'),'sentence',meta,[index,plain(ex)],512)
   panel.scrollTop=0
  }
- function check(){
-  const value=normal(get('textarea').value),res=get('.stResult')
-  if(!/^[ぁ-んー]+$/.test(value)){res.textContent='请用日语键盘输入假名。';return}
+ async function check(){
+  const a=attempt,field=get('textarea'),res=get('.stResult')
+  if(!field||a.saving||a.passed||Spelling.busy(field))return
+  const value=normal(field.value)
+  if(!/^[ぁ-んー]{1,512}$/.test(value)){res.textContent='请用日语键盘输入假名。';return}
   if(!heard.has(-1)&&heard.size!==parts.length){res.textContent='请先听完整句或各个分段。读音没播完，不记错。';return}
   const terms=parts.map(p=>normal(reading(p[0]))),truth=terms.join('')
   let i=0;while(i<truth.length&&truth[i]===value[i])i++
   const ok=value===truth
-  mark(ok)
-  if(ok){dropSentence?.();window.BiyoriResume?.clear('sentence',{id:index});res.className='stResult stGood';res.innerHTML='听写正确！<div lang="ja">'+jp(ex)+'</div>';return}
+  a.saving=true;field.readOnly=true
+  try{
+   const result=await mark(a,ok,value)
+   if(result.duplicate){
+    if(a===attempt&&field.isConnected&&!res.textContent)res.textContent='这份答案已经检查过，修改后再试。'
+    return
+   }
+  }catch{
+   res.className='stResult stWrong';res.textContent='听写记录未能安全保存。原记录未覆盖，请先检查存储或恢复备份。'
+   return
+  }finally{a.saving=false;field.readOnly=a.passed}
+  if(a!==attempt||!field.isConnected||!panel.open)return
+  if(ok){
+   dropSentence?.();window.BiyoriResume?.clear('sentence',{id:index})
+   res.className=a.aided?'stResult':'stResult stGood'
+   const label=a.aided?(a.missed?'订正正确':'提示后写对了')+'，不计独立听写，明天再练。':'听写正确！'
+   res.innerHTML=label+'<div lang="ja">'+jp(ex)+'</div>';return
+  }
   let seg=0,n=terms[0].length
   while(seg<terms.length-1&&i>=n)n+=terms[++seg].length
   const tip=truth[i]==='は'&&value[i]==='わ'?'助词は读わ，写作は。':truth[i]==='を'&&value[i]==='お'?'助词を读お，写作を。':truth[i]==='へ'&&value[i]==='え'?'方向助词へ读え，写作へ。':truth[i]==='っ'?'这里有促音，小っ要留出一拍。':truth[i]==='う'||truth[i]==='お'?'留意这个音节的写法和长度。':'先重听第 '+(seg+1)+' 段，再改一次。'
@@ -127,7 +190,10 @@ function createStudio(halt){
   get('[data-st="unit'+seg+'"]').classList.add('mistake')
  }
  panel.addEventListener('submit',e=>{e.preventDefault();check()})
- panel.addEventListener('input',()=>{get('.stResult').textContent='';all('.mistake').forEach(x=>x.classList.remove('mistake'))})
+ panel.addEventListener('input',e=>{
+  if(e.target!==get('textarea'))return
+  get('.stResult').textContent='';all('.mistake').forEach(x=>x.classList.remove('mistake'))
+ })
  panel.addEventListener('keydown',e=>{e.stopPropagation();if(e.target.tagName==='TEXTAREA'&&e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();check()}})
  panel.addEventListener('close',clear)
  window.addEventListener('pagehide',clear)
@@ -135,17 +201,38 @@ function createStudio(halt){
   const b=e.target.closest('[data-st]');if(!b)return
   const a=b.dataset.st
   if(a==='close'){clear();panel.close();return}
-  if(a==='read'||a==='write'){if(a===mode)return;mode=a;render();if(a==='write'){say(-1);get('textarea').focus({preventScroll:true})}return}
+  if(a==='read'||a==='write'){
+   if(a===mode||attempt.saving)return
+   if(a==='read')reveal()
+   mode=a
+   if(a==='write'){attempt.passed=false;rounds.begin(attempt.id,attempt.text)}
+   render()
+   if(a==='write'){say(-1);get('textarea').focus({preventScroll:true})}
+   return
+  }
   if(a==='speed'){speed=speed===1?.8:speed===.8?.65:1;b.textContent=speed+'×';return say(last)}
   if(a==='full')return say(-1)
   if(a==='chain')return say(0,true)
   if(a==='stop'){clear();msg('已停止');return}
   if(a==='swap')return say(last,false,true)
-  if(a==='answer'){get('.stResult').className='stResult';get('.stResult').innerHTML='<div lang="ja">'+jp(ex)+'</div>'+parts.map(p=>reading(p[0])).join('　');return}
+  if(a==='answer'){
+   if(attempt.saving)return
+   reveal()
+   get('.stResult').className='stResult'
+   get('.stResult').innerHTML='<div lang="ja">'+jp(ex)+'</div>'+parts.map(p=>reading(p[0])).join('　')+
+    (attempt.passed?'':'<p>已查看原句，本题不计独立听写。</p>')
+   return
+  }
   if(a.startsWith('unit'))say(+a.slice(4))
  })
  return function open(i,o,rate,phase='read'){
   halt();heard=new Set();index=i;parts=phraseData[i];word=o.w;ex=o.ex||o.e;meaning=o.zh||o.z;explain=phraseNotes[i-100]||detailedPredicate()
-  speed=rate||1;record=getRecord();mode=phase==='write'?'write':'read';render();panel.showModal()
+  const text=plain(ex)
+  mode=phase==='write'?'write':'read'
+  const saved=mode==='write'?rounds.begin(i,text):rounds.showAnswer(i,text)
+  attempt={id:i,text,level:'N'+o.level,aided:saved?.aided===true,missed:typeof saved?.lastWrong==='string',passed:false}
+  try{record=getRecord();attempt.aided||=priorHint(i)}catch{record={};attempt.invalid=true}
+  speed=rate||1;render();panel.showModal()
+  if(attempt.invalid)msg('听写记录读取失败，已保留原记录。')
  }
 }

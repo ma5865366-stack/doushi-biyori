@@ -5,6 +5,16 @@ globalThis.N5Groups=(()=>{
  const word=i=>Number.isInteger(i)&&i>=0&&i<673;
  const idList=a=>Array.isArray(a)&&a.length<=673&&a.every(word)&&new Set(a).size===a.length;
  const blank=()=>({size:10,done:[],active:null});
+ const draftIdentity=(a,phase,i,retryOnly=false)=>[a.pick,a.ids,phase,i,a.queue.length,retryOnly]
+ function exposeShelf(i){
+  const resume=window.BiyoriResume;
+  if(!resume)return;
+  try{
+   const book=JSON.parse(localStorage.getItem(storage)||'null'),a=book&&validate(book).active;
+   if(a&&a.queue[0]===i&&['recall','dictation','spelling'].includes(a.phase))
+    resume.markDraftAssisted('n5-group',draftIdentity(a,a.phase,i));
+  }catch{/* A corrupt or stale group must not be changed by browsing. */}
+ }
  function validate(raw){
   if(!raw||!sizeOK(raw.size)||!idList(raw.done))throw Error('N5 分组数据无效');
   const s=raw.active;
@@ -197,14 +207,16 @@ globalThis.N5Groups=(()=>{
  function render(a,retryOnly=false){
   if(!a)return setup();
   const token=retryOnly?'n5-retry':'n5-group',meta={id:a.phase==='study'?a.ids[a.cursor]:a.queue[0],phase:a.phase};
+  noteN5Test(token);
   if(a.phase!=='ready')window.BiyoriResume?.mark(token,meta);
+  let discardDraft;
   const switchGroup=$('changeN5Group')
   if(switchGroup){
    switchGroup.hidden=retryOnly||a.phase==='ready'
    switchGroup.onclick=async()=>{
     if(!data.active||retryOnly||!sameSave())return
     if(!confirm('重选分组会结束当前未完成的练习，不能恢复这组的答题位置。已通过的组、错题本和复习记录都会保留。确定重选吗？'))return
-    if(sameSave()&&await save({...data,active:null}))setup()
+    if(sameSave()&&await save({...data,active:null})){discardDraft?.();setup()}
    }
   }
   if(a.phase==='ready'){
@@ -219,9 +231,11 @@ globalThis.N5Groups=(()=>{
   }
   if(a.phase==='study'){
    const i=a.ids[a.cursor],[w,k,z]=bank[i];
-   page(a.pick?'第 '+a.pick+' 组词卡':'本组词卡',Ten.track('study')+'<p>'+ (a.cursor+1) +' / '+a.ids.length+'　先认读，不计入通过</p><div class="entry tenCard"><div class="term"><div class="kana" lang="ja">'+esc(k)+'</div><h2 lang="ja">'+esc(w)+'</h2><p>'+esc(z)+'</p><button class="speak" id="groupAudio">'+soundIcon+'听读音</button></div>'+art(i)+'</div><p id="groupSentence" class="jp" lang="ja">'+sentenceMarkup(i)+'</p><p id="groupCn" lang="zh-CN" '+(prefs.trans?'':'hidden')+'>'+esc(scenes[i][4])+'</p><div class="row tenCn"><button id="groupTrans" aria-controls="groupCn"></button><button id="tenExample">听例句</button>'+sentenceSpeed()+'</div><div class="row"><button id="groupBack" '+(!a.cursor?'disabled':'')+'>上一词</button><button class="main" id="groupAdvance">'+(a.cursor+1===a.ids.length?'认识，开始选词':'认识，下一词')+'</button></div>');
+   page(a.pick?'第 '+a.pick+' 组词卡':'本组词卡',Ten.track('study')+'<p>'+ (a.cursor+1) +' / '+a.ids.length+'　先认读，不计入通过</p><div class="entry tenCard"><div class="term"><div class="kana" lang="ja">'+esc(k)+'</div><h2 lang="ja">'+esc(w)+'</h2><p>'+esc(z)+'</p><button class="speak" id="groupAudio">'+soundIcon+'听读音</button>'+(bank[i][4]&&PagesVoice.hasWord?.('N5:'+i,bank[i])?'<button type="button" class="legacy-word-voice" id="groupNativeWord">真人录音</button>':'')+'</div>'+art(i)+'</div><p id="groupSentence" class="jp" lang="ja">'+sentenceMarkup(i)+'</p><p id="groupCn" lang="zh-CN" '+(prefs.trans?'':'hidden')+'>'+esc(scenes[i][4])+'</p><div class="row tenCn"><button id="groupTrans" aria-controls="groupCn"></button><button id="tenExample">听例句</button>'+sentenceSpeed()+'</div><div class="row"><button id="groupBack" '+(!a.cursor?'disabled':'')+'>上一词</button><button class="main" id="groupAdvance">'+(a.cursor+1===a.ids.length?'认识，开始选词':'认识，下一词')+'</button></div>');
    studyIndex=i;translate(prefs.trans);$('groupTrans').onclick=()=>setExampleTranslation(!prefs.trans)
-   bindSound(i,true,$('tenExample'));$('tenExample').onclick=e=>play(e.currentTarget,clip(i,true),'sentence');
+   bindSound(i,true,$('tenExample'));
+   if($('groupNativeWord'))$('groupNativeWord').onclick=e=>play(e.currentTarget,clip(i,false,true),'word');
+   $('tenExample').onclick=e=>play(e.currentTarget,clip(i,true),'sentence');
    async function move(delta){
     if(a!==data.active||!sameSave()||a.cursor+delta<0)return
     const cursor=a.cursor+delta
@@ -233,13 +247,14 @@ globalThis.N5Groups=(()=>{
   }
   const phase=a.phase,i=a.queue[0],[w,k,z,alt]=bank[i],hear=phase==='dictation';
   // Notebook practice never consumes a word or schedules a review in a live group.
-  async function gradeAttempt(ok,val){
+  async function gradeAttempt(ok,val,hint){
    if(dlg.hidden||!retryOnly&&(a!==data.active||a.phase!==phase||a.queue[0]!==i||!sameSave()))return
    const grade=await write(tx=>{
-    const report=N5Notebook.stage(tx,i,phase,ok,val,phase==='spelling')
-    if(retryOnly)return {report}
+    const exposed=hint?.(tx)===true
+    const report=N5Notebook.stage(tx,i,phase,ok,val,phase==='spelling'||exposed)
+    if(retryOnly)return {report,exposed}
     const next=scored(a,ok)
-    return next.phase==='ready'?{...finalize(tx,next),report}:{group:{...data,active:next},report}
+    return next.phase==='ready'?{...finalize(tx,next),report,exposed}:{group:{...data,active:next},report,exposed}
    })
    if(!grade)return
    if(retryOnly&&ok){window.BiyoriResume?.clear(token,meta);syncNotebookSpelling(i,phase,val)}
@@ -270,14 +285,28 @@ globalThis.N5Groups=(()=>{
    if(prefs.autoWord)b.onclick();
   }
   const el=$('groupInput');shown=el;
-  const drop=window.BiyoriResume?.bind(el,token,meta,[a.pick,a.ids,phase,i,a.queue.length,retryOnly],100);
+  const resume=window.BiyoriResume,identity=draftIdentity(a,phase,i,retryOnly);
+  let shelfHint=false;
+  const helped=tx=>!retryOnly&&(shelfHint||resume?.isDraftAssisted?.(token,identity,tx?.read)===true);
+  const drop=resume?.bind(el,token,meta,identity,100,retryOnly?undefined:{
+   onRestore:hint=>{
+    if(!hint)return
+    shelfHint=true
+    if(shown===el&&el.isConnected)$('groupFeedback').textContent='已查看词卡，这次答对按提示练习。'
+   },
+   isAssisted:()=>helped()
+  });
+  discardDraft=drop;
   async function answer(forgot=false,auto=false){
    if(shown!==el||el.readOnly||Spelling.busy(el))return;
    const val=el.value,fb=$('groupFeedback');
    if(hear&&!heard){fb.textContent='还没播完读音，不记错。请播放后再作答。';return}
    if(!forgot&&!Spelling.kana(val)){fb.textContent='请先输入答案。';return}
    const ok=!forgot&&n5Accepts(w,val,k,hear?null:alt);
-   const result=await gradeAttempt(ok,forgot?'':val)
+   if(!forgot&&!ok&&Spelling.promptWordFormat(el,fb,input=>n5Accepts(w,input,k,hear?null:alt)))return
+   if(!hear&&!forgot&&!ok&&Spelling.promptN5NearWord(bank[i],el,fb)){shelfHint=true;drop?.refresh?.();return}
+   if(hear&&!forgot&&!ok&&Spelling.promptHomophone('N5:'+i,bank[i],el,fb))return
+   const result=await gradeAttempt(ok,forgot?'':val,helped)
    if(!result)return
    drop?.()
    if(shown!==el||!el.isConnected)return
@@ -288,7 +317,7 @@ globalThis.N5Groups=(()=>{
    stop();el.readOnly=true;el.className=ok?'ok':'wrong';$('groupCheck').hidden=$('groupForget').hidden=true;
    fb.className=ok?'ok':'wrong';
    const typed=Spelling.kana(val),detail=!ok&&!forgot&&/^[ぁ-ゖ一-龯々ー]+$/.test(typed)?errorHint(typed,/[一-龯々]/.test(typed)?w:Spelling.kana(k)):'';
-   fb.innerHTML=Ten.feedback(ok,ok?'通过':retryOnly?'还没答对，可以再试一次。':'已记入错题本，稍后再考这词。')+detail+'<p lang="ja">'+esc(w)+'（'+esc(k+(alt?(hear?'；另读 '+alt+'，本题按录音判定':' / '+alt):''))+'） · '+esc(z)+'</p><div class="row"><button id="groupReplay">听单词</button><button id="groupReplayScene">听完整例句</button><button class="main" id="groupAfter">'+(retryOnly?retryLabel(ok):result.finished?'查看结果':next!==phase?'开始'+Ten.names[next]:'下一题')+'</button></div>';
+   fb.innerHTML=Ten.feedback(ok,ok?(result.exposed?'提示后答对':'通过'):retryOnly?'还没答对，可以再试一次。':'已记入错题本，稍后再考这词。')+detail+'<p lang="ja">'+esc(w)+'（'+esc(k+(alt?(hear?'；另读 '+alt+'，本题按录音判定':' / '+alt):''))+'） · '+esc(z)+'</p><div class="row"><button id="groupReplay">听单词</button><button id="groupReplayScene">听完整例句</button><button class="main" id="groupAfter">'+(retryOnly?retryLabel(ok):result.finished?'查看结果':next!==phase?'开始'+Ten.names[next]:'下一题')+'</button></div>';
    $('groupReplay').onclick=e=>play(e.currentTarget,clip(i))
    $('groupReplayScene').onclick=e=>play(e.currentTarget,clip(i,true),'sentence')
    $('groupAfter').onclick=retryOnly?retryNext(ok):()=>{if(result.finished)finishScreen(result.finished);else show();if(shown)shown.focus({preventScroll:true})};$('groupAfter').focus({preventScroll:true});
@@ -301,7 +330,7 @@ globalThis.N5Groups=(()=>{
  }
  $('learnGroup').onclick=setup;
  $('openN5Notebook').onclick=()=>{stop();globalThis.N5Notebook.open()};
- function close(){shown=null;stop();showGroup(false);$('learnGroup').focus({preventScroll:true})}
+ function close(){shown=null;stop();showGroup(false);$('learnGroup').focus({preventScroll:true});watchShelfAnswer()}
  $('closeGroup').onclick=()=>{
   close();
   if(word(id))window.BiyoriResume?.mark('n5-card',{id});
@@ -314,5 +343,5 @@ globalThis.N5Groups=(()=>{
   const pos=window.BiyoriResume.current('n5-retry');
   if(pos&&globalThis.N5Notebook?.snapshot()?.[pos.id]?.[pos.phase]?.correctedAt===null)retry(pos.id,pos.phase);
  }
- return {snapshot:()=>JSON.parse(JSON.stringify(data)),validate,stageRestore,acceptRestore,canStart,recognize,retry,close,syncStudy};
+ return {snapshot:()=>JSON.parse(JSON.stringify(data)),validate,stageRestore,acceptRestore,canStart,recognize,retry,close,syncStudy,exposeShelf};
 })();

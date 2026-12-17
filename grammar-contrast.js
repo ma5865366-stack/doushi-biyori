@@ -338,7 +338,7 @@
   "N2-10-10":[2522954515,2793406953,3634354582,2329255393,1360444405,1893168345,703727318,4201805789,2386231864,3817955727,3178631722],
   "N2-10-14":[109900287,2048007575,3990042527,2017943055,1191804730,2092254070,935220484,3976114946,268720882,1319155468,1293142453],
   "N2-11-01":[214615639,4113886214,2623965334,1286254803,1761194546,2185213188,3627825613,2224114644,67192325,664376416,15509553],
-  "N2-11-02":[1976931755,1357060537,3531939101,386120631,3593405761,2015449974,822429497,3139230253,2724657370,2213190860,4242603774],
+  "N2-11-02":[1976931755,1357060537,3531939101,386120631,3593405761,2015449974,822429497,2821362446,2724657370,2213190860,4242603774],
   "N2-11-03":[1703006026,1549718412,3477756577,1596100587,317905925,1919028905,810879399,3039061216,2532874857,2626427534,2150475231],
   "N2-11-04":[930164737,3453141286,3777047796,2514612478,1813225759,2001522904,1563107819,4099785498,3553196510,819282419,2859555993],
   "N2-11-05":[2460502498,1422636135,1482888565,1583677067,3063134037,2937781447,3008484179,1045765650,4190868143,1674561906,3470196247],
@@ -495,7 +495,7 @@
   "oIV":[2410800251,970688811,2903810887,2194783800,95406668,914216965,3004831376,4207316756,3408438757,3978438608],
   "oKR":[2122187822,2232362215,789620303,4182600860,2255045674,3676202256,3483076375,352842553,4000540555,900103688],
   "oSV":[3635500843,502964352,2951079874,175129609,4132930521,3995713583,2054493203,2969460819,2719099237,1465573750],
-  "rGV":[1984984591,670112668,1995168192,1062082569,267532007,930801763,242339955,313255687,3391050676,2170365884],
+  "rGV":[1984984591,670112668,1995168192,1062082569,267532007,930801763,242339955,603364159,3391050676,2170365884],
   "rIV":[1738416981,570757116,3912019683,219418914,2574106596,164949452,321664624,937466646,2049660910,1278898571],
   "rKR":[838519263,1810251279,3598915556,1762617425,403094733,4140989337,2463278483,3019076063,3571502559,3655265401],
   "rSV":[2463184072,2454148707,1489796497,1758103710,888553563,3562952099,596329971,3003014258,1003004053,4018782659],
@@ -590,8 +590,20 @@
  };
  function choose(answer,choices,title,seed){
    const C=root.BiyoriGrammarContext;
-   if(!C?.shuffle||!answer||!choices.includes(answer)||new Set(choices.map(C.clean)).size!==4)return null;
-   return {kind:'translate',title,answer,choices:C.shuffle(choices.slice(),seed)};
+   if(!C?.clean||!answer||!choices.includes(answer)||new Set(choices.map(C.clean)).size!==4)return null;
+   // Deterministic per question without the low-bit bias of the shared LCG.
+   let state=2166136261;
+   for(const ch of String(seed))state=Math.imul(state^ch.codePointAt(0),16777619)>>>0;
+   const ordered=choices.slice();
+   for(let i=ordered.length-1;i>0;i--){
+     state=(state+0x6d2b79f5)>>>0;
+     let x=state;
+     x=Math.imul(x^(x>>>15),x|1);
+     x^=x+Math.imul(x^(x>>>7),x|61);
+     const j=Math.floor(((x^(x>>>14))>>>0)*(i+1)/4294967296);
+     [ordered[i],ordered[j]]=[ordered[j],ordered[i]];
+   }
+   return {kind:'translate',title,answer,choices:ordered};
  }
  // In these two reviewed わけだ contexts the speaker derives a conclusion,
  // rather than discovering why something already observed happened.
@@ -605,6 +617,14 @@
    const order=c.key+'/contrast/'+seed;
    const exact=Object.hasOwn(full,id)&&full[id].find(([ja,zh])=>ja===c.ja&&zh===c.zh);
    if(exact)return choose(c.zh,exact.slice(1),'这句话是什么意思？',order);
+   const bank=/^N3-/.test(id)?root.BiyoriContrastN3Extra:/^N2-/.test(id)?root.BiyoriContrastN2Extra:null;
+   const extra=bank&&Object.hasOwn(bank,c.key)?bank[c.key]:null;
+   if(extra&&extra.ja===c.ja&&extra.zh===c.zh&&extra.target===c.answer&&
+      typeof extra.title==='string'&&extra.title.length>0&&extra.title.length<=100&&
+      Array.isArray(extra.choices)&&extra.choices.length===4&&extra.choices.every(x=>typeof x==='string'&&x.trim()&&x.length<=220)){
+     const chosen=choose(extra.answer,extra.choices,extra.title,order);
+     if(chosen)return chosen;
+   }
    if(!approved(id,c))return null;
    const row=meanings.get(id);
    const contextual=Object.hasOwn(localMeanings,c.key)?localMeanings[c.key]:null;

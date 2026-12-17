@@ -54,12 +54,31 @@ function newSession(key=state.pack){
 function progress(n,total){return '<div class="pro"><div class="track"><i style="width:'+100*n/total+'%"></i></div><span class="count"><b>'+n+'</b> / '+total+'</span></div>'}
 const star=(i,cl='fav')=>btn('star',icon('star'),cl+(state.stars.includes(i)?' starred':''),i,state.stars.includes(i)?'取消收藏':'收藏动词')
 const exampleJapanese=o=>o.ex.split('/').map(s=>(s[0]==='*'?'<span class="blue">':'')+(state.ruby?jp(s):plain(s))+(s[0]==='*'?'</span>':'')).join('')
-const example=o=>'<div><div class="caption">'+icon('bubble')+'例句 · 日语朗读</div><div class="sentence" lang="ja"><span>'+exampleJapanese(o)+'</span>'+audio(plain(o.ex),'例句')+'</div><p class="trans">'+o.zh+'</p>'+btn('studio','分段精读 · 听写','studyEntry',o.i)+'</div>'
+const example=o=>'<div><div class="caption">'+icon('bubble')+'例句 · 日语朗读</div>'+btn('studio','分段精读 · 听写','studyEntry',o.i)+'<div class="sentence" lang="ja"><span>'+exampleJapanese(o)+'</span>'+audio(plain(o.ex),'例句')+'</div><p class="trans">'+o.zh+'</p></div>'
 const chips=o=>'<div class="chips"><span class="chip">N'+o.level+'</span><span class="chip">'+classNames[o.c]+'</span><span class="chip">'+o.v+'</span><span class="chip">'+(useHuman(o.w)?'真人录音':'Kokoro 合成录音')+'</span></div>'
 const titleword=o=>'<div lang="ja"><div class="kana">'+o.k+'</div><div class="meaning '+(o.w.length>4?'long extra':o.w.length===4?'long':'')+'"><strong>'+o.w+'</strong>'+audio(o.w)+'</div></div>'
 function empty(h,p,b){return '<section class="panel empty"><img src="logo.svg" alt=""><h2>'+h+'</h2><p class="muted">'+p+'</p>'+b+'</section>'}
 function deskContext(){return {session:state.session,quiz:state.quiz,pack:packs[state.pack]||'动词练习',modes}}
-function learn(){
+const spellDay=()=>new Date().toLocaleDateString('sv-SE')
+const spellAid=b=>b.audioAid===true||b.cardAid===true
+function validConsults(x){
+ return !!x&&/^\d{4}-\d{2}-\d{2}$/.test(x.day)&&Array.isArray(x.ids)&&x.ids.length<=words.length&&
+  x.ids.every(i=>Number.isInteger(i)&&i>=0&&i<words.length)
+}
+const consultedToday=()=>validConsults(state.spellConsults)&&state.spellConsults.day===spellDay()?state.spellConsults.ids:[]
+function sawSpellingAnswer(id){
+ const b=state.quiz,q=b?.items[b.idx]
+ if(q?.mode!==4||q.id!==id||b.answer)return false
+ // Only seeing the answer after this question has opened is a hint. Carry
+ // that exposure across switching views (or restarting the same word today).
+ const ids=consultedToday(),changed=b.cardAid!==true||!ids.includes(id)
+ if(changed){
+  b.cardAid=true
+  state.spellConsults={day:spellDay(),ids:ids.includes(id)?ids:[...ids,id]}
+ }
+ return changed
+}
+function learn(consult=false){
  if(!state.session&&!newSession())newSession('mix')
  let s=state.session,o=words[s.list[s.idx]]
  const cover=BiyoriHome.render(deskContext())
@@ -68,18 +87,19 @@ function learn(){
  let rest=s.list.filter(i=>s.answers[i]!==1)
  main.innerHTML=top+empty('本组认读完成','自评认识 '+(s.list.length-rest.length)+' 个动词，待复习 '+rest.length+' 个。', '<div class="flex" style="justify-content:center">'+(rest.length?btn('retry','复习这 '+rest.length+' 个','btn'):'')+btn('practiceHere','本组练习','btn')+btn('spellHere','开始本组拼写','primary')+btn('nextPack','学习下一组','btn')+'<a class="btn deskReport" href="learning-center.html">今日小结</a>'+'</div>');return}
  main.innerHTML=top+'<article class="card"><div class="scene">'+chips(o)+star(o.i)+titleword(o)+'<div class="gloss">'+o.m+'</div></div><div class="example">'+example(o)+'<div class="tools">'+btn('spellOne',icon('pen')+'拼写','expander',o.i)+btn('forms',icon('swap')+'动词变形'+icon('down'),'expander',o.i)+'</div>'+'</div></article><div class="actions">'+btn('prev',icon('left')+'<span>上一个</span>','ghost','','上一个')+btn('rate',icon('repeat')+'再学一次','secondary',0)+btn('rate',icon('check')+'记住了','primary',1)+btn('next','<span>下一个</span>'+icon('right'),'ghost','','下一个')+'</div><div class="hints"><span><kbd>空格</kbd>朗读</span><span><kbd>1</kbd>再学一次</span><span><kbd>2</kbd>记住了</span><span><kbd>←</kbd><kbd>→</kbd>切换</span></div>'
+ if(consult)sawSpellingAnswer(o.i)
  $('.scene').style.setProperty('--wash',drawVerb(o.i).match(/<rect x="-2"[^>]*fill="(#[0-9a-f]+)"/i)?.[1]||'#b7e2ff')
  $('.scene').style.setProperty('--picture','url("'+picture(o.i)+'")')
  $('[data-a="prev"]').disabled=!s.idx
  armReading(o.w)
 }
-function render(){stopReading();main.dataset.page=String(page);header();[learn,practice,library,errors][page]();return save()}
-function go(i){stopReading();closeBox();page=i;render();scrollTo(0,0)}
+function render(consult=false){stopReading();main.dataset.page=String(page);header();[learn,practice,library,errors][page](consult);return save()}
+function go(i,consult=true){stopReading();closeBox();page=i;render(consult);scrollTo(0,0)}
 function goStudy(){BiyoriHome.remember('verbs');go(0);BiyoriHome.focusStudy()}
 function modal(t,body,type){
  modalType=type;document.body.append($('#toast'));dialog.innerHTML='<div class="row dialogtop"><h2 id="modalTitle">'+t+'</h2>'+btn('close',icon('cross'),'close','','关闭')+'</div><div class="modal">'+body+'</div>'
  if(!dialog.open)dialog.showModal();dialog.scrollTop=0
- if(type==='settings')armReading('食べる')
+ if(type==='settings'){spellingAudio=null;armReading('食べる')}
 }
 function closeBox(){
  if(!dialog.open)return
@@ -99,6 +119,7 @@ dialog.addEventListener('cancel',e=>{e.preventDefault();closeBox()})
 dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeBox()}})
 function showPacks(){modal('选择学习词组','<a class="nycourse" href="newyear.html?v=16" data-desk="season"><b>正月</b><span>4 组 · 40 项</span></a><p class="sub spacer">每组最多 10 个。切换词组后保留已学记录，重新安排本组。</p>'+['mix',5,4,3,'again','star'].map(k=>{let a=pool(k);return btn('pack','<span>'+packs[k]+'<span class="sub">'+(k==='mix'?'从 N5 到 N3，优先学习新词':k==='star'||k==='again'?'共 '+a.length+' 个动词':'已记住 '+a.filter(o=>state.known.includes(o.i)).length+' / '+a.length)+'</span></span>'+(k==state.pack?icon('check'):icon('right')),'pick '+(k==state.pack?'blue':''),k)}).join('')+'<p class="sub spacer">N5～N3 为建议学习阶段。可在词库浏览全部 100 个动词。</p>','packs')}
 function showRules(i,active=1,detail=false){
+ if(sawSpellingAnswer(i))save()
  modalId=i;let o=words[i],a=forms(o),k=forms(o,true),all=allowed(o)
  const details=detail?'<div class="illustrated"><img alt="'+o.m+'" src="'+picture(i)+'"></div><div class="spacer">'+chips(o)+'</div><div class="row"><strong>'+o.k+'　'+o.m+'</strong>'+audio(o.w)+star(i,'icon')+'</div>'+example(o):''
  modal(o.w+' · '+(detail?'词条':'动词变形'),details+'<div class="tabs">'+all.map(j=>opt('rule',j,formNames[j],active===j)).join('')+'</div><div class="rule"><div class="row">'+formNames[active]+' · '+uses[active]+'</div><strong lang="ja">'+o.w+'　→　'+highlight(o,a[active])+'</strong><div class="blue" lang="ja">'+k[active]+' '+audio(a[active])+'</div>'+rule(o,active)+'</div><h3>常用变形 · 日语朗读</h3>'+all.map(j=>'<div class="line">'+btn('rule',formNames[j],j===active?'blue':'',j)+'<div lang="ja"><strong>'+a[j]+'</strong><div class="sub">'+k[j]+'</div></div>'+audio(a[j])+'</div>').join('')+'<p class="sub spacer">按词义选取常用形式，点击名称查看变形过程。</p>',detail?'detail':'forms')
@@ -120,13 +141,16 @@ function clearPlaying(){
 }
 const verbAudioPlayer=makeRecordingPlayer(player,(event,label)=>{
  dock.querySelector('span').textContent=(useHuman(activeWord)?'真人录音':'Kokoro 合成录音')+' · '+label
- if(event==='done'&&label.includes('已播完')&&spellingAudio){
+ // Even a partial first repetition reveals the spelling. Loading, blocked
+ // playback and unrelated audio must not affect this prompt.
+ if(event==='playing'&&spellingAudio){
   const {quiz,item}=spellingAudio
-  if(page===1&&!dialog.open&&quiz===state.quiz&&quiz.items[quiz.idx]===item&&!quiz.answer){
+  if(page===1&&quiz===state.quiz&&quiz.items[quiz.idx]===item&&!quiz.answer&&!quiz.audioAid){
    quiz.audioAid=true;save()
+   if($('#spellHintStatus'))$('#spellHintStatus').textContent='已听提示，本题不计独立答对。'
   }
  }
- if(event==='done'||event==='error')clearPlaying()
+ if(event==='done'||event==='error'||event==='incomplete')clearPlaying()
  if(event==='error'){player.hidden=false;toast('未能播放，请点播放器上的 ▶ 再试。')}
 })
 function stopReading(){
@@ -157,11 +181,16 @@ function speak(text,el,swap=false){
  verbAudioPlayer.play(state.repeats,swap)
 }
 window.addEventListener('pagehide',stopReading)
-function library(){main.innerHTML='<div class="head"><h1>动词词库</h1><a href="n5.html" data-desk="n5" class="nycourse">N5 词汇</a><a href="bunpo.html#four" data-desk="n4" class="nycourse">N4 词汇</a><a href="advanced.html?level=n3" data-desk="n3" class="nycourse">N3 词汇</a><a href="advanced.html?level=n2" data-desk="n2" class="nycourse">N2 词汇</a><a href="grammar-n32.html#n3" data-desk="grammar3" class="nycourse">N3 语法</a><a href="grammar-n32.html#n2" data-desk="grammar2" class="nycourse">N2 语法</a><span class="muted">已记住 '+state.known.length+' / 100</span></div><input type="search" placeholder="搜索日语、假名或中文" id="search" aria-label="搜索动词" value="'+clean(search)+'"><div class="tabs">'+['all','5','4','3','star','again','known'].map((k,i)=>opt('scope',k,['全部','N5','N4','N3','收藏','待复习','已记住'][i],scope===k)).join('')+'</div><div class="tabs">'+['全部类型',...classNames.slice(1),'自动词','他动词'].map((t,i)=>opt('group',i,t,group===i)).join('')+'</div><div id="list"></div>';list()}
+function library(consult=false){main.innerHTML='<div class="head"><h1>动词词库</h1><a href="n5.html" data-desk="n5" class="nycourse">N5 词汇</a><a href="bunpo.html#four" data-desk="n4" class="nycourse">N4 词汇</a><a href="advanced.html?level=n3" data-desk="n3" class="nycourse">N3 词汇</a><a href="advanced.html?level=n2" data-desk="n2" class="nycourse">N2 词汇</a><a href="grammar-n32.html#n3" data-desk="grammar3" class="nycourse">N3 语法</a><a href="grammar-n32.html#n2" data-desk="grammar2" class="nycourse">N2 语法</a><span class="muted">已记住 '+state.known.length+' / 100</span></div><input type="search" placeholder="搜索日语、假名或中文" id="search" aria-label="搜索动词" value="'+clean(search)+'"><div class="tabs">'+['all','5','4','3','star','again','known'].map((k,i)=>opt('scope',k,['全部','N5','N4','N3','收藏','待复习','已记住'][i],scope===k)).join('')+'</div><div class="tabs">'+['全部类型',...classNames.slice(1),'自动词','他动词'].map((t,i)=>opt('group',i,t,group===i)).join('')+'</div><div id="list"></div>';list(consult)}
 const normalize=s=>s.trim().normalize('NFKC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt()-96)).replace(/[。\s]/g,'')
-function list(){
+function list(consult=false){
  let arr=pool(scope).filter(o=>(!group||o.c===group||(group>=4&&[group===4?'自动词':'他动词','自他两用'].includes(o.v)))&&normalize(o.w+o.k+o.m).includes(normalize(search)))
  if(search.trim())arr.sort((a,b)=>Number(b.k===normalize(search)||b.w===search)-Number(a.k===normalize(search)||a.w===search))
+ // The generic library contains almost every answer. Only an exact search
+ // for the active word, not opening the index or browsing unrelated rows,
+ // is a deliberate consultation.
+ const sought=normalize(search),hit=consult&&sought?arr.find(o=>[o.w,o.k,o.m].map(normalize).includes(sought)):null
+ if(hit&&sawSpellingAnswer(hit.i))save()
  $('#list').innerHTML='<p class="sub">'+arr.length+' 个动词</p>'+(arr.length?'<section class="panel library">'+arr.map(o=>'<div class="line">'+btn('detail','<strong lang="ja">'+o.w+'</strong><span class="muted" lang="ja">'+o.k+'</span><span>'+o.m+'</span>','',o.i)+'<span class="tag">N'+o.level+' · '+classNames[o.c]+'</span>'+audio(o.w)+star(o.i,'icon')+'</div>').join('')+'</section>':empty('这里还没有动词','试试更换关键词或筛选条件。',btn('clear','查看全部','primary')))
 }
 function spellingPanel(o,b,done){
@@ -170,6 +199,7 @@ function spellingPanel(o,b,done){
   const typed=normalize(b.answer.val),target=/[一-龯々]/.test(typed)?o.w:o.k
   return markup+'<div class="spelled" lang="ja">'+[...typed].map((k,i)=>'<span class="'+(b.answer.ok||k===target[i]?'good':'bad')+'">'+clean(k)+'</span>').join('')+'</div>'
  }
+ markup+='<div id="spellHintStatus" role="status" class="sub">'+(b.cardAid?'已查看词卡，本题不计独立答对。':b.audioAid?'已听提示，本题不计独立答对。':'')+'</div>'
  const miss=b.singleMiss&&normalize(b.draft||'')===normalize(b.singleMiss)
  return markup+'<form id="typed" class="spellform"><div class="row"><input type="text" lang="ja" id="answer" aria-label="拼写答案" value="'+clean(b.draft||'')+'" aria-describedby="missLive"'+(miss?' aria-invalid="true"':'')+' spellcheck="false" autocapitalize="off" autocomplete="off" inputmode="text" enterkeyhint="done" autocorrect="off" placeholder="输入日语汉字或假名"></div><div id="missLive" role="status" style="color:#c33">'+(miss?retryMessage(o,b.singleMiss):'')+'</div><button type="submit" class="primary full">检查拼写</button></form>'
 }
@@ -213,6 +243,8 @@ function validMistakeHistory(d,checkQuestion){
  if(!d.mistakes.every(q=>q.missAt===undefined||clock(q.missAt)))return false
  const ledger=d.resolvedMistakes
  return (d.quiz?.audioAid===undefined||typeof d.quiz.audioAid==='boolean')&&
+  (d.quiz?.cardAid===undefined||typeof d.quiz.cardAid==='boolean')&&
+  (d.spellConsults===undefined||validConsults(d.spellConsults))&&
   (d.quiz?.assisted===undefined||Number.isInteger(d.quiz.assisted)&&d.quiz.assisted>=0&&d.quiz.assisted<=d.quiz.items.length)&&
   (ledger===undefined||ledger&&typeof ledger==='object'&&!Array.isArray(ledger)&&Object.keys(ledger).length<=1500&&Object.entries(ledger).every(([k,v])=>{
    const [id,mode,f]=k.split('_').map(Number),q={id,mode,f}
@@ -232,8 +264,9 @@ function upgradeQuiz(s){
  }
 }
 function prepare(){
- let b=state.quiz,q=b.items[b.idx];b.answer=null;b.picked=[];b.draft="";delete b.singleMiss;delete b.audioAid
+ let b=state.quiz,q=b.items[b.idx];b.answer=null;b.picked=[];b.draft="";delete b.singleMiss;delete b.audioAid;delete b.cardAid
  if(!q)return
+ if(q.mode===4&&consultedToday().includes(q.id))b.cardAid=true
  const o=words[q.id]
 
  if(q.mode===0)b.choices=shuffle([q.id,...shuffle(words.filter(x=>x.k!==o.k&&x.m.split('，')[0]!==o.m.split('，')[0])).slice(0,3).map(x=>x.i)])
@@ -266,7 +299,7 @@ function feedback(q,ok){
  let o=words[q.id],m=q.mode
  let line=m===1?forms(o)[q.f]+'（'+forms(o,true)[q.f]+'）':m===2?jp(o.ex):o.w+'（'+o.k+'） · '+(m===0||m===4?o.m:classNames[o.c])
  let note=m===4?(ok?jp(o.ex)+' '+o.zh:firstDifference(o,state.quiz.answer.val)):m===1?rule(o,q.f):m===3?(o.c===1?(o.k.endsWith('る')?'虽然以「る」结尾，它仍是五段动词。':'词尾在不同假名段间变化。'):'')+'ます形是「'+forms(o)[0]+'」，て形是「'+forms(o)[1]+'」。':m===2?'参考语序以谓语「'+plain(o.ex.split('*')[1]).replace('。','')+'」收尾。'+(ok?'':'其他语序也可能成立，本题按词卡原句核对。'):jp(o.ex)+' '+o.zh
- return '<div class="feedback '+(ok?'good':'bad')+'"><strong>'+(ok?(m===4?Spelling.badge(spellCorrection(state.quiz,q)?'订正正确':state.quiz.audioAid?'提示后答对':'拼写通过'):'回答正确'):m===2?'和原句语序不同':'再看一下正确答案')+'</strong><p lang="ja">'+line+' '+audio(m===1?forms(o)[q.f]:m===2?plain(o.ex):o.w)+'</p><p>'+note+((m===0||(m===4&&ok))?audio(plain(o.ex),'例句'):'')+'</p>'+btn('detail','查看词条与变形','link',o.i)+'</div>'
+ return '<div class="feedback '+(ok?'good':'bad')+'"><strong>'+(ok?(m===4?Spelling.badge(spellCorrection(state.quiz,q)?'订正正确':spellAid(state.quiz)?'提示后答对':'拼写通过'):'回答正确'):m===2?'和原句语序不同':'再看一下正确答案')+'</strong><p lang="ja">'+line+' '+audio(m===1?forms(o)[q.f]:m===2?plain(o.ex):o.w)+'</p><p>'+note+((m===0||(m===4&&ok))?audio(plain(o.ex),'例句'):'')+'</p>'+btn('detail','查看词条与变形','link',o.i)+'</div>'
 }
 // The local daily report only receives an item ID and grading flags.
 function verbEvidence(q,result,assisted=false,retry=false){
@@ -291,8 +324,8 @@ function check(val){
   if(changed)mark()
   if(!b.wrong.some(x=>key(x)===key(q)))b.wrong.push(q)
   if(changed)putMistake(q)
-  const retry=!!b.retry
-  b.singleMiss=val;b.draft=val;save().then(saved=>{if(saved&&changed)verbEvidence(q,'incorrect',false,retry)})
+  const retry=!!b.retry,aid=spellAid(b)
+  b.singleMiss=val;b.draft=val;save().then(saved=>{if(saved&&changed)verbEvidence(q,'incorrect',aid,retry)})
   stopReading()
   const input=$('#answer')
   if(input){
@@ -312,7 +345,7 @@ function check(val){
  if(b.picked.length!==b.order.length)return toast('还有词块没有用完')
  let chunks=ordered(o).map(x=>x.replace(/[。、？]/g,''))
  ok=b.picked.map(i=>chunks[i]).join('')===chunks.join('')}
- const corrected=spellCorrection(b,q),aid=q.mode===4&&b.audioAid===true,retry=!!b.retry
+ const corrected=spellCorrection(b,q),aid=q.mode===4&&spellAid(b),retry=!!b.retry
  stopReading();b.answer={val,ok};mark()
  if(ok){
   // A played answer or the current prompt's revealed correction is not an
@@ -335,7 +368,7 @@ function move(d,rate){
  }
  if(s.idx+d>=s.list.length)s.done=true
  else s.idx=Math.max(0,s.idx+d)
- render().then(saved=>{if(saved&&rate!==undefined)verbEvidence({id},'read')})
+ render(true).then(saved=>{if(saved&&rate!==undefined)verbEvidence({id},'read')})
  if(s.done)BiyoriHome.focusStudy()
  if(state.auto&&!s.done)speak(words[s.list[s.idx]].w,$('.meaning .audio'))
 }
@@ -346,7 +379,7 @@ function action(a,v,el){
  case 'deskStudy':window.BiyoriResume?.mark('verb-card');return BiyoriHome.focusStudy()
  case 'bunpo':BiyoriHome.remember('grammar');location.href='bunpo.html#map';return
  case 'nav':if(n===1&&b&&b.idx===b.items.length)state.quiz=null;return go(n)
- case 'studio':return openStudio(n,words[n],state.rate)
+ case 'studio':if(sawSpellingAnswer(n))save();return openStudio(n,words[n],state.rate)
  case 'swapAudio':if(activeWord)return speak(activeWord,null,true);return
  case 'speak':return speak(v,el)
  case 'settings':return settings()
@@ -385,7 +418,7 @@ function action(a,v,el){
  case 'export':{
  let url=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download='动词日和-'+day()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);break}
  case 'import':$('#upload').click();break
- case 'accept':if(pending&&progressStore.canWrite()){state=pending;upgradeQuiz(state);delete state.voice;pending=null;save().then(saved=>{if(saved)toast('已导入学习记录')});go(0)}break
+ case 'accept':if(pending&&progressStore.canWrite()){state=pending;upgradeQuiz(state);delete state.voice;pending=null;save().then(saved=>{if(saved)toast('已导入学习记录')});go(0,false)}break
  }
 }
 let pending
@@ -398,7 +431,7 @@ $('#upload').onchange=async e=>{
  let file=e.target.files[0];if(!file)return;e.target.value=''
  try{if(file.size>1000000)throw Error();let d=JSON.parse(await file.text());if(!valid(d))throw Error();pending=d;modal('导入学习记录？','<p class="spacer">备份中有 '+d.known.length+' 个已记住的动词。导入会替换此浏览器中的现有进度。</p><div class="flex">'+btn('close','取消','btn')+btn('accept','确认导入','primary')+'</div>','confirm')}catch{toast('无法读取，请选择由动词日和导出的 JSON 文件。')}
 }
-document.addEventListener('input',e=>{if(e.target.id==='answer'&&[1,4].includes(state.quiz?.items[state.quiz.idx]?.mode)){state.quiz.draft=e.target.value;window.BiyoriResume?.mark('verb-quiz');if($('#missLive'))$('#missLive').textContent='';e.target.removeAttribute('aria-invalid');save()}if(e.target.id==='search'){search=e.target.value;list()}})
+document.addEventListener('input',e=>{if(e.target.id==='answer'&&[1,4].includes(state.quiz?.items[state.quiz.idx]?.mode)){state.quiz.draft=e.target.value;window.BiyoriResume?.mark('verb-quiz');if($('#missLive'))$('#missLive').textContent='';e.target.removeAttribute('aria-invalid');save()}if(e.target.id==='search'){search=e.target.value;list(true)}})
 document.addEventListener('change',e=>{let x=e.target;if(x.id==='voiceChoice'){stopReading();setAI(+x.value);armReading('食べる');return}if(x.id==='speed'||x.id==='repeats'){stopReading();state[x.id==='speed'?'rate':'repeats']=+x.value;}else if(['auto','ruby'].includes(x.id))state[x.id]=x.checked;else return;save();if(dialog.open&&modalType==='settings')armReading('食べる');else if(page===0)learn()})
 document.addEventListener('click',e=>{let el=e.target.closest('[data-a]');if(el&&!el.disabled)action(el.dataset.a,el.dataset.v,el)})
 function submitSpelling(input,auto=false){
@@ -442,7 +475,7 @@ function refreshDesk(){
  if(page===0&&state.session)BiyoriHome.refresh(deskContext())
 }
 window.addEventListener('pageshow',e=>{if(e.persisted)refreshDesk()})
-window.addEventListener('storage',e=>{if(e.key===window.BiyoriResume?.key||e.key===BiyoriHome.key||e.key===null||e.key==='biyori.advanced.v1'||e.key==='biyori.n5.v1'||e.key==='biyori.n5.daily.v1'||e.key.startsWith('biyori.grammar.studio.v1.')||e.key.startsWith('biyori.evidence.v1.')||e.key.startsWith('biyori.grammar.upper.v1.')||e.key.startsWith('biyori.grammar.defer.v1.'))refreshDesk()})
+window.addEventListener('storage',e=>{if(e.key===window.BiyoriResume?.key||e.key===BiyoriHome.key||e.key===null||e.key==='biyori.advanced.v1'||e.key==='biyori.union.1'||e.key==='biyori.n5.v1'||e.key==='biyori.n5.daily.v1'||e.key.startsWith('biyori.grammar.studio.v1.')||e.key.startsWith('biyori.evidence.v1.')||e.key.startsWith('biyori.grammar.upper.v1.')||e.key.startsWith('biyori.grammar.defer.v1.'))refreshDesk()})
 upgradeQuiz(state)
 render()
 if(window.BiyoriResume?.requested('sentence')){
