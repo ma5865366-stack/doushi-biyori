@@ -34,7 +34,7 @@ const toggle=(arr,id,yes)=>{if(yes&&!arr.includes(id))arr.push(id);else if(!yes&
 function header(){
  let n=0,t=state.days[day()]?0:1;while(state.days[day(t+n)])n++
  const tab=(i,text,name)=>btn('nav',icon(name)+text,page===i?'active':'',i)
- $('nav').innerHTML=tab(0,'学习','book')+btn('bunpo',icon('library')+'语法')+tab(1,'练习','pen')+tab(2,'词库','stack')+tab(3,'错题本','errors')
+ $('nav').innerHTML=tab(0,'学习','book')+btn('bunpo',icon('library')+'语法')+tab(1,'练习','pen')+tab(2,'词库','stack')+tab(3,'动词错题本','errors')
  $('nav .active')?.setAttribute('aria-current','page')
  $('.utilities').innerHTML=(n?'<span class="counter" title="动词连续学习天数">连续 <b>'+n+'</b> 天</span>':'')+'<a href="learning-center.html" class="deskTasks">今日小结</a>'+btn('settings',icon('settings'),'','','学习设置')
 }
@@ -85,7 +85,10 @@ function learn(consult=false){
  let top=cover+'<div class="intro deskIntro" id="deskVerbs" tabindex="-1"><h2>动词卡</h2>'+progress(s.done?s.list.length:s.idx+1,s.list.length)+btn('packs',icon('stack')+(state.pack==='mix'?'切换词组':packs[state.pack])+icon('down'),'select')+'</div>'
  if(s.done){
  let rest=s.list.filter(i=>s.answers[i]!==1)
- main.innerHTML=top+empty('本组认读完成','自评认识 '+(s.list.length-rest.length)+' 个动词，待复习 '+rest.length+' 个。', '<div class="flex" style="justify-content:center">'+(rest.length?btn('retry','复习这 '+rest.length+' 个','btn'):'')+btn('practiceHere','本组练习','btn')+btn('spellHere','开始本组拼写','primary')+btn('nextPack','学习下一组','btn')+'<a class="btn deskReport" href="learning-center.html">今日小结</a>'+'</div>');return}
+ const again=rest.filter(i=>s.answers[i]===0).length,unrated=rest.length-again
+ const report='本轮自评：认识 '+(s.list.length-rest.length)+' 个，再学一次 '+again+' 个，未自评 '+unrated+' 个。'
+ const retryLabel=unrated?(again?'回看这 ':'补评这 '):'复习这 '
+ main.innerHTML=top+empty(unrated?'本组已浏览完':'本组认读完成',report, '<div class="flex" style="justify-content:center">'+(rest.length?btn('retry',retryLabel+rest.length+' 个','btn'):'')+btn('practiceHere','本组练习','btn')+btn('spellHere','开始本组拼写','primary')+btn('nextPack','继续认读','btn')+'<a class="btn deskReport" href="learning-center.html">今日小结</a>'+'</div>');return}
  main.innerHTML=top+'<article class="card"><div class="scene">'+chips(o)+star(o.i)+titleword(o)+'<div class="gloss">'+o.m+'</div></div><div class="example">'+example(o)+'<div class="tools">'+btn('spellOne',icon('pen')+'拼写','expander',o.i)+btn('forms',icon('swap')+'动词变形'+icon('down'),'expander',o.i)+'</div>'+'</div></article><div class="actions">'+btn('prev',icon('left')+'<span>上一个</span>','ghost','','上一个')+btn('rate',icon('repeat')+'再学一次','secondary',0)+btn('rate',icon('check')+'记住了','primary',1)+btn('next','<span>下一个</span>'+icon('right'),'ghost','','下一个')+'</div><div class="hints"><span><kbd>空格</kbd>朗读</span><span><kbd>1</kbd>再学一次</span><span><kbd>2</kbd>记住了</span><span><kbd>←</kbd><kbd>→</kbd>切换</span></div>'
  if(consult)sawSpellingAnswer(o.i)
  $('.scene').style.setProperty('--wash',drawVerb(o.i).match(/<rect x="-2"[^>]*fill="(#[0-9a-f]+)"/i)?.[1]||'#b7e2ff')
@@ -219,7 +222,7 @@ const descriptions=['看假名，选出中文意思','输入日语，独立完�
 function practice(){
  if(state.quiz)return quiz()
  let p=state.practice
- main.innerHTML='<div class="head"><h1>动词专项练习</h1>'+btn('nav',icon('errors')+'错题本 · '+state.mistakes.length,'select',3)+'</div><section class="panel"><a class="nycourse" href="listen.html#challenge" data-desk="listen"><b>进阶拼写</b><span>40 个新动词 · 可跳过熟词</span></a><h3>练习方式</h3><div class="grid">'+modes.map((m,i)=>btn('mode',icon(['book','swap','bubble','library','pen'][i])+'<span>'+m+'<span class="sub">'+descriptions[i]+'</span></span>','choice '+(p.mode===i?'on':''),i)).join('')+'</div><h3>练习范围</h3><div class="tabs">'+['5','4','3','mix','star','again','known'].map((k,i)=>opt('range',k,['N5','N4','N3','全部','我的收藏','待复习','已记住'][i],p.range===k)).join('')+'</div>'+(p.mode===1?'<h3>目标变形</h3><div class="tabs">'+opt('form','mix','混合',p.form==='mix')+formNames.map((f,i)=>opt('form',i,f,p.form==i)).join('')+'</div>':'')+'<h3>每组题数</h3><div class="tabs">'+[3,5,10].map(n=>opt('amount',n,n+' 题',p.amount===n)).join('')+'</div><p class="sub spacer">每次一题，答错自动收录。可用动词少于题数时，以实际数量为准。</p>'+btn('start','开始练习','primary full')+'</section>'
+ main.innerHTML='<div class="head"><h1>动词专项练习</h1>'+btn('nav',icon('errors')+'动词错题本 · '+state.mistakes.length,'select',3)+'</div><section class="panel"><a class="nycourse" href="listen.html#challenge" data-desk="listen"><b>进阶拼写</b><span>40 个新动词 · 可跳过熟词</span></a><h3>练习方式</h3><div class="grid">'+modes.map((m,i)=>btn('mode',icon(['book','swap','bubble','library','pen'][i])+'<span>'+m+'<span class="sub">'+descriptions[i]+'</span></span>','choice '+(p.mode===i?'on':''),i)).join('')+'</div><h3>练习范围</h3><div class="tabs">'+['5','4','3','mix','star','again','known'].map((k,i)=>opt('range',k,['N5','N4','N3','全部','我的收藏','待复习','已记住'][i],p.range===k)).join('')+'</div>'+(p.mode===1?'<h3>目标变形</h3><div class="tabs">'+opt('form','mix','混合',p.form==='mix')+formNames.map((f,i)=>opt('form',i,f,p.form==i)).join('')+'</div>':'')+'<h3>每组题数</h3><div class="tabs">'+[3,5,10].map(n=>opt('amount',n,n+' 题',p.amount===n)).join('')+'</div><p class="sub spacer">每次一题，答错自动收录。可用动词少于题数时，以实际数量为准。</p>'+btn('start','开始练习','primary full')+'</section>'
 }
 const key=q=>[q.id,q.mode,q.f].join('_')
 const spellCorrection=(b,q)=>q?.mode===4&&b.wrong.some(a=>key(a)===key(q))
@@ -357,7 +360,7 @@ function check(val){
  else{b.wrong.push(q);putMistake(q)}
  render().then(saved=>{if(saved)verbEvidence(q,ok?'correct':'incorrect',corrected||aid,retry)})
 }
-function errors(){let a=state.mistakes;main.innerHTML='<div class="head"><h1>动词错题本</h1><span class="muted">'+a.length+' 道待复习</span></div>'+(a.length?'<section class="panel"><div class="row"><p class="sub">同一道题答对后会自动移出。</p>'+btn('redo','重练错题','primary')+'</div>'+a.map((q,i)=>'<div class="line">'+btn('detail','<span>'+promptName(q)+'<span class="sub" style="display:block">'+words[q.id].m+'</span></span>','',q.id)+btn('single','重练','opt',i)+'</div>').join('')+'</section>':empty('暂时没有错题','练习中答错的题目会自动出现在这里。',btn('nav','去练习','primary',1)))}
+function errors(){let a=state.mistakes;main.innerHTML='<div class="head"><h1>动词错题本</h1><span class="muted">'+a.length+' 道待订正</span></div><p class="sub">这里只列动词专项练习。<a href="learning-center.html#review">查看跨课程待订正与复习 ›</a></p>'+(a.length?'<section class="panel"><div class="row"><p class="sub">同一道题答对后会自动移出。</p>'+btn('redo','重练错题','primary')+'</div>'+a.map((q,i)=>'<div class="line">'+btn('detail','<span>'+promptName(q)+'<span class="sub" style="display:block">'+words[q.id].m+'</span></span>','',q.id)+btn('single','重练','opt',i)+'</div>').join('')+'</section>':empty('暂时没有错题','练习中答错的题目会自动出现在这里。',btn('nav','去练习','primary',1)))}
 function move(d,rate){
  if(!progressStore.canWrite())return
  BiyoriHome.remember('verbs')
@@ -475,10 +478,17 @@ function refreshDesk(){
  if(page===0&&state.session)BiyoriHome.refresh(deskContext())
 }
 window.addEventListener('pageshow',e=>{if(e.persisted)refreshDesk()})
-window.addEventListener('storage',e=>{if(e.key===window.BiyoriResume?.key||e.key===BiyoriHome.key||e.key===null||e.key==='biyori.advanced.v1'||e.key==='biyori.union.1'||e.key==='biyori.n5.v1'||e.key==='biyori.n5.daily.v1'||e.key.startsWith('biyori.grammar.studio.v1.')||e.key.startsWith('biyori.evidence.v1.')||e.key.startsWith('biyori.grammar.upper.v1.')||e.key.startsWith('biyori.grammar.defer.v1.'))refreshDesk()})
+window.addEventListener('storage',e=>{if(e.key===window.BiyoriResume?.key||e.key===BiyoriHome.key||e.key===null||e.key==='biyori.advanced.v1'||e.key==='biyori.n5.notebook.v1'||e.key==='doushi-biyori-v1'||
+ e.key==='sentence-hearing-v1'||e.key==='biyori.union.1'||e.key==='biyori.n5.v1'||e.key==='biyori.n5.daily.v1'||e.key.startsWith('biyori.grammar.studio.v1.')||e.key.startsWith('biyori.evidence.v1.')||e.key.startsWith('biyori.grammar.upper.v1.')||e.key.startsWith('biyori.grammar.defer.v1.'))refreshDesk()})
 upgradeQuiz(state)
-render()
-if(window.BiyoriResume?.requested('sentence')){
+const reviewSentence=new URLSearchParams(location.search).get('dictation')
+if(location.hash==='#verb-errors'){
+ page=3;main.dataset.page='3';header();errors()
+}else render()
+if(location.hash!=='#verb-errors'&&reviewSentence!==null&&/^(?:0|[1-9]\d?)$/.test(reviewSentence)&&
+ words[+reviewSentence]&&phraseData[+reviewSentence]){
+ openStudio(+reviewSentence,words[+reviewSentence],state.rate,'write')
+}else if(location.hash!=='#verb-errors'&&window.BiyoriResume?.requested('sentence')){
  const x=BiyoriResume.current('sentence')
  if(Number.isInteger(x?.id)&&x.id>=0&&x.id<100&&words[x.id])openStudio(x.id,words[x.id],state.rate,x.phase)
 }

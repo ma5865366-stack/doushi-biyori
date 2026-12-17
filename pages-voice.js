@@ -32,14 +32,31 @@ window.PagesVoice=(()=>{
     const clips=window.VocabExampleVoiceMap?.clips;
     return text&&clips&&Object.hasOwn(clips,text)?(clips[text]??false):null;
   };
-  // All approved example packs (including reused grammar clips) are 24 kHz
-  // mono MPEG-2 Layer III, 96 kbps CBR, with 288-byte frames and no tags.
-  function exampleFrames(data){
+  // Frozen VOICEVOX example + headword packs: MPEG-2 Layer III, mono,
+  // 96 kbps / 24 kHz. Frame headers detect a damaged or clipped tail even
+  // when the decoder estimates a full duration and still dispatches ended.
+  function recordedSeconds(data,headword){
     const bytes=new Uint8Array(data);
-    if(!bytes.length||bytes.length%288)return false;
-    for(let i=0;i<bytes.length;i+=288)
-      if(bytes[i]!==255||bytes[i+1]!==243||(bytes[i+2]&254)!==164||(bytes[i+3]&192)!==192)return false;
-    return true;
+    let first=0,last=bytes.length;
+    const tag=(i,a,b,c)=>bytes[i]===a&&bytes[i+1]===b&&bytes[i+2]===c;
+    if(headword){
+      // Permit legal ID3v1 suffixes and ID3v2.2–2.4 prefixes; tags do
+      // not represent audible duration. Current immutable packs are tagless.
+      if(last>=128&&tag(last-128,84,65,71))last-=128;
+      if(last>=10&&tag(0,73,68,51)){
+        if(bytes[3]<2||bytes[3]>4||bytes[4]===255||
+           (bytes[6]|bytes[7]|bytes[8]|bytes[9])&128)return 0;
+        first=10+((bytes[6]<<21)|(bytes[7]<<14)|(bytes[8]<<7)|bytes[9]);
+        if(bytes[3]===4&&(bytes[5]&16)){
+          if(first+10>last||!tag(first,51,68,73))return 0;
+          first+=10;
+        }
+      }
+    }
+    if(first>=last||(last-first)%288)return 0;
+    for(let i=first;i<last;i+=288)
+      if(bytes[i]!==255||bytes[i+1]!==243||(bytes[i+2]&254)!==164||(bytes[i+3]&192)!==192)return 0;
+    return (last-first)/12000;
   }
   const wordRecord=(key,expected)=>{
     const {clips,identities}=window.WordVoiceMap||{};
@@ -181,7 +198,8 @@ window.PagesVoice=(()=>{
        }).then(data=>{
          if(!active()||controller.signal.aborted)return;
          clearTimeout(timer);
-         if(fromExample&&!exampleFrames(data))return showFailure();
+         const expectedSeconds=fromExample||fromWord?recordedSeconds(data,fromWord):0;
+         if((fromExample||fromWord)&&!expectedSeconds)return showFailure();
          objectURL=URL.createObjectURL(new Blob([data],{type:'audio/mpeg'}));
          audio=new Audio(objectURL);audio.playsInline=true;
          audio.defaultPlaybackRate=audio.playbackRate=playbackRate();
@@ -190,8 +208,8 @@ window.PagesVoice=(()=>{
            if(!active())return;
            // Refuse early EOF even if the decoder emits "ended" instead of
            // "error". Allow for decoder padding and coarse media clocks.
-           if(fromExample&&(!started||!audio.ended||!Number.isFinite(audio.currentTime)||
-             audio.currentTime+.12<bytes/12000))return showFailure();
+           if((fromExample||fromWord)&&(!started||!audio.ended||!Number.isFinite(audio.currentTime)||
+             audio.currentTime+.12<expectedSeconds))return showFailure();
            done();
          };
          audio.onplaying=()=>{if(active()){playing();if(active())message('AI '+scope+'朗读 · VOICEVOX Nemo / 女声1',[['停止',abandon]])}};

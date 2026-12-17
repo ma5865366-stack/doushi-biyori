@@ -63,3 +63,19 @@ button{background:var(--db-surface);border:1px solid var(--db-stroke);min-height
 #all-status{white-space:pre-line}
 @media(max-width:590px){#todayStats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:400px){#all-data fieldset{grid-template-columns:1fr}}
+
+.review-jump{margin-top:.8rem}
+.review-jump a{display:inline-flex;align-items:center;min-height:44px}
+.review-sheet{margin-top:1rem;scroll-margin-top:1rem}
+.review-scope{max-width:60ch;margin:.65rem 0 0;font-size:.88rem;color:var(--db-muted)}
+.review-filter{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem;margin:1rem 0 .45rem;font-weight:650}
+.review-filter select{min-width:10em;max-width:100%;min-height:44px;color:var(--db-ink);background:var(--db-surface);
+  border:1px solid var(--db-stroke);padding:.3rem .6rem;border-radius:.55rem;font:inherit}
+#reviewCounts{font-weight:650;margin:.65rem 0 .9rem}
+#reviewDue,#reviewModules{margin:0;padding:.6rem 0}
+:where(#corrections,#reviewDueLinks,#moduleLinks){list-style:none;padding:0;margin:0}
+:where(#corrections,#reviewDueLinks,#moduleLinks) li{margin:0.2rem 0;padding:0 .65rem .45rem;
+  background:var(--db-paper);border:1px solid var(--db-border);border-radius:.55rem;overflow-wrap:anywhere}
+:where(#corrections,#reviewDueLinks,#moduleLinks) :is(a,li>span){display:flex;align-items:center;min-height:44px;padding:.3rem 0}
+:where(#corrections,#reviewDueLinks,#moduleLinks) small{display:block;color:var(--db-muted);font-size:.82rem}
+#reviewMore,#dueMore{margin-top:.6rem}

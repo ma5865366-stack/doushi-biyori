@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const catalog=window.BiyoriLearningCatalog, ev=window.BiyoriEvidence;
-  const advancedSchedule=window.BiyoriAdvancedSchedule;
+  const advancedSchedule=window.BiyoriAdvancedSchedule,notebooks=window.BiyoriNotebookView;
   if(!catalog||!ev)return;
   const advancedKey='biyori.advanced.v1',studioKey='biyori.grammar.studio.v1.';
   const upperPrefix='biyori.grammar.upper.v1.',deferPrefix='biyori.grammar.defer.v1.';
@@ -66,16 +66,26 @@
   const upperResults=new Set(['correct','incorrect','skip','reveal','self','read']);
   function upperRecords(today,includeEvents=false){
     const counts=[],events=[],profiles=[];
+    let unread=0;
     for(const [level,id] of upperIds){
       try{
-        const a=read(upperPrefix+'record.'+id);
-        if(a?.v!==1||a.id!==id||a.level!==level||(a.dueAt!==''&&!date(a.dueAt))||
-          !Array.isArray(a.events)||!a.events.length||a.events.length>360||
+        const raw=localStorage.getItem(upperPrefix+'record.'+id);
+        if(raw===null)continue;
+        const a=JSON.parse(raw);
+        // Viewing an explanation or starting a group records seen scenes
+        // before the first attempt. Validate the envelope, never invent a
+        // study event, a due item or a warning for a valid initial state.
+        if(a?.v!==1||a.id!==id||a.level!==level||
+          !Array.isArray(a.seen)||a.seen.length>24||new Set(a.seen).size!==a.seen.length||!a.seen.every(k=>stableKey(id,k))||
+          !Array.isArray(a.events)||a.events.length>360||
+          (a.stage===0?a.dueAt!==''||a.events.some(e=>!['read','self'].includes(e?.result)):
+            ![1,3,7,14,30].includes(a.stage)||!a.events.length||!date(a.dueAt))||
           !a.events.every(e=>e&&e.kind==='grammar'&&e.id===id&&e.level===level&&
             ['studio','grammar-group'].includes(e.source)&&stableKey(id,e.exerciseId)&&datedAt(e.day,e.at)&&
             ['foundation','bridge','jlpt'].includes(e.band)&&upperModes.has(e.mode)&&upperResults.has(e.result)&&
             ['independent','fresh','hint','revealed','repeat'].every(k=>typeof e[k]==='boolean')&&
-            (e.result!=='correct'||e.ok===true)&&(e.result!=='incorrect'||e.ok===false)))continue;
+            (e.result!=='correct'||e.ok===true)&&(e.result!=='incorrect'||e.ok===false))){unread++;continue}
+        if(!a.events.length)continue;
         const profile=ev.summarize(a.events.filter(e=>e.day<=today).sort((a,b)=>a.at-b.at),today);
         if(!profile)continue;
         profile.dueAt=a.dueAt;profile.due=!!a.dueAt&&a.dueAt<=today;
@@ -86,9 +96,9 @@
         if(includeEvents)for(const e of a.events)if(e.day<=today)events.push({id,level,kind:'grammar',source:e.source,
           at:e.at,day:e.day,mode:e.mode,result:e.result,ok:e.ok,exerciseId:e.exerciseId,
           independent:e.independent&&e.fresh,fresh:e.fresh,hint:e.hint,revealed:e.revealed,repeat:e.repeat});
-      }catch{/* One corrupt entry cannot suppress another valid lesson. */}
+      }catch{unread++}
     }
-    return {counts,events,profiles};
+    return {counts,events,profiles,unread};
   }
   function n5Calendar(today){
     try{
@@ -119,8 +129,12 @@
     }catch{/* Never let a damaged plan hide the other home links. */}
     return '到期复习';
   }
-  function unionPlan(){
-    try{return read('biyori.union.1')}catch{return null}
+  function unionPlan(report){
+    try{
+      const x=read('biyori.union.1');
+      if(x!==null&&(!x||typeof x!=='object'||Array.isArray(x)||!Array.isArray(x.log)))throw Error();
+      return x;
+    }catch{report?.('N4 与搭配练习');return null}
   }
   // The calendar belongs to the N4 course. Count overdue cards, not log
   // rows, and let the course re-check its queue and review cap on entry.
@@ -199,7 +213,9 @@
       // kana hint in a fixed feedback code. Unknown formats prove neither.
       const hint=typeof e.hint==='boolean'?e.hint:e.phase!=='spelling'||e.why==='读音正确'?false:
         e.why==='提示拼写通过'?true:null;
+      const presentation=({meaning:'han-to-kana',reverse:'kana-to-han',spelling:'read-spelling',recall:'read-recall',context:'context-kana'})[e.phase];
       const event={kind:'word',level:n5?'N5':'N4',id,mode:modes[e.phase],source:n5?'n5-course':'n4',
+        ...(presentation&&e.presentation===presentation?{presentation}:{}),
         exerciseId:id+'.'+e.phase.slice(0,8),day:e.d,at:e.time,independent:e.ok&&hint===false,
         fresh:false,repeat:false,hint:hint===true,revealed:false,result:e.ok?'correct':'incorrect'};
       // Only a still-open word/phase in the actual N4 notebook can have
@@ -211,7 +227,7 @@
   }
   function timeline(){
     const today=ev.ymd(),yesterday=ev.plus(today,-1),upper=upperRecords(today,true);
-    const plan=unionPlan(),native=ev.history();
+    const reviewIssues=new Set(),plan=unionPlan(label=>reviewIssues.add(label)),native=ev.history();
     const collocations=ev.collocations(plan,today);
     const history=[...native,...upper.events,...courseAttempts(plan,native),...collocations].sort((a,b)=>a.at-b.at);
     const day=()=>({attempts:0,read:0,independent:[],first:[],corrected:0,errors:0,independentAnswers:0,
@@ -223,7 +239,8 @@
       const d=days.get(e.day),subject=subjectOf(e),key=ev.ticket(e);
       // Keep each notebook's corrections separate, but grant only one
       // first try per word and phase across the two N5 entry points.
-      const ticketDay=e.day+'/'+(e.source==='n5-course'?ev.ticket({...e,source:'n5'}):key);
+      const a=['n5','n5-course'].includes(e.source)&&ev.n5Task(e.id,e.exerciseId?.split('.')[1]);
+      const ticketDay=e.day+'/'+(a?ev.ticket({...e,source:'n5',exerciseId:e.id+'.'+a.phase.slice(0,8)}):key);
       const context=subject+'/'+e.exerciseId,unseen=!known.has(context);
       known.add(context);
       if(e.result==='read'){if(d)d.read++;continue}
@@ -239,7 +256,14 @@
         if(d)d.errors++;
         continue;
       }
-      if(pending.has(key)){
+      // These two New Year drills explicitly keep an existing miss after
+      // an aided pass. The historical event carries that exact aid flag;
+      // other modules retain their own rules for immediate corrections.
+      if(e.source==='newyear'&&e.hint&&(e.exerciseId===e.id+'.spell'||e.exerciseId===e.id+'.meaning')){
+        if(d)d.assisted++;
+        continue;
+      }
+      if(pending.has(key)||e.exactCorrection){
         pending.delete(key);if(d)d.corrected++;
         continue;
       }
@@ -256,7 +280,7 @@
       }
       if(!d)continue;
       d.independentAnswers++;
-      subjects.set(e.day+'/'+subject,{d,subject,hit:{name:label(e),level:e.level,kind:e.kind,mode:e.mode,at:e.at}});
+      subjects.set(e.day+'/'+subject,{d,subject,hit:{name:label(e),level:e.level,kind:e.kind,source:e.source,mode:e.mode,exerciseId:e.exerciseId,at:e.at,presentation:e.presentation}});
     }
     for(const {d,subject,hit} of subjects.values()){
       d.independent.push(hit);
@@ -266,13 +290,22 @@
     const items=ev.list();
     const allDue=actionable(items,today,upper,plan,collocations),deferredUntil=ev.plus(today,1);
     const due=allDue.filter(x=>!deferred(x,today)),deferredCount=allDue.length-due.length;
-    const corrections=[...pending.values()].filter(e=>e.kind==='grammar'||e.kind==='special'||
-      (e.source==='n5-course'||e.source==='n4')&&retryURL(e)).reverse().map(e=>({
-      kind:e.kind,level:e.level,name:label(e),mode:e.mode,href:retryURL(e),source:e.source,date:e.day}));
-    const remain=new Set([...allDue,...pending.values()].map(subjectOf));
+    const open=notebooks?.fromNotebooks(pending.values(),today)??{entries:[...pending.values()],issues:['错题索引']};
+    open.issues.forEach(s=>reviewIssues.add(s));
+    if(upper.unread)reviewIssues.add('部分 N3 / N2 语法练习');
+    const corrections=open.entries.sort((a,b)=>b.at-a.at).map(e=>{
+      const precise=retryURL(e),generic=notebooks?.link(e);
+      const action=e.source==='grammar-group'?'前往分组':e.source==='legacy'||precise?.endsWith('#wrong')?'查看语法错题本':'回练本题';
+      return {kind:e.kind,level:e.level,name:label(e)||'练习记录',mode:e.mode,source:e.source,
+        modeLabel:((e.source==='n5'&&{day:'每日词汇 · ',group:'分组练习 · ',shelf:'自由词库 · ',legacy:'旧资料 · '}[e.n5Lane])||'')+
+          (notebooks?.modeLabel(e)||e.mode),date:e.day,href:precise||generic?.href||'',
+        linkText:precise?action:generic?.text||''};
+    });
+    const remain=new Set([...allDue,...open.entries].map(subjectOf));
     const stable=[...items,...upper.profiles].filter(x=>x.mastery==='稳定掌握');
-    return {today,now,before,due,corrections,pendingCount:pending.size,remaining:remain.size,
-      deferredCount,deferredUntil,stable,warning:ev.warning};
+    return {today,now,before,due,corrections,pendingCount:corrections.length,remaining:remain.size,
+      deferredCount,deferredUntil,stable,
+      warning:[ev.warning,reviewIssues.size?'部分记录无法核对：'+[...reviewIssues].join('、')+'。已保留原记录，以下不代表全部。':''].filter(Boolean).join(' ')};
   }
   function n2(){
     const words=catalog.words.reduce((ids,w,i)=>{if(catalog.tags[i]==='2')ids.push(i);return ids},[]);

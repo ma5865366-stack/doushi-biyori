@@ -897,13 +897,13 @@ const GrammarStudio = (() => {
         if(m===2)verdict=window.BiyoriGrammarOrder?.judge(c,val,{sort:true})||
           ([c.ja,...c.alts].some(v=>C.clean(v)===C.clean(val))?'ok':'wrong')
         if(m===3){
-          verdict=C.gapJudge(c,norm(val),blank,{readings,fixed:!!fixedStyle[id]&&id!=='there'})
+          verdict=C.gapJudge(c,/[0-9０-９]/u.test(val)?val:norm(val),blank,{rawInput:val,readings,fixed:!!fixedStyle[id]&&id!=='there'})
           if(verdict==='wrong'&&C.readingMissing(c,ans)){
             $('gs-alert').textContent='这题的注音未载入，未扣分。请刷新后再试。';$('gs-input').focus();return
           }
         }
         if(m===4){
-          verdict=C.judge(c,val,{readings,fixed:!!fixedStyle[id],normalize:norm})
+          verdict=C.judge(c,val,{readings,fixed:!!fixedStyle[id],normalize:/[0-9０-９]/u.test(val)?C.clean:norm})
           if(verdict==='compare'){
             const message=window.BiyoriGrammarEntry?.message(val,c.zh)
             if(message||!/[ぁ-ゖァ-ヶ]/.test(val)||C.clean(val).length<3||C.clean(val)===C.clean(c.answer)){
@@ -923,7 +923,7 @@ const GrammarStudio = (() => {
       const readingNote=verdict==='wrong'&&m===4&&C.readingIssue?.(c,norm(val))
       const whole=verdict==='wrong'&&(m===3||m===4)?(m===3?blank.head+norm(val)+blank.tail:norm(val)):''
       const numberNote=whole&&C.numberJoinIssue?.(c,whole)
-      const syntaxIssue=whole&&C.existenceIssue?.(c,whole)
+      const syntaxIssue=whole&&(C.existenceIssue?.(c,whole)||(m===4&&C.polarityIssue?.(c,whole)))
       if(readingNote||numberNote||syntaxIssue)event.errorType=numberNote?'数值':readingNote?'拼写':syntaxIssue.type
       const pending=!(ok||self),ctx={...s.ctx}
       const next={...s,ctx,queue:s.queue.slice(1),independent:s.independent+Number(event.independent)}

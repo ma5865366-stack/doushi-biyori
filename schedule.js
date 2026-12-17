@@ -19,11 +19,21 @@ const Study=(()=>{
     !cards||Object.keys(cards).length!==order.length)throw Error('计划数据不完整')
   const out=empty();out.goal=g;out.order=order.slice()
   for(const i of order){
-   const {born,familiar,s,q,hint,n,ef,gap,due,last}=cards[i]
+   const {born,familiar,s,q,hint,n,ef,gap,due,last,pending,legacyPractice}=cards[i]
    if(!date(born)||![s,q].every(v=>[0,1,2,3,4].includes(v))||
      !Number.isInteger(n)||n<0||n>100000||!Number.isFinite(ef)||ef<1.3||ef>4||
      !Number.isInteger(gap)||gap<0||gap>365||!(due===''||date(due))||!(last===''||date(last)))throw Error('复习记录错误')
    out.cards[i]={born,familiar:!!familiar,s,q,hint:!!hint,n,ef,gap,due,last}
+   if(legacyPractice!==undefined){
+    if(legacyPractice!==true||s!==3&&q!==3)throw Error('N5 相近复练状态无效')
+    out.cards[i].legacyPractice=true
+   }
+   if(pending!==undefined){
+    if(!pending||typeof pending!=='object'||Array.isArray(pending)||due||!Object.keys(pending).length||
+      !Object.entries(pending).every(([k,r])=>['s','q'].includes(k)&&cards[i][k]===2&&window.BiyoriEvidence?.n5PendingOK(i,k,r)))
+     throw Error('N5 复习原题编号无效')
+    out.cards[i].pending=Object.fromEntries(Object.entries(pending).map(([k,r])=>[k,{task:r.task,at:r.at}]))
+   }
   }
   return out
  }
@@ -57,7 +67,7 @@ const Study=(()=>{
  // 0 untested, 1 independent pass, 2 retry, 3 corrected, 4 omitted for mature cards.
  function prepare(x,day){
   if(!x.due||x.due>day)return
-  x.due='';x.s=x.q=0;x.hint=false
+  x.due='';x.s=x.q=0;x.hint=false;delete x.pending;delete x.legacyPractice
   if(x.n>=2)x[x.n%2?'s':'q']=4
  }
  function next(p,ids,day){
@@ -73,6 +83,10 @@ const Study=(()=>{
   if(x.due||![0,2].includes(x[k]))return
   x[k]=ok?(x[k]===2?3:1):2
   if(!ok)return
+  if(x.pending){
+   delete x.pending[k]
+   if(!Object.keys(x.pending).length)delete x.pending
+  }
   if(![x.s,x.q].every(v=>[1,3,4].includes(v)))return
   const grade=missed(x)?2:x.hint?3:x.familiar?5:4
   // Two unaided tasks plus self-rating "known" let a new word skip the one-day interval.

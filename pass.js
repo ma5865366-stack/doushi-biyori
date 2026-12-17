@@ -43,19 +43,41 @@ const Spelling=(()=>{
  }))
  // These are alternate readings of the specific vocabulary card, not
  // aliases for its audio. The shared course passes null for dictation.
+ // Attested alternatives for bare meaning prompts. The recorded headword
+ // and exact audio grader remain tied to the original recording.
+ const n5WrittenForms=new Map([
+  ['朝ご飯:あさごはん',['朝御飯']],['昼ご飯:ひるごはん',['昼御飯']],['晩ご飯:ばんごはん',['晩御飯']],
+  ['観る:みる',['見る']],['鶏肉:とりにく',['とり肉']],['豚肉:ぶたにく',['豚にく']],
+  ['飲み物:のみもの',['飲物']],['一人:ひとり',['1人']],['二日:ふつか',['2日']],
+  ['二十歳:はたち',['20歳','20才','二十才']]
+ ])
  const n5WrittenReadings=new Map([
+  ['あさって:あさって',['みょうごにち']],['今年:ことし',['こんねん']],
   ['明日:あした',['みょうにち']],
   ['昨日:きのう',['さくじつ']],
   ['二十歳:はたち',['にじゅっさい','にじっさい']],['いい:いい',['よい']]
  ])
  function acceptsN5(w,val,k,alt){
-  const additional=alt===null||typeof k!=='string'?[]:n5WrittenReadings.get(w+':'+kana(k))||[]
-  return accepts(w,val,k,alt,...(n5Aliases.get(w)||[]),...additional)
+  const id=typeof k==='string'?w+':'+kana(k):''
+  // Alternate orthography is not an alternate pronunciation. In audio-only
+  // tasks, retain verified spellings of the same word/reading. 観る→見る is
+  // a separate same-sound card, so its bare-meaning alias stays writing-only.
+  const forms=alt===null&&id==='観る:みる'?[]:n5WrittenForms.get(id)||[]
+  const otherReadings=alt===null?[]:n5WrittenReadings.get(id)||[]
+  return accepts(w,val,k,alt,...(n5Aliases.get(w)||[]),...forms,...otherReadings)
  }
  function n5AliasPrefix(w,prefix){return (n5Aliases.get(w)||[]).some(form=>kana(form).startsWith(prefix))}
  // These answers make sense for part or all of a bare Chinese clue, but
  // are not the same target. Never use this table for audio or sentence blanks.
  const n5NearWords=new Map([
+  ['朝ご飯:あさごはん:早饭',[['朝食','ちょうしょく'],'你写的是早饭的另一种说法。这题练日常的「……ご飯」表达。']],
+  ['晩ご飯:ばんごはん:晚饭',[['夕飯','ゆうはん','夕食','ゆうしょく'],'这也是晚饭。这题练日常的「……ご飯」表达。']],
+  ['夕飯:ゆうはん:晚餐',[['晩ご飯','晩御飯','ばんごはん','夕食','ゆうしょく'],'这也是晚餐。这题练和语的两个汉字写法。']],
+  ['お手洗い:おてあらい:洗手间',[['といれ'],'你写的是常见的另一种叫法。这题练礼貌的和语说法。']],
+  ['トイレ:トイレ:厕所',[['お手洗い','おてあらい','便所','べんじょ'],'这些都指厕所。这题练平时常用的外来语。']],
+  ['食べ物:たべもの:食物',[['食物','しょくもつ'],'你写的是另一种说法。这题练日常和语。']],
+  ['おじさん:おじさん:叔叔',[['叔父さん','伯父さん'],'两种写法区分亲属辈分。这题练不限定辈分的通用叫法。']],
+  ['おばさん:おばさん:阿姨',[['叔母さん','伯母さん'],'这两种写法专指亲属。这张卡练范围更广的通用叫法。']],
   ['どうして:どうして:为什么',[['なぜ','何故'],'这题练更口语的问法。']],
   ['なぜ:なぜ:为何',[['どうして'],'这题练问原因时更中性的说法。']],
   ['聞く:きく:听、问',[['聴く','訊く'],'这个写法只适合其中一个意思。这题需要兼顾「听」和「问」。']],
@@ -70,11 +92,31 @@ const Spelling=(()=>{
   field.focus()
   return true
  }
+ // Positive feedback reports the actual accepted reading before showing
+ // the card's recorded common reading. No raw input is used as HTML.
+ function writtenReading(value,k,show=true){
+  const v=kana(String(value||''))
+  return show&&/^[ぁ-ゖー]+$/u.test(v)&&v!==kana(k)?v:k
+ }
+ function promptN4NearWord(id,field,feedback){
+  const map={
+   b273:[['準備','じゅんび','用意','ようい'],'都能表达准备；这题练收拾行装、打点出门的词。'],
+   b294:[['支度','したく','用意','ようい'],'都能表达准备；这题侧重事前筹备。'],
+   b607:[['準備','じゅんび','支度','したく'],'都能表达准备；这题侧重把所需物品备好。'],
+   b179:[['飛行場','ひこうじょう'],'也是飞机起降的地方。这题练设有航站设施的航空港。'],
+   b506:[['空港','くうこう'],'你写的是机场的另一种叫法。这题侧重飞机起降场地。'],
+   b131:[['妻','つま'],'也能表示妻子。这题练对外称自己的妻子的传统说法。']
+  },near=map[id],input=kana(field.value).replace(/[。！？.!?]+$/u,'');
+  if(!near||!near[0].includes(input))return false;
+  feedback.textContent=near[1]+' 请换一种写法。本次不计分也不记错。';field.focus();return true
+ }
  // Only a fully heard dictation can take this neutral path. The ordinary
  // exact/alias grader runs first; matching another word never awards credit.
  let sounds
  function promptHomophone(key,[w,k],field,feedback){
-  const input=kana(field.value)
+  // A sentence-ending mark must not turn a verified homophone into a miss.
+  // This is strictly a neutral retry, never a perfect answer.
+  const input=kana(field.value).replace(/[。！？.!?]+$/u,'')
   if(!/\p{Script=Han}/u.test(input)||input===kana(w))return false
   const ids=globalThis.WordVoiceMap?.identities,catalog=globalThis.BiyoriLearningCatalog
   if(!catalog||!ids||!Object.hasOwn(ids,key)||!Array.isArray(ids[key])||
@@ -100,11 +142,71 @@ const Spelling=(()=>{
   field.focus()
   return true
  }
+ // Open blanks are real exercises, not typed drafts. These per-turn
+ // latches share nothing but a word ID, nonce, date and exposure bit.
+ const liveWordHelp=(()=>{
+  const prefix='biyori.resume.lower-open.v1.', byScope=new Map(), maxAge=7*86400000;
+  const word=id=>typeof id==='string'&&/^[ab](?:0|[1-9][0-9]{0,2})$/.test(id)&&+id.slice(1)<(id[0]==='a'?673:637);
+  const scope=s=>s==='n5-card'||s==='n4-spell';
+  const savedKey=s=>prefix+'tab.'+s;
+  const token=/^[0-9a-f]{24}$/;
+  const today=()=>new Date().toLocaleDateString('sv-SE');
+  const read=(k,source)=>{try{return JSON.parse(source?source(k):localStorage.getItem(k))}catch{return null}};
+  const prior=s=>{try{return JSON.parse(sessionStorage.getItem(savedKey(s)))}catch{return null}};
+  const good=(v,s)=>v?.scope===s&&word(v.id)&&typeof v.name==='string'&&token.test(v.nonce||'');
+  const key=t=>prefix+t.id+'.'+t.nonce;
+  const stamp=r=>Array.isArray(r)&&r.length===2&&Number.isSafeInteger(r[0])&&typeof r[1]==='boolean';
+  function done(t){
+   if(!t||byScope.get(t.scope)!==t)return;
+   byScope.delete(t.scope)
+   try{localStorage.removeItem(key(t))}catch{}
+   try{if(prior(t.scope)?.nonce===t.nonce)sessionStorage.removeItem(savedKey(t.scope))}catch{}
+  }
+  function begin(s,id,name,{resume=false}={}){
+   if(!scope(s)||!word(id))return null;
+   const active=byScope.get(s),carry=active||resume&&prior(s);
+   if(good(carry,s)&&carry.id===id&&carry.name===name&&(carry.day===today()||resume)&&stamp(read(key(carry)))){
+    byScope.set(s,carry);return carry;
+   }
+   done(active);
+   const nonce=Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,'0')).join('');
+   const t={scope:s,id,name,day:today(),nonce};
+   byScope.set(s,t)
+   try{localStorage.setItem(key(t),JSON.stringify([Date.now(),false]))}catch{}
+   try{sessionStorage.setItem(savedKey(s),JSON.stringify(t))}catch{}
+   return t;
+  }
+  function expose(id){
+   if(!word(id))return;
+   const start=prefix+id+'.',now=Date.now();
+   try{for(const k of Object.keys(localStorage)){
+    if(!k.startsWith(start)||!token.test(k.slice(start.length)))continue;
+    const r=read(k);
+    if(!stamp(r))continue;
+    if(r[0]<now-maxAge){localStorage.removeItem(k);continue}
+    if(!r[1])localStorage.setItem(k,JSON.stringify([r[0],true]));
+   }}catch{}
+  }
+  return {begin,done,expose,hinted:(t,source)=>!!t&&read(key(t),source)?.[1]===true};
+ })();
+ function wordAnswerVisible(el){
+  if(document.hidden||!el?.isConnected||!el.textContent.trim()||document.querySelector('dialog[open]'))return false;
+  const r=el.getBoundingClientRect();
+  return r.width>0&&r.height>0&&getComputedStyle(el).visibility==='visible'&&
+   el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+ }
  // Called from a visible card, including the native/shared N5 routes.
  // The draft must already contain real input and match the original prompt.
  function markTypedWordDraft(resume,kind,identity){
-  const data=JSON.parse(localStorage.getItem('biyori.resume.draft.v2.'+kind)||'null')
-  return typeof data?.text==='string'&&!!data.text.trim()&&resume.markDraftAssisted(kind,identity)
+  return resume.markDraftAssisted(kind,identity)
+ }
+ function courseWordIdentity(db,id,kind){
+  const phase=['due','dictate'].includes(kind)?'dictation':'spelling'
+  let count=0,last=0
+  for(const row of db?.log||[])if(row?.id===id&&row.type==='词汇'&&(!row.phase||row.phase===phase)){
+   count++;last=Math.max(last,Number.isSafeInteger(row.time)?row.time:Date.parse(row.d)||0)
+  }
+  return [id,kind,'word-v3',count,last]
  }
  function markCourseWordDraft(id){
   try{
@@ -112,7 +214,8 @@ const Spelling=(()=>{
    if(prompt?.id!==id||!['manual','dictate','new','due'].includes(prompt.phase))return false
    const course=JSON.parse(localStorage.getItem('biyori.union.1')||'null')
    if(course!==null&&!Array.isArray(course.log))return false
-   return markTypedWordDraft(resume,'n4-spell',[id,prompt.phase,course?.log.length||0])
+   return markTypedWordDraft(resume,'n4-spell',courseWordIdentity(course,id,prompt.phase))||
+    markTypedWordDraft(resume,'n4-spell',[id,prompt.phase,course?.log.length||0])
   }catch{return false}
  }
  function markN5ShelfWordDraft(id){
@@ -240,5 +343,5 @@ const Spelling=(()=>{
  function badge(label='拼写通过'){
   return '<span role="status" class="spellPass"><span class="spIcon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 16l6 6L25 10" fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'+Array.from({length:8},(_,i)=>'<i style="--spA:'+i*45+'deg"></i>').join('')+'</span>'+label+'</span>'
  }
- return {badge,readings,cancel,matches,accepts,acceptsN5,n5AliasPrefix,promptWordFormat,promptN5NearWord,promptHomophone,markCourseWordDraft,markN5ShelfWordDraft,wordPracticeAid,submit,watch,proceed,kana,busy:el=>active.has(el)}
+ return {badge,readings,cancel,matches,accepts,acceptsN5,n5AliasPrefix,promptWordFormat,promptN5NearWord,promptHomophone,courseWordIdentity,liveWordHelp,wordAnswerVisible,promptN4NearWord,writtenReading,markCourseWordDraft,markN5ShelfWordDraft,wordPracticeAid,submit,watch,proceed,kana,busy:el=>active.has(el)}
 })();

@@ -66,11 +66,21 @@ function validAdvancedBackup(t){
  const readyId=i=>validId(i)&&i!==1209&&i!==2706
  const idMap=(x,fn)=>backupMap(x,advancedDeckSize,(k,v)=>String(+k)===k&&readyId(+k)&&fn(v))
  const stages=['study','meaning','reverse','spelling','recall','dictation','context'],slots={active:['group','daily'],drill:['single','errors'],review:['review']}
+ const readingSteps=['meaning','reverse','spelling','recall'];
  function round(r,slot){
   if(r===null)return true;
   if(!backupObject(r)||!slots[slot].includes(r.kind)||!stages.includes(r.phase)||
     !['ids','queue','audio','examples','missed'].every(k=>backupArray(r[k],advancedDeckSize,readyId))||!r.queue.length)return false;
   const all=new Set(r.ids)
+  // Older progress has no readingProof. When present, validate the pending
+  // rechecks exactly as the advanced player does before accepting a restore.
+  const proof=r.readingProof;
+  if(proof!==undefined){
+   if(!backupObject(proof)||!backupMap(proof.pending,readingSteps.length,(phase,ids)=>
+      readingSteps.includes(phase)&&backupArray(ids,r.ids.length,i=>all.has(i))&&ids.length>0)||
+      !(proof.step===null||readingSteps.includes(proof.step)&&proof.step===r.phase&&has(proof.pending,proof.step)))return false;
+   if(proof.step!==null){const targets=new Set(proof.pending[proof.step]);if(!r.queue.every(i=>targets.has(i)))return false}
+  }
   return ['queue','audio','examples','missed'].every(k=>r[k].every(i=>all.has(i)))
  }
  const lane=v=>backupObject(v)&&backupInteger(v.size,100,1)&&backupInteger(v.goal,advancedDeckSize,1)&&validId(v.last)&&
@@ -135,6 +145,20 @@ function validDeferred(a){
  return (!has(a,'unheard')||a.phase==='context'&&arr(a.unheard,a.ids.length,i=>a.ids.includes(i))&&a.unheard.length>0)&&
   (!has(a,'contextDone')||a.phase==='dictation'&&a.contextDone===true);
 }
+function validN5ReadingProof(a){
+  const proof=a.readingProof
+  if(proof===undefined)return true
+  const object=x=>!!x&&typeof x==='object'&&!Array.isArray(x)
+  if(!object(proof)||Object.keys(proof).length!==2||!object(proof.pending)||
+   Object.keys(proof.pending).some(p=>p!=='recall'))return false
+  const ids=proof.pending.recall
+  if(ids!==undefined&&(!Array.isArray(ids)||!ids.length||ids.length>a.ids.length||
+   new Set(ids).size!==ids.length||!ids.every(i=>a.ids.includes(i))))return false
+  if(proof.step===null)return !ids||['dictation','context'].includes(a.phase)||
+   a.phase==='recall'&&ids.every(i=>!a.queue.includes(i))
+  return proof.step==='recall'&&a.phase==='recall'&&!a.unheard&&!a.contextDone&&!!ids&&
+   a.queue.length>0&&a.queue.every(i=>ids.includes(i))
+ }
 function validateN5Group(t){
  const ids=x=>arr(x,673,i=>nit(i,673));
  check(int(t.size,673,1)&&ids(t.done));
@@ -142,11 +166,12 @@ function validateN5Group(t){
  check(obj(a)&&ids(a.ids)&&a.ids.length&&ids(a.queue)&&ids(a.missed)&&
   (a.pick==null?a.ids.every(i=>!t.done.includes(i)):int(a.pick,Math.ceil(673/t.size),1)&&a.ids.length===Math.min(t.size,673-(a.pick-1)*t.size)&&a.ids.every(i=>Math.floor(i/t.size)+1===a.pick))&&
   [...a.queue,...a.missed].every(i=>a.ids.includes(i))&&[...phases,'ready'].includes(a.phase)&&nit(a.cursor,a.ids.length)&&
-  validDeferred(a)&&(phases.slice(1).includes(a.phase)===!!a.queue.length));
+  validDeferred(a)&&validN5ReadingProof(a)&&(phases.slice(1).includes(a.phase)===!!a.queue.length));
 }
 function validateN5Book(t){
- check(dict(t,673,(id,o)=>numberKey(id,673)&&keys(o).length&&dict(o,6,(mode,r)=>
-  phases.slice(1).includes(mode)&&obj(r)&&int(r.count,Number.MAX_SAFE_INTEGER,1)&&small(r.answer,256)&&stampOK(r.firstAt)&&stampOK(r.lastAt)&&
+ check(dict(t,673,(id,o)=>numberKey(id,673)&&keys(o).length&&dict(o,64,(mode,r)=>
+  ev.n5Task(+id,mode)?.task===mode&&obj(r)&&(!has(r,'presentation')||ev.n5PresentationOK(+id,mode,r.presentation))&&
+  int(r.count,Number.MAX_SAFE_INTEGER,1)&&small(r.answer,256)&&stampOK(r.firstAt)&&stampOK(r.lastAt)&&
   r.firstAt<=r.lastAt&&(r.correctedAt===null||stampOK(r.correctedAt)&&r.correctedAt>=r.lastAt))));
 }
 function validateAdvanced(t){
@@ -166,6 +191,17 @@ const word4=id=>typeof id==='string'&&id[0]==='b'&&numberKey(id.slice(1),637);
 const linked5=id=>typeof id==='string'&&id[0]==='a'&&numberKey(id.slice(1),673);
 const wordId=id=>word4(id)||typeof id==='string'&&(id[0]==='a'&&numberKey(id.slice(1),673)||/^w[ぁ-ヿ一-龥々ーＡ-Ｚ０-９]{1,35}$/.test(id));
 const point=id=>typeof id==='string'&&has(by,id);
+function validN4ReadingProof(g){
+ const proof=g.readingProof;
+ if(proof===undefined)return true;
+ if(!obj(proof)||!fieldList(proof,['step','pending'])||!has(proof,'step')||
+  !obj(proof.pending)||!fieldList(proof.pending,['recall']))return false;
+ const ids=proof.pending.recall;
+ if(ids!==undefined&&(!arr(ids,g.ids.length,i=>g.ids.includes(i))||!ids.length))return false;
+ if(proof.step===null)return !ids||phases.indexOf(g.phase)>=phases.indexOf('recall');
+ return proof.step==='recall'&&g.phase==='recall'&&!g.unheard&&!g.contextDone&&
+  !!ids&&g.queue.length>0&&g.queue.every(i=>ids.includes(i));
+}
 function validateUnion(t){
  const validCard=x=>obj(x)&&['born','read','last','due'].every(k=>!x[k]||dateOK(x[k]))&&['n','fail'].every(k=>x[k]==null||Number.isFinite(x[k]));
  check(dict(t.g,388,(id,v)=>point(id)&&validCard(v))&&dict(t.v,5000,(id,v)=>wordId(id)&&validCard(v)));
@@ -177,7 +213,7 @@ function validateUnion(t){
  if(a!=null){
   check(obj(a)&&arr(a.ids,637,word4)&&a.ids.length&&(a.pick==null?a.ids.every(i=>!done.includes(i)):int(a.pick,Math.ceil(637/t.n4Size),1)&&a.ids.length===Math.min(t.n4Size,637-(a.pick-1)*t.n4Size))&&validDeferred(a)&&
    nit(a.cursor,a.ids.length)&&phases.includes(a.phase)&&[a.queue,a.missed].every(part=>arr(part,a.ids.length,id=>a.ids.includes(id)))&&
-   (a.phase==='study'?!a.queue.length&&!a.missed.length:a.queue.length&&a.cursor===a.ids.length-1));
+   (a.phase==='study'?!a.queue.length&&!a.missed.length:a.queue.length&&a.cursor===a.ids.length-1)&&validN4ReadingProof(a));
  }
  const r=t.resume;if(r)check(obj(r)&&point(r.id)&&int(r.i,7)&&int(r.idx,99)&&(!r.round||Array.isArray(r.round.h)&&r.round.h.length<10&&r.round.id===r.id));
  check(Array.isArray(t.log)&&t.log.length<=100000&&t.log.every(l=>obj(l)&&dateOK(l.d)&&int(l.time,99999999999999)&&[true,false,null].includes(l.ok)&&
@@ -266,7 +302,7 @@ function validSpellingProgressId(id){
    (/^\d{1,15}$/.test(reading)||(kana.test(reading)&&kanaLetter.test(reading)));
 }
 function validate(m,f,v){
- if(f==='evidence')return m==='upper'?upper.inspect(v):ev.inspect(v);
+ if(f==='evidence')return m==='upper'?upper.inspect(v):m==='words'?ev.inspectWords(v):ev.inspect(v);
  checkStrings(v);
  if(m==='groups'&&f==='level'){check(backupLevels.includes(v));return}
  check(obj(v));
@@ -296,7 +332,7 @@ function validate(m,f,v){
   default:check(false);
  }
 }
-const extras={n4:['plan'],lower:['plan','cursors'],upper:['evidence','cursors'],daily:['evidence']};
+const extras={n4:['plan'],lower:['plan','cursors'],words:['evidence'],upper:['evidence','cursors'],daily:['evidence']};
 function put(modules,m,f,v){
  check(has(names,m)&&(has(paths[m]||{},f)||extras[m]?.includes(f)));
  const t=clean(m,f,v);validate(m,f,t);
@@ -337,9 +373,12 @@ function route(m,x){
    if(nit(id,673)&&m.n5?.daily?.cards[id]&&m.n5.record?.[id]?.date===m.n5.daily.cards[id].born)
     return {kind,id,review:x.review===true};
    break;
-  case 'n5-retry':
-   if(nit(id,673)&&phases.slice(1).includes(phase)&&m.n5?.notebook?.[id]?.[phase]?.correctedAt===null)return {kind,id,phase};
+  case 'n5-retry':{
+   const a=ev.n5Task(id,x.sub??phase);
+   if(a?.phase===phase&&m.n5?.notebook?.[id]?.[a.task]?.correctedAt===null)
+    return {kind,id,phase,...(x.sub?{sub:a.task}:{})};
    break;
+  }
   case 'n4-card':case 'n4-spell':case 'n4-retry':{
    const p=m.n4?.plan;
    if(linked5(id)&&m.lower?.plan){
@@ -458,6 +497,11 @@ function snapshot(selected){
   if(m==='daily'){
    const data=ev.snapshot();if(keys(data.journals).length||keys(data.contexts).length)put(modules,m,'evidence',data);
   }
+  // In all-data files the complete daily journal already carries these
+  // events. Derive the words-only view on import rather than store it twice.
+  if(m==='words'&&!selected.includes('daily')){
+   const data=ev.projectWords();if(keys(data.journals).length)put(modules,m,'evidence',data);
+  }
   if(m==='upper'){
    const data=upper.snapshot();if(data.records.length)put(modules,m,'evidence',data);
   }
@@ -479,6 +523,7 @@ function snapshot(selected){
  const resume=safeRoutes(modules,localRoutes(localStorage.getItem(launcher)));
  return {app:schema,version:1,createdAt:Date.now(),modules,...(resume.length?{resume}:{})};
 }
+const groupExportTime=new WeakMap();
 function normalize(payload){
  check(obj(payload));const modules={};
  const add=(m,f,x)=>put(modules,m,f,x);
@@ -492,6 +537,9 @@ function normalize(payload){
   add('n5','record',payload.record);
   if(payload.pos)add('n5','position',{prefs:{},pos:{round:[],...payload.pos}});
   for(const f of ['groups','notebook','daily'])if(payload[f]!=null)add('n5',f,payload[f]);
+ }else if(payload.deck==='biyori.advanced.v1'&&payload.count===advancedDeckSize){
+  add('words','cards',payload.progress);
+  if(has(payload,'evidence'))add('words','evidence',payload.evidence);
  }else if(payload.library==='biyori-n32')add('upper','course',payload);
  else if(payload.kind==='biyori.upper.study')add('upper','evidence',payload);
  else if(payload.app==='biyori.learning-evidence')add('daily','evidence',payload);
@@ -509,17 +557,70 @@ function normalize(payload){
  }else if(payload.version===1&&payload.practice&&payload.session)add('verbs','cards',payload);
  else check(false);
  check(keys(modules).length);
- if(payload.app===schema)bookmarks.set(modules,safeRoutes(modules,payload.resume));
+ if(payload.app===schema){
+  bookmarks.set(modules,safeRoutes(modules,payload.resume));
+  for(const part of [modules.n5?.groups,modules.n4?.plan])if(part)groupExportTime.set(part,payload.createdAt);
+ }
  return modules;
 }
 // A merge is a union, never a restore-over-local. In particular, do not
 // revive an old pending answer by replacing a local correction or draft.
 const fromMissing=(a,b)=>{for(const [k,v] of entries(b))if(!has(a,k))a[k]=v;return a};
-function joinGroup(a,b,size,done,active){
+// A numbered group may intentionally repeat completed words. Suppress only
+// an older, demonstrably continued first pass: exactly this ordered group
+// was next in the same completion list (later groups do not undo it),
+// the original answers are still
+// present, and every queued item then passed that phase after this export.
+// Ambiguous history, fresh replays and imports to an empty device are kept.
+function finishedNumberedPass(a,b,size,done,active,proof){
+ const g=b[active],at=groupExportTime.get(b),prior=b[done]||[];
+ if(!at||!g.pick||!g.queue.length||a[size]!==b[size]||g.ids.some(id=>prior.includes(id))||
+   JSON.stringify((a[done]||[]).slice(0,prior.length+g.ids.length))!==JSON.stringify([...prior,...g.ids]))return false;
+ const ids=new Set(g.ids),matched=new Set(),left=new Set(g.queue);
+ if(active==='active'){
+  if(!proof?.selectedEvidence||!proof.journals)return false;
+  const observed=proof.readJournals();if(!observed)return false;
+  const saved=new Map(observed);
+  for(const [key,rows] of entries(proof.journals)){
+   const local=saved.get(key);
+   for(const [i,row] of rows.entries())if(row[1]===6&&ids.has(row[2])){
+    if(row[0]>at||JSON.stringify(local?.[i])!==JSON.stringify(row))return false;
+    matched.add(row[2]);
+   }
+  }
+  for(const [,rows] of observed)for(const r of rows){
+   if(r[1]!==6||r[5]!==1||r[0]<=at)continue;
+   const a=ev.n5Task(r[2],r[3]);
+   if(a?.phase===g.phase&&(a.lane==='group'||a.lane==='legacy'))left.delete(r[2]);
+  }
+ }else{
+  const history=x=>x.log.filter(r=>r.mode==='词汇'&&ids.has(r.id));
+  const local=history(a),old=history(b);
+  const passes=new Set();
+  for(const r of local.slice(old.length))if(r.ok&&r.time>at){
+   passes.add([r.id,r.phase,r.d].join('/'));
+   if(r.phase===g.phase)left.delete(r.id);
+  }
+  for(const [i,row] of old.entries()){
+   const here=local[i];
+   if(!here||row.time>at)return false;
+   if(JSON.stringify(here)!==JSON.stringify(row)){
+    // Correcting this exact miss may have filled its one mutable field.
+    if(row.fixed||row.ok!==false||row.err!==row.id||!dateOK(here.fixed)||
+     !passes.has([row.id,row.phase,here.fixed].join('/'))||
+     JSON.stringify({...here,fixed:row.fixed})!==JSON.stringify(row))return false;
+   }
+   matched.add(row.id);
+  }
+ }
+ return matched.size===ids.size&&!left.size;
+}
+function joinGroup(a,b,size,done,active,proof){
  const x=a[active],y=b[active];
+ const finished=!x&&y&&finishedNumberedPass(a,b,size,done,active,proof);
  const merged=join(a[done]||[],b[done]||[]).filter(i=>x?.pick||!x?.ids.includes(i));
  if(has(a,done)||has(b,done))a[done]=merged;
- if(!x&&y&&(y.pick||!y.ids.some(i=>merged.includes(i)))&&(!a[size]||a[size]===b[size]))a[active]=y;
+ if(!x&&y&&!finished&&(y.pick||!y.ids.some(i=>merged.includes(i)))&&(!a[size]||a[size]===b[size]))a[active]=y;
  if(!a[size]&&b[size])a[size]=b[size];
 }
 const passKey=(l,d=l.d)=>[l.id,l.phase,d].join('/');
@@ -616,7 +717,7 @@ function journalReopen(proof,source,id,mode,suffix){
    const tickets=new Map();
    for(const [key,rs] of segments)rs.forEach((r,i)=>{
     if(![2,6,8].includes(r[1])||![1,2,3].includes(r[5]))return;
-    const token=[r[1],r[2],r[4]].join('/');
+    const token=[r[1],r[2],r[4],...(r[1]===6?[r[3]]:[])].join('/');
     const rows=tickets.get(token)??[];
     rows.push({r,key,i,day:key.slice(0,10)});tickets.set(token,rows);
    });
@@ -625,7 +726,7 @@ function journalReopen(proof,source,id,mode,suffix){
   proof.reopeningHistory=observed?[index(observed),index(entries(proof.journals))]:null;
  }
  if(!proof.reopeningHistory)return null;
- const token=[source,id,mode].join('/');
+ const token=[source,id,mode,...(source===6?[suffix]:[])].join('/');
  const [before,after]=proof.reopeningHistory.map(m=>m.get(token));
  if(!before?.length||!after||after.length<=before.length)return null;
  const order=(a,b)=>a.r[0]-b.r[0]||a.key.localeCompare(b.key)||a.i-b.i;
@@ -645,8 +746,10 @@ function journalReopen(proof,source,id,mode,suffix){
 const nearNoteStamp=(date,e)=>!!e&&date!==null&&Math.abs(Date.parse(date)-e.r[0])<=1000;
 function reopenN5(local,incoming,id,phase,proof){
  if(!local.correctedAt||incoming.correctedAt!==null||incoming.firstAt!==local.firstAt||
-    incoming.lastAt<=local.correctedAt||!has(reopeningMode,phase))return false;
- const chain=journalReopen(proof,6,+id,reopeningMode[phase],phase.slice(0,8));
+    incoming.lastAt<=local.correctedAt)return false;
+ const a=ev.n5Task(+id,phase);
+ if(!a)return false;
+ const chain=journalReopen(proof,6,+id,reopeningMode[a.phase],a.suffix);
  if(!chain||chain.next.r[5]!==2||chain.lastMiss?.r[5]!==2||
     !nearNoteStamp(local.lastAt,chain.lastMiss)||!nearNoteStamp(incoming.lastAt,chain.next)||
     !nearNoteStamp(local.correctedAt,chain.lastCorrection))return false;
@@ -657,15 +760,44 @@ function joinN5Notebook(a,b,proof){
  for(const [id,modes] of entries(b))for(const [mode,incoming] of entries(modes)){
   const book=a[id]??={},local=book[mode];
   if(!local){book[mode]=incoming;continue}
-  const sameMistake=local.firstAt===incoming.firstAt&&local.lastAt===incoming.lastAt&&
-    local.count===incoming.count&&local.answer===incoming.answer;
+  const sameMistake=sameN5Mistake(local,incoming);
+  const active=(proof.n5Calendar?.local?.cards[id]?.pending||{});
+  const needsCalendar=Object.values(active).some(x=>x.task===mode&&x.at===local.lastAt);
+  const calendarAgrees=!needsCalendar||proof.n5Calendar?.fixed.has(id+'/'+mode);
   // Backup creation time alone is not a correction. Only the same word,
   // drill and exact last incorrect attempt can be resolved by a dated pass.
-  if(sameMistake&&incoming.correctedAt&&(!local.correctedAt||incoming.correctedAt>local.correctedAt))
+  if(sameMistake&&calendarAgrees&&incoming.correctedAt&&(!local.correctedAt||incoming.correctedAt>local.correctedAt))
    book[mode]={...local,correctedAt:incoming.correctedAt};
   else if(reopenN5(local,incoming,id,mode,proof))book[mode]={...local,count:incoming.count,answer:incoming.answer,
    lastAt:incoming.lastAt,correctedAt:null};
  }
+}
+function sameN5Mistake(a,b){
+ return !!a&&!!b&&a.firstAt===b.firstAt&&a.lastAt===b.lastAt&&a.count===b.count&&a.answer===b.answer&&a.presentation===b.presentation;
+}
+// The only existing calendar slot an import may change is a locally
+// observed pending task whose exact archived note has since been corrected.
+// Recompute from local progress; never copy a foreign review card over it.
+function repairN5Calendar(local,other,previous,incoming){
+ const repaired=new Map(),fixed=new Set();
+ if(local&&other&&previous)for(const id of local.order){
+  const x=local.cards[id],y=other.cards[id];
+  if(!x.pending||x.due||!y||x.born!==y.born)continue;
+  const n={...x,pending:{...x.pending}};
+  const passes=Object.entries(x.pending).flatMap(([k,t])=>{
+   const a=previous[id]?.[t.task],b=incoming[id]?.[t.task];
+   return y[k]===3&&a?.correctedAt===null&&a.lastAt===t.at&&sameN5Mistake(a,b)&&b.correctedAt>a.lastAt?
+    [{k,t,at:Date.parse(b.correctedAt)}]:[];
+  }).sort((a,b)=>a.at-b.at);
+  for(const {k,t,at} of passes){
+   if(n.due)break;
+   const near=at-Date.parse(y.last);
+   const when=y.due&&near>=-14*3600000&&near<=36*3600000?y.last:ev.ymd(new Date(at));
+   if(k==='s'&&y.hint)n.hint=true;
+   Study.score(n,k,true,when);fixed.add(id+'/'+t.task);repaired.set(id,n);
+  }
+ }
+ return {local,repaired,fixed};
 }
 // Exact existing advanced-dictation deck indices, paired with the
 // word|kana storage keys (older numeric-only keys remain untouched).
@@ -726,8 +858,8 @@ function advancedProofs(meta){
    else if(row.i>before.i)map.set(k,{...row,ambiguous:before.ambiguous});
   }
  };
- if(meta.selectedEvidence&&meta.journals){
-  const observed=meta.readJournals();
+ if(meta.wordJournals){
+  const observed=meta.readWordJournals();
   if(!observed)return meta.advancedProofs=()=>false;
   for(const [segment,rows] of observed)
    rows.forEach(([at,source,id,suffix,code,result],i)=>{
@@ -735,14 +867,13 @@ function advancedProofs(meta){
     if(source!==2||!mode||![2,3].includes(result))return;
     mark(localMiss,noteTicket(id,mode),{at,key:id+'.'+suffix,day:segment.slice(0,10),segment,i});
    });
-  for(const [segment,events] of entries(meta.journals)){
+  const originals=new Map(observed);
+  for(const [segment,events] of entries(meta.wordJournals)){
    if(!events.some(r=>r[1]===2))continue; // compact v1 code for advanced words
    let prefix=0;
-   try{
-    const current=parse(meta.observe('biyori.evidence.v1.'+segment)||'[]');
-    while(prefix<events.length&&prefix<current.length&&
-      JSON.stringify(current[prefix])===JSON.stringify(events[prefix]))prefix++;
-   }catch{}
+   const current=originals.get(segment)||[];
+   while(prefix<events.length&&prefix<current.length&&
+     JSON.stringify(current[prefix])===JSON.stringify(events[prefix]))prefix++;
    for(let i=0;i<events.length;i++){
     const [at,source,id,suffix,code,result,flags]=events[i];
     const mode=advancedModeCodes.get(code);
@@ -776,8 +907,11 @@ function mergeRegular(m,f,a,b,proof){
    break;
   }
   case 'extra.spelling':mergeSpecialSpelling(a,b,proof);break;
-  case 'n5.daily':for(const id of b.order)if(!has(a.cards,id)){a.order.push(id);a.cards[id]=b.cards[id]}break;
-  case 'n5.groups':joinGroup(a,b,'size','done','active');break;
+  case 'n5.daily':
+   for(const id of b.order)if(!has(a.cards,id)){a.order.push(id);a.cards[id]=b.cards[id]}
+   for(const [id,x] of proof.n5Calendar?.repaired??[])a.cards[id]=x;
+   break;
+  case 'n5.groups':joinGroup(a,b,'size','done','active',proof);break;
   case 'n5.notebook':joinN5Notebook(a,b,proof);break;
   case 'words.cards':
    fromMissing(a.seen,b.seen);fromMissing(a.cards,b.cards);
@@ -789,7 +923,8 @@ function mergeRegular(m,f,a,b,proof){
        advancedProofs(proof)(id,phase,local.date))notes[phase]={...local,corrected:true};
     else if(local.corrected&&!incoming.corrected&&incoming.count>local.count&&
             incoming.date>=local.date&&has(reopeningMode,phase)){
-     const chain=journalReopen(proof,2,+id,reopeningMode[phase]);
+     const advancedOnly=proof.advancedOnly??={journals:proof.wordJournals,readJournals:proof.readWordJournals,selectedEvidence:!!proof.wordJournals};
+     const chain=journalReopen(advancedOnly,2,+id,reopeningMode[phase]);
      // The legacy word note has no timestamp. Require date and cumulative
      // miss count to agree with the shared original and new exact attempts.
      if(chain?.lastCorrection&&chain.lastMiss.day===local.date&&chain.next.day===incoming.date&&
@@ -818,16 +953,38 @@ function plan(modules,selected){
   if(!observed.has(key))observed.set(key,localStorage.getItem(key));
   return observed.get(key);
  };
- let inspectedJournals=null, parsedJournals;
- const metadata={journals:modules.daily?.evidence?.journals,selectedEvidence:selected.includes('daily'),observe,readJournals(){
+ const dailySelected=selected.includes('daily')?modules.daily?.evidence:null;
+ const wordsSelected=selected.includes('words')?(modules.words?.evidence||
+   (modules.words&&modules.daily?.evidence?ev.projectWords(modules.daily.evidence):null)):null;
+ const evidencePlan=dailySelected||wordsSelected?ev.preview(ev.joinWords(dailySelected,wordsSelected)):null;
+ const wordScope=ev.joinWords(dailySelected,wordsSelected);
+ let inspectedJournals=null, parsedJournals, parsedWordJournals;
+ const journalData=journals=>({app:'biyori.learning-evidence',version:1,createdAt:Date.now(),journals,contexts:{}});
+ const metadata={journals:dailySelected?.journals,selectedEvidence:!!dailySelected,
+   wordJournals:wordScope?ev.projectWords(wordScope).journals:null,observe,readJournals(){
   if(parsedJournals!==undefined)return parsedJournals;
   inspectedJournals=journalKeys();
   try{
    const rows=inspectedJournals.map(k=>[k.slice(journalPrefix.length),parse(observe(k))]);
-   ev.inspect({app:'biyori.learning-evidence',version:1,createdAt:Date.now(),journals:Object.fromEntries(rows),contexts:{}});
+   ev.inspect(journalData(Object.fromEntries(rows)));
    return parsedJournals=rows;
   }catch{return parsedJournals=null}
+ },readWordJournals(){
+  if(parsedWordJournals!==undefined)return parsedWordJournals;
+  const source=metadata.readJournals();
+  return parsedWordJournals=source?entries(ev.projectWords(journalData(Object.fromEntries(source))).journals):null;
  }};
+ if(selected.includes('n5')&&modules.n5?.notebook){
+  const daily=observe(paths.n5.daily),book=observe(paths.n5.notebook);
+  if(daily!==null)validate('n5','daily',parse(daily));
+  if(book!==null)validate('n5','notebook',parse(book));
+  metadata.n5Calendar=repairN5Calendar(daily===null?null:Study.load(parse(daily)),modules.n5.daily,
+    book===null?null:parse(book),modules.n5.notebook);
+ }
+ if(evidencePlan){
+  writes.push(...evidencePlan.writes);
+  for(const [key,old] of evidencePlan.reads)observed.set(key,old);
+ }
 
  const queue=(key,old,raw)=>{
   if(raw!==old)writes.push({key,old,raw});
@@ -843,8 +1000,12 @@ function plan(modules,selected){
     continue;
    }
    if(f==='evidence'){
-    const p=(m==='upper'?upper:ev).preview(v);
-    writes.push(...p.writes);for(const row of p.writes)observed.set(row.key,row.old);details.push('新增 '+p.added+' 次作答');continue;
+    if(m==='upper'){
+     const p=upper.preview(v);
+     writes.push(...p.writes);for(const row of p.writes)observed.set(row.key,row.old);
+     details.push('新增 '+p.added+' 次作答');
+    }
+    continue;
    }
    if(f==='cursors'){
     let n=0;view.cursors={};
@@ -872,6 +1033,7 @@ function plan(modules,selected){
    if(m==='groups'&&f==='course')details.push(keys(v.levels).length+' 个等级');
    if(m==='upper'&&f==='course')details.push(keys(v.marks).length+' 个自评');
   }
+  if(evidencePlan&&(dailySelected?m==='daily':m==='words'))details.push('新增 '+evidencePlan.added+' 条学习记录');
   rows.push(names[m]+(details.length?'：'+details.join('，'):''));
  }
  if(keys(parts).length){
@@ -925,8 +1087,9 @@ function apply({writes,observed,inspectedJournals}){
 }
 box.innerHTML='<p>只在本机读写。换设备或从旧站迁移时，先在原浏览器导出，再在这里选文件。旧版动词、N5、计划、进阶语法和小结文件也能分次导入。</p>'+
  '<fieldset><legend>选择备份或恢复范围</legend>'+entries(names).map(([m,label])=>'<label><input type="checkbox" checked value="'+m+'">'+label+'</label>').join('')+'</fieldset>'+
- '<p>普通 N5 词库与「搭配与语法」分开记录。后者的拼写、听写、错题与排期随「N5 / N4 语法与 N5 搭配练习」备份。</p>'+
- '<p>文件可能含已提交的答案与错题。新设备会尝试恢复首页续学位置。未提交的输入、本机语音设置和另一个网站的数据不会自动转移。</p>'+
+ '<p>普通 N5 词库与「搭配与语法」分开记录。后者的拼写、听写、错题与排期随「N5 / N4 语法与 N5 搭配练习」备份。单独选择「进阶词汇」也会保留该词库的作答和语境记录。</p>'+
+ '<p>文件可能含已提交的答案与错题。新设备会尝试恢复首页续学位置。未提交的输入不随备份转移；另一个网站需在原网站导出后再导入。</p>'+
+ '<p>动词练习的语速、重复次数、自动播放，以及 N5 词库的自动朗读选项，会随对应模块迁移。全站朗读倍速和设备安装的日语语音不会迁移。</p>'+
  '<div class="controls"><button type="button" id="all-select">取消全选</button><button type="button" id="all-export">导出全部记录</button><button type="button" id="all-import">选择备份并预览</button>'+
  '<input type="file" accept=".json,application/json" id="all-file" hidden></div><p id="all-stamp"></p>'+
  '<p role="status" aria-live="polite" id="all-status"></p><div class="controls"><button type="button" id="all-apply" hidden>确认合并所选记录</button><button type="button" id="all-cancel" hidden>退出预览</button></div>';

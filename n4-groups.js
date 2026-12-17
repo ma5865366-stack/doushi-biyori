@@ -1,7 +1,38 @@
 // A group's IDs stay fixed even if the library is reshuffled mid-session.
 // Persist each grade, queue and (only on completion) review dates in one write.
 const N4Groups=(()=>{
- const names=Ten.names
+ const names=Ten.names,proofBlank=()=>({step:null,pending:{}})
+ // A pre-migration group can already have advanced past an answer it
+ // copied. Keep its frozen queue, then check only those completed items'
+ // independent reading before this still-active group is set as done.
+ function priorProof(g){
+  if(g.readingProof)return g.readingProof
+  const pos=Ten.steps.indexOf(g.phase),recall=Ten.steps.indexOf('recall')
+  const ids=pos<recall?[]:g.ids.filter(id=>needsReading(id)&&(pos>recall||!g.queue.includes(id)))
+  return {step:null,pending:ids.length?{recall:ids}:{}}
+ }
+ function validProof(g){
+  const p=g.readingProof,object=x=>!!x&&typeof x==='object'&&!Array.isArray(x)
+  if(p===undefined)return true
+  if(!object(p)||Object.keys(p).length!==2||!object(p.pending)||
+   Object.keys(p.pending).some(k=>k!=='recall'))return false
+  const ids=p.pending.recall
+  if(ids!==undefined&&(!Array.isArray(ids)||!ids.length||ids.length>g.ids.length||
+   new Set(ids).size!==ids.length||!ids.every(id=>g.ids.includes(id)&&needsReading(id))))return false
+  if(p.step===null)return !ids||Ten.steps.indexOf(g.phase)>=Ten.steps.indexOf('recall')
+  return p.step==='recall'&&g.phase==='recall'&&!g.unheard&&!g.contextDone&&!!ids&&
+   g.queue.length>0&&g.queue.every(id=>ids.includes(id))
+ }
+ function supplement(g,last,proof){
+  const ids=proof.step===null&&proof.pending.recall
+  if(!ids)return null
+  const {unheard,contextDone,...keep}=g
+  return {...keep,phase:'recall',queue:Ten.shuffle(ids,last),readingProof:{step:'recall',pending:proof.pending}}
+ }
+ function groupPhaseName(g){
+  const title=g?.queue?.length?heading(g.queue[0],g.phase):names[g?.phase]
+  return (g?.readingProof?.step?'读音补测 · ':'')+(title||'')
+ }
  function validate(t){
   if(t.n4Size!=null)check(Number.isInteger(t.n4Size)&&t.n4Size>=1&&t.n4Size<=four.length)
   const listOK=a=>Array.isArray(a)&&a.length<=four.length&&new Set(a).size===a.length
@@ -12,7 +43,7 @@ const N4Groups=(()=>{
     (g.pick==null?g.ids.every(i=>!done.includes(i)):GroupPicker.valid(g.pick,t.n4Size,four.length,g.ids.length))&&
     Number.isInteger(g.cursor)&&g.cursor>=0&&g.cursor<g.ids.length&&Object.hasOwn(names,g.phase)&&
     [g.queue,g.missed].every(a=>listOK(a)&&a.every(id=>g.ids.includes(id)))&&
-    Ten.validDeferred(g)&&(g.phase==='study'?(!g.queue.length&&!g.missed.length):(g.queue.length&&g.cursor===g.ids.length-1)))
+    Ten.validDeferred(g)&&validProof(g)&&(g.phase==='study'?(!g.queue.length&&!g.missed.length):(g.queue.length&&g.cursor===g.ids.length-1)))
  }
  function write(patch){
   const next={...db,...patch}
@@ -37,7 +68,7 @@ const N4Groups=(()=>{
   if(seed!==undefined&&(!order.includes(seed)||done.has(seed)))return false
   const ids=[...(seed?[seed]:[]),...available.sort((a,b)=>tier(a)-tier(b))].slice(0,size)
   const last=seed&&ids.length===1
-  return !!ids.length&&write({n4Size:size,n4Group:{ids,phase:last?'meaning':'study',cursor:seed&&!last?1:0,queue:last?ids.slice():[],missed:[]}})
+  return !!ids.length&&write({n4Size:size,n4Group:{ids,phase:last?'meaning':'study',cursor:seed&&!last?1:0,queue:last?ids.slice():[],missed:[],readingProof:proofBlank()}})
  }
  function recognize(id){
   if(begin(10,id))location.hash='four-group'
@@ -84,13 +115,59 @@ const N4Groups=(()=>{
   308:'热心（待人亲切）',469:'热心（对某事投入）',427:'终于（最终的结果，可好可坏）',593:'终于（好不容易才做到）'
  }
  function clue(id){return clues[+id.slice(1)]||wordBank[id][2]}
- function accepts(id,value,hear=false){
+ function acceptsLegacy(id,value,hear=false){
   const [w,k]=wordBank[id],i=+id.slice(1)
   const alt=hear?[]:otherReadings[i]||[]
-  return Spelling.matches(w,k,value)||Spelling.accepts(w,value,...(variants[i]||[]),...alt)||
+  const writing=i===38&&w==='一度'?['1度']:[]
+  // A second kana spelling can denote a different pronunciation. These
+  // Chinese-clue variants are not evidence of the original played reading.
+  const forms=(variants[i]||[]).filter(form=>!hear||!/^[ぁ-ゖァ-ヶー・]+$/u.test(form)||Spelling.kana(form)===Spelling.kana(k))
+  return (hear?Spelling.accepts(w,value,k):Spelling.matches(w,k,value))||Spelling.accepts(w,value,...forms,...alt,...writing)||
    (/^[a-z'-]+$/i.test(value.trim())&&[k,...alt].some(r=>norm(value)===kana(r)))
  }
- function grade(g,val,forgot=false,choiceOK,retryOnly=false,aid){
+ const hasHan=value=>/\p{Script=Han}/u.test(value)
+ const pureHan=value=>/^[\p{Script=Han}々]+$/u.test(value)
+ const writtenForms=id=>[wordBank[id][0],...(variants[+id.slice(1)]||[])]
+ const readingForm=id=>writtenForms(id).find(hasHan)||wordBank[id][0]
+ function needsReading(id){
+  return Ten.needsReading(clue(id),val=>acceptsLegacy(id,val))
+ }
+ function accepts(id,value,hear=false,reading=!hear&&needsReading(id)){
+  return acceptsLegacy(id,value,hear)&&(!reading||hear||Ten.kanaText(value))
+ }
+ function readingNotice(id,field,status){
+  return Ten.readingFeedback(field,status,val=>acceptsLegacy(id,val))
+ }
+ function sceneCopies(id){
+  const w=wordBank[id][0], [,zh,,parts]=N4Scenes[+id.slice(1)]
+  if(!hasHan(w))return false
+  const visible=parts.map(([part,,marked])=>marked?'？':part).join('')
+  const key=Spelling.kana(w)
+  return [zh,visible].some(s=>Spelling.kana(s).includes(key))
+ }
+ function choiceView(id,phase){
+  if(!(phase==='context'?sceneCopies(id):needsReading(id)))return {}
+  if(phase==='meaning'||phase==='context'){
+   const context=phase==='context'
+   return {kind:context?'context-kana':'han-to-kana',title:context?'按例句选读音':'看汉字选读音',stepLabel:'选读音',
+    ...(context?{}:{prompt:readingForm(id),promptLang:'ja'}),optionLang:'ja',
+    label:([,k])=>k,eligible:([,k],i)=>Ten.kanaText(k)&&!acceptsLegacy(id,k)}
+  }
+  if(phase==='reverse'){
+   const [,k]=wordBank[id],whole=pureHan(readingForm(id))
+   return {kind:'kana-to-han',title:'看假名选日语写法',stepLabel:'选写法',prompt:k,promptLang:'ja',optionLang:'ja',
+    label:(r,i)=>readingForm(i),
+    eligible:(r,i)=>{const form=readingForm(i)
+     return (whole?pureHan(form):hasHan(form))&&!acceptsLegacy(id,form)&&!acceptsLegacy(i,k)
+    }}
+  }
+  return {}
+ }
+ function heading(id,phase){
+  return (phase==='context'?sceneCopies(id):needsReading(id))?({meaning:'看汉字选读音',reverse:'看假名选日语写法',
+   spelling:'提示拼写读音',recall:'看中文默写读音',context:'按例句选读音'})[phase]||names[phase]:names[phase]
+ }
+ function grade(g,val,forgot=false,choiceOK,retryOnly=false,aid,presentation='',prompt){
   if(!g||(!retryOnly&&g!==db.n4Group)||!g.queue.length||(!forgot&&!val.trim()))return
   const {phase}=g,[id,...queue]=g.queue,[w,k,m]=wordBank[id],d=today()
   const ok=!forgot&&(choiceOK??accepts(id,val,phase==='dictation')),missed=g.missed.slice(),v={...db.v}
@@ -102,7 +179,7 @@ const N4Groups=(()=>{
   const log=db.log.map(l=>ok&&l.err===id&&l.phase===phase&&!l.fixed&&
    (!retryOnly||l.mode==='词汇'&&l.id===id&&l.ok===false)?{...l,fixed:d}:l)
   const exposed=courseWordAid.hinted(aid)
-  log.push({id,phase,mode:'词汇',type:'词汇',hint:phase==='spelling'||exposed,err:ok?null:id,raw:phase==='meaning'?w:phase==='context'?N4Scenes[+id.slice(1)][1]:clue(id),val:forgot?'':val,ans:w+'（'+k+'） · '+m,d,time:Date.now(),ok,why:names[phase]+(ok?'通过':forgot?' · 想不起来':Ten.choice(phase)?' · 词义或语境不符':' · 请对照词形和读音')})
+  log.push({id,phase,mode:'词汇',type:'词汇',hint:phase==='spelling'||exposed,...(presentation?{presentation}:{}),err:ok?null:id,raw:prompt??(phase==='meaning'?w:phase==='context'?N4Scenes[+id.slice(1)][1]:clue(id)),val:forgot?'':val,ans:w+'（'+k+'） · '+m,d,time:Date.now(),ok,why:heading(id,phase)+(ok?'通过':forgot?' · 想不起来':Ten.choice(phase)?' · 词义或语境不符':' · 请对照词形和读音')})
   // A notebook correction updates only this phase's log. It must not
   // advance the active group or move an unlearned word into spaced review.
   if(retryOnly){
@@ -111,9 +188,10 @@ const N4Groups=(()=>{
    if(ok)window.BiyoriResume?.clear('n4-retry',{id,phase})
    return {ok,next:null,exposed}
   }
-  let next={...g,queue,missed}
+  const proof=priorProof(g)
+  let next={...g,queue,missed,readingProof:proof}
   if(!queue.length){
-   next=Ten.advance(next,id)
+   next=(!proof.step&&Ten.advance(next,id))||supplement(g,id,proof)
    if(!next){
     for(const i of g.ids){
      v[i]={...v[i]}
@@ -133,7 +211,7 @@ const N4Groups=(()=>{
   const done=db.n4Done?.length||0
   const g=db.n4Group
   const knownCount=g?0:Math.min(10,knownPool().length)
-  const setup=g?link((g.pick?'继续第 '+g.pick+' 组':'继续本组')+' · '+names[g.phase]+'　'+(g.phase==='study'?(g.cursor+1)+' / '+g.ids.length:'剩 '+g.queue.length+' 词'),'four-group','btn main'):
+  const setup=g?link((g.pick?'继续第 '+g.pick+' 组':'继续本组')+' · '+groupPhaseName(g)+'　'+(g.phase==='study'?(g.cursor+1)+' / '+g.ids.length:'剩 '+g.queue.length+' 词'),'four-group','btn main'):
    GroupPicker.form(db.n4Size||10,four.length)+(knownCount?'<button id="tenKnown">用已学词直接练 · '+knownCount+' 词</button>':'')
   return box('分组学习 · 已通过 '+done+' / '+four.length,'<p>'+Ten.guide+'</p>'+setup+
    '<p><small>答错的词排到本轮末尾。整组通过后，自动加入间隔复习。</small></p>'+row(link('N4 错题本','four-errors')))
@@ -143,7 +221,7 @@ const N4Groups=(()=>{
   if($('tenKnown'))$('tenKnown').onclick=()=>{
    const ids=Ten.shuffle(knownPool()).slice(0,10)
    if(!ids.length||db.n4Group)return
-   if(write({n4Group:{ids,cursor:ids.length-1,phase:'meaning',queue:ids.slice(),missed:[]}})){
+   if(write({n4Group:{ids,cursor:ids.length-1,phase:'meaning',queue:ids.slice(),missed:[],readingProof:proofBlank()}})){
     if(location.hash==='#four-group')show()
     else location.hash='four-group'
    }
@@ -154,7 +232,7 @@ const N4Groups=(()=>{
     if(pick&&ids.some((id,i)=>order[(pick-1)*size+i]!==id)){
      bind();$('groupPreview').textContent='词表已打乱，请重新选择分组。';return
     }
-    const started=pick?write({n4Size:size,n4Group:{pick,ids,cursor:0,phase:'study',queue:[],missed:[]}}):begin(size)
+    const started=pick?write({n4Size:size,n4Group:{pick,ids,cursor:0,phase:'study',queue:[],missed:[],readingProof:proofBlank()}}):begin(size)
     if(!started)return
     if(location.hash==='#four-group')show()
     else location.hash='four-group'
@@ -188,12 +266,14 @@ const N4Groups=(()=>{
   const id=study?ids[cursor]:queue[0],[w,k,m]=wordBank[id]
   const token=retryOnly?'n4-retry':'n4-group',meta={id,phase}
   window.BiyoriResume?.mark(token,meta)
-  const aid=study?null:courseWordAid.begin(id,(retryOnly?'retry:':'group:')+phase,{hold:!retryOnly})
+  const supplementing=!!g.readingProof?.step
+  const aid=study?null:courseWordAid.begin(id,(retryOnly?'retry:':'group:')+(supplementing?'reading-check:':'')+phase,{hold:!retryOnly})
   if(Ten.choice(phase)){
-   const item=Ten.question(g,order,i=>phase==='reverse'?[...wordBank[i].slice(0,2),clue(i)]:wordBank[i])
+   const view=choiceView(id,phase)
+   const item=Ten.question(g,order,i=>[...wordBank[i].slice(0,2),clue(i)],view)
    draw(null,'<div class="n4Sheet">'+item.html+'</div>')
    item.bind((ok,val,forgot)=>{
-    const result=grade(g,val,forgot,ok,retryOnly,aid)
+    const result=grade(g,val,forgot,ok,retryOnly,aid,view.kind,view.prompt)
     if(!result)return
     stop();N4View.update();N4View.listings()
     if(retryOnly){
@@ -201,20 +281,23 @@ const N4Groups=(()=>{
      queueMicrotask(()=>{if(target.isConnected&&target===$('tenResult'))bindRetry(result.ok)})
      return {error:'还没答对，可以再试一次。',done:retryFooter(result.ok)}
     }
-    if(result.next)return {phase:result.next.phase}
+    if(result.next)return {phase:result.next.phase,nextTitle:groupPhaseName(result.next)}
     $('changeN4Group').hidden=true;$('n4Setup').innerHTML=panel();bind()
     return {done:'<h2>本组完成</h2><p>'+ids.length+' 词已加入间隔复习，'+g.missed.length+' 词订正后通过。</p><p lang="ja">'+g.missed.map(i=>esc(wordBank[i][0])).join('　')+'</p>'+row(link('返回词库','four','btn main')+link('N4 错题本','four-errors'))}
    },show,()=>speak(k,id),()=>speak(N4Scenes[+id.slice(1)][0],id,true,true))
    return
   }
+  const reading=!study&&!hear&&needsReading(id)
+  const presentation=reading?'read-'+phase:'',title=groupPhaseName(g)
   const sound='<button id="groupAudio" class="n4Speak">'+N4View.sound+' 播放单词</button>'+N4Audio.controls()
   const card=study?N4View.card(id,'id="groupAudio"',
     '<span>'+(g.pick?'第 '+g.pick+' 组':'本组')+'词卡　·　'+(cursor+1)+' / '+ids.length+'</span><span>先认读</span>',
     '<button id="groupBack" '+(!cursor?'disabled':'')+'>上一词</button>'+
     '<button class="main" id="groupAdvance">'+(cursor+1===ids.length?'认识，开始选词':'认识，下一词')+'</button>'):
-   `<div class="n4Sheet n4Test"><div class="n4Head"><span>${names[phase]}</span><span>还剩 ${queue.length} / ${ids.length} 词</span></div>
-   <div class="n4Term">${hear?'<h2>听读音，写日语</h2>'+sound+'<p><small>同音词请用假名作答</small></p>':'<small>看中文，写日语</small><h2>'+esc(clue(id))+'</h2>'+(phase==='spelling'?Ten.hint(k):'')}
-   <form id="groupForm"><input id="groupInput" lang="ja" aria-label="本组答案" placeholder="输入假名或日语写法" maxlength="100" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off">
+   `<div class="n4Sheet n4Test"><div class="n4Head"><span>${title}</span><span>还剩 ${queue.length} / ${supplementing?g.readingProof.pending.recall.length:ids.length} 词</span></div>
+   <div class="n4Term">${hear?'<h2>听读音，写日语</h2>'+sound+'<p><small>同音词请用假名作答</small></p>':'<small>'+esc(reading?'看中文，写出假名读音':'看中文，写日语')+'</small><h2>'+esc(clue(id))+'</h2>'+
+    (reading?'<p id="n4ReadingHelp">'+esc(Ten.readingInstruction)+'</p>':'')+(phase==='spelling'?Ten.hint(k):'')}
+   <form id="groupForm"><input id="groupInput" lang="ja" aria-label="本组答案" placeholder="${reading?Ten.readingPlaceholder:'输入假名或日语写法'}"${reading?' aria-describedby="n4ReadingHelp"':''} maxlength="100" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off">
    <div class="n4Actions"><button type="button" class="n4Again" id="groupForget">想不起来</button><button class="main" id="groupCheck">检查</button></div></form>
    <div id="groupFeedback" role="status" aria-live="polite"></div></div></div>`
   draw(study?id:null,card)
@@ -231,24 +314,27 @@ const N4Groups=(()=>{
    return
   }
   const el=$('groupInput'),fb=$('groupFeedback')
-  const drop=window.BiyoriResume?.bind(el,token,meta,[g.pick,ids,phase,id,queue.length,retryOnly],100)
+  const drop=window.BiyoriResume?.bind(el,token,meta,
+   [g.pick,ids,phase,id,queue.length,retryOnly,...(supplementing?['reading-check']:[])],100)
   function answer(forgot,auto=false){
    if(el.readOnly||!el.isConnected)return
    if(hear&&!heard){fb.textContent='还没播完读音，不记错。请播放后再作答。';return}
    if(!forgot&&!el.value.trim()){fb.textContent='请先输入答案。';return}
-   const okInput=!forgot&&accepts(id,el.value,hear)
-   if(!forgot&&!okInput&&Spelling.promptWordFormat(el,fb,input=>accepts(id,input,hear)))return
+   if(!forgot&&reading&&readingNotice(id,el,fb))return
+   const okInput=!forgot&&accepts(id,el.value,hear,reading)
+   if(!forgot&&!okInput&&Spelling.promptWordFormat(el,fb,input=>accepts(id,input,hear,reading)))return
+   if(!hear&&!forgot&&!okInput&&Spelling.promptN4NearWord(id,el,fb)){courseWordAid.note(aid);return}
    if(hear&&!forgot&&!okInput&&Spelling.promptHomophone('N4:'+id.slice(1),wordBank[id],el,fb))return
-   const result=grade(g,el.value,forgot,okInput,retryOnly,aid);if(!result)return
+   const result=grade(g,el.value,forgot,okInput,retryOnly,aid,presentation);if(!result)return
    drop?.();$('groupDefer')?.remove()
    stop();N4View.update();N4View.listings()
    const {ok,next,exposed}=result
    el.readOnly=true;el.className=ok?'green':'red'
    $('groupCheck').hidden=$('groupForget').hidden=true
    fb.innerHTML=Ten.feedback(ok,ok?(exposed?'提示后答对':'通过'):retryOnly?'还没答对，可以再试一次。':'已记入错题本，本轮末尾再练。')+
-    (!ok&&!forgot?diff(el.value,/[一-龯々]/.test(el.value)?w:k):'')+'<p lang="ja">'+esc(w)+'（'+esc(k)+'）</p><p>'+esc(clue(id))+'</p>'+
+    (!ok&&!forgot?diff(el.value,/[一-龯々]/.test(el.value)?w:k):'')+'<p lang="ja">'+esc(w)+'（'+esc(Spelling.writtenReading(el.value,k,ok&&!hear))+'）</p><p>'+esc(clue(id))+'</p>'+
     '<button type="button" id="n4Replay">听单词</button> <button type="button" id="n4ReplayScene">听完整例句</button> '+btn('慢速 0.68×','n4slow '+id)+
-    (retryOnly?retryFooter(ok):next?'<button class="main" id="groupAfter">'+(next.phase!==phase?'开始'+names[next.phase]:'下一题')+'</button>':
+    (retryOnly?retryFooter(ok):next?'<button class="main" id="groupAfter">'+(next.phase!==phase?'开始'+esc(groupPhaseName(next)):'下一题')+'</button>':
     '<h2>本组已完成</h2><p>'+ids.length+' 词已加入间隔复习，其中 '+g.missed.length+' 词订正后通过。</p>'+row(link('开始下一组','four','btn main')+link('N4 错题本','four-errors')))
    $('n4Replay').onclick=()=>speak(k,id)
    $('n4ReplayScene').onclick=()=>speak(N4Scenes[+id.slice(1)][0],id,true,true)
@@ -260,10 +346,13 @@ const N4Groups=(()=>{
    }
    else fb.scrollIntoView?.({block:'nearest'})
   }
-  Spelling.watch($('groupForm'),'#groupInput',()=>{if(accepts(id,el.value,hear))answer(false,true)})
+  Spelling.watch($('groupForm'),'#groupInput',()=>{
+   if(reading&&readingNotice(id,el,fb))return
+   if(accepts(id,el.value,hear,reading))answer(false,true)
+  })
   function submit(forgot){Spelling.submit(el,()=>answer(forgot),()=>{fb.textContent='请先确认日语输入法候选词。'})}
   $('groupForm').onsubmit=e=>{e.preventDefault();submit(false)}
   $('groupForget').onclick=()=>submit(true)
  }
- return {panel,bind,show,retry,clue,recognize,validate,accepts,phaseName:p=>names[p]}
+ return {panel,bind,show,retry,clue,recognize,validate,accepts,acceptsLegacy,needsReading,readingForm,readingNotice,choiceView,heading,groupPhaseName,priorProof,validProof,phaseName:p=>names[p]}
 })()

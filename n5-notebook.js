@@ -2,7 +2,11 @@
 globalThis.N5Notebook=(()=>{
  const key='biyori.n5.notebook.v1', labels={spelling:'拼写',dictation:'听写',meaning:'选词义',reverse:'选日语',recall:'默写',context:'例句选词'}
  const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)
- const modeOK=m=>Object.hasOwn(labels,m)
+ const taskFor=(id,task)=>BiyoriEvidence.n5Task(+id,task)
+ const display=(id,task,r)=>{const a=taskFor(id,task);return a.phase==='context'?
+  (r.presentation==='context-kana'?'例句选读音':'例句选词'):
+  r.presentation?(a.phase==='spelling'&&a.lane!=='group'?'拼写读音':N5Reading.names[a.phase]):labels[a.phase]}
+ const sourceName={day:'每日词汇',group:'分组练习',shelf:'自由词库',legacy:'旧记录 · 原题来源未保存'}
  const wordOK=i=>Number.isInteger(i)&&i>=0&&i<bank.length
  const stamp=t=>typeof t==='string'&&Number.isFinite(Date.parse(t))&&new Date(t).toISOString()===t
  function check(ok){if(!ok)throw Error('N5 错题本数据格式不正确')}
@@ -10,14 +14,16 @@ globalThis.N5Notebook=(()=>{
   check(object(raw))
   const copy={}
   for(const [id,entry] of Object.entries(raw)){
-   check(String(+id)===id&&wordOK(+id)&&object(entry)&&Object.keys(entry).length)
+   check(String(+id)===id&&wordOK(+id)&&object(entry)&&Object.keys(entry).length&&Object.keys(entry).length<=64)
    copy[id]={}
    for(const [mode,r] of Object.entries(entry)){
-    check(modeOK(mode)&&object(r))
+    check(taskFor(id,mode)?.task===mode&&object(r))
     const {count,answer,firstAt,lastAt,correctedAt}=r
     check(Number.isSafeInteger(count)&&count>0&&typeof answer==='string'&&answer.length<=256)
     check(stamp(firstAt)&&stamp(lastAt)&&firstAt<=lastAt&&(correctedAt===null||stamp(correctedAt)&&lastAt<=correctedAt))
-    copy[id][mode]={count,answer,firstAt,lastAt,correctedAt}
+    const {presentation}=r
+    if(presentation!==undefined)check(BiyoriEvidence.n5PresentationOK(+id,mode,presentation))
+    copy[id][mode]={count,answer,firstAt,lastAt,correctedAt,...(presentation?{presentation}:{})}
    }
   }
   return copy
@@ -30,27 +36,30 @@ globalThis.N5Notebook=(()=>{
  }
  function snapshot(){read();return validate(data)}
  function stageReplace(tx,raw){tx.set(key,validate(raw))}
- function report(id,phase,ok,retry=false,hint=false){
-  const mode={spelling:'拼写',dictation:'听写',meaning:'选义',reverse:'选词',recall:'默写',context:'语境'}[phase]
-  globalThis.BiyoriEvidence?.append({kind:'word',level:'N5',source:'n5',id,mode,exerciseId:id+'.'+phase.slice(0,8),
-    result:ok?'correct':'incorrect',ok,hint,independent:ok&&!retry&&!hint,repeat:retry,fresh:false,revealed:!ok,errorType:ok?'':phase==='dictation'?'听辨':'拼写'})
- }
- // The page, daily review and groups stage the notebook change in the same
- // transaction as their record. Evidence runs only after a verified write.
- function stage(tx,id,mode,ok,value='',hint=false){
-  if(!wordOK(id)||!modeOK(mode))throw Error('无法记录这道 N5 词汇题。')
-  const next=load(tx.read(key)),item=next[id]?.[mode]
-  const retry=!!item&&item.correctedAt===null
+ // The note, calendar/group and journal are one verified write. No result,
+ // changed event or in-memory note is exposed until the whole commit succeeds.
+ function stage(tx,id,task,ok,value='',hint=false,{presentation,supplement=false,ticket,practice=false}={}){
+  const a=taskFor(id,task)
+  if(!wordOK(id)||!a||a.lane==='legacy')throw Error('无法记录这道 N5 词汇题。')
+  const next=load(tx.read(key)),item=next[id]?.[a.task],retry=!!item&&item.correctedAt===null
+  if(ticket!==undefined&&(!retry||ticket!==item.lastAt))throw Error('学习记录已在其他页面更新，请重新打开错题本。本次未提交。')
   const t=new Date(Math.max(Date.now(),(Date.parse(item?.lastAt)||0)+1,(Date.parse(item?.correctedAt)||0)+1)).toISOString()
+  presentation??=N5Reading.presentation(a.phase,bank[id])||undefined
+  if(presentation!==undefined&&!BiyoriEvidence.n5PresentationOK(id,a.task,presentation))throw Error('N5 题型与原题不符。')
   if(ok){
    if(retry){item.correctedAt=t;tx.set(key,next)}
   }else{
    const entry=next[id]??={}
-   entry[mode]={count:Math.min(Number.MAX_SAFE_INTEGER,(item?.count||0)+1),
+   entry[a.task]={...(presentation?{presentation}:{}),count:Math.min(Number.MAX_SAFE_INTEGER,(item?.count||0)+1),
     answer:String(value??'').trim().slice(0,256),firstAt:item?.firstAt||t,lastAt:t,correctedAt:null}
    tx.set(key,next)
   }
-  return ()=>{data=next;blocked=false;report(id,mode,ok,retry,hint)}
+  const again=retry||supplement||practice
+  const journal=BiyoriEvidence.stage(tx,{kind:'word',level:'N5',source:'n5',id,mode:a.mode,...(presentation?{presentation}:{}),
+   exerciseId:id+'.'+a.suffix,at:Date.parse(t),result:ok?'correct':'incorrect',ok,hint,
+   independent:ok&&!again&&!hint,repeat:again,exactCorrection:ok&&retry,fresh:false,revealed:!ok,
+   errorType:ok?'':a.phase==='dictation'?'听辨':a.phase==='context'?'语境':['meaning','reverse'].includes(a.phase)?'选词':'拼写'})
+  return {at:t,commit(){data=next;blocked=false;journal()}}
  }
  function add(parent,tag,text){
   const node=document.createElement(tag)
@@ -117,13 +126,13 @@ globalThis.N5Notebook=(()=>{
     if(w!==k)add(card,'span','　'+k).lang='ja'
     add(card,'p',z)
     for(const [m,r] of Object.entries(item)){
-     const line=add(card,'p')
-     add(line,'b',labels[m]+' · 错 '+r.count+' 次')
+     const a=taskFor(id,m),line=add(card,'p'),name=display(id,m,r)
+     add(line,'b',sourceName[a.lane]+' · '+name+' · 错 '+r.count+' 次')
      add(line,'span','　上次作答：'+(r.answer||'未作答')).dir='auto'
      add(card,'small','最近出错 '+dateLabel(r.lastAt)+' · '+(r.correctedAt?'已订正 '+dateLabel(r.correctedAt):'待订正'))
      if(!r.correctedAt&&globalThis.N5Groups?.retry){
-      const retry=add(card,'button','重练 · '+labels[m]);retry.className='retryMode'
-      retry.setAttribute('aria-label','重练「'+w+'」的'+labels[m])
+      const retry=add(card,'button',(a.lane==='legacy'?'复练相近题 · ':'回练本题 · ')+name);retry.className='retryMode'
+      retry.setAttribute('aria-label','重练「'+w+'」的'+name)
       retry.onclick=()=>{dialog.close();globalThis.N5Groups.retry(+id,m)}
      }
     }
@@ -133,5 +142,5 @@ globalThis.N5Notebook=(()=>{
   render(!pending.length&&done.length?1:0)
   if(!dialog.open)dialog.showModal()
  }
- return {stage,stageReplace,open,snapshot,validate}
+ return {stage,stageReplace,open,snapshot,validate,display}
 })()

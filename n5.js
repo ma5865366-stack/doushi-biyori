@@ -94,21 +94,21 @@ function remember(){
  try{mergeSpellDay(readPlan().pos);localStorage.setItem(planKey,JSON.stringify({prefs,pos:position()}))}catch{volatile=true}
 }
 const shelfDraftIdentity=n=>[g,n,filter,round.length]
-function restore(x){
+function restore(x,passive=false){
  mergeSpellDay(x)
  g=Number.isInteger(x.g)&&x.g>=0&&x.g<18?x.g:0;mode=x.mode===1?1:0;filter=[1,2,3].includes(x.filter)?x.filter:0
  round=Array.isArray(x.round)?[...new Set(x.round.filter(n=>all.includes(n)&&(!g||groupOf(n)===g)))]:[]
  const available=pool()
- if(x.id===-1 && round.length && !available.some(i=>!round.includes(i)&&(filter||state(i)!==1)))return show(-1)
+ if(x.id===-1 && round.length && !available.some(i=>!round.includes(i)&&(filter||state(i)!==1)))return show(-1,false,passive)
  // A card may leave its old filter after a wrong answer. Keep its exact
  // unfinished draft. A legacy draft has no hint flag, so migrate only when
  // its validated token matches this word and its old position records aid.
  const draft=mode&&window.BiyoriResume?.hasDraft('n5-card',shelfDraftIdentity(x.id))
  const oldAid=x.spellingAid===true||Array.isArray(x.spellHints)&&x.spellHints.includes(x.id)
  const exactSpelling=mode&&all.includes(x.id)&&(!g||groupOf(x.id)===g)&&(draft||oldAid&&spellHints.has(x.id))
- if((available.includes(x.id)||exactSpelling)&&!round.includes(x.id))return show(x.id,!!draft&&oldAid)
+ if((available.includes(x.id)||exactSpelling)&&!round.includes(x.id))return show(x.id,!!draft&&oldAid,passive)
  const next=available.filter(i=>!round.includes(i))
- show((filter?next[0]:next.find(i=>!state(i))??next.find(i=>state(i)===2))??(round.length?-1:first()))
+ show((filter?next[0]:next.find(i=>!state(i))??next.find(i=>state(i)===2))??(round.length?-1:first()),false,passive)
 }
 function stats(){
  $('prev').disabled=$('next').disabled=id<0||pool().length===0
@@ -342,10 +342,10 @@ function latestShelfTask(){
  }catch{}
 }
 function seeShelfAnswer(){
- if(document.hidden||mode!==0||id<0||!shelfHead?.isConnected||$('stage').hidden||
-    document.querySelector('dialog[open]')||$('groupDialog')?.hidden===false)return
- const r=shelfHead.getBoundingClientRect()
- if(!r.width||!r.height||r.bottom<=0||r.top>=innerHeight||r.right<=0||r.left>=innerWidth)return
+ if(mode!==0||id<0||$('stage').hidden||$('groupDialog')?.hidden===false||
+    !Spelling.wordAnswerVisible(shelfHead))return
+ Spelling.liveWordHelp.expose('a'+id)
+ Spelling.markN5ShelfWordDraft(id)
  Spelling.markCourseWordDraft('a'+id)
  const task=latestShelfTask()
  if(task==='n5-day')globalThis.N5Daily?.exposeShelf(id)
@@ -355,33 +355,31 @@ const shelfObserver=typeof IntersectionObserver==='function'?new IntersectionObs
  if(r.some(e=>e.isIntersecting))seeShelfAnswer()
 }):null
 function watchShelfAnswer(){
- const head=mode===0?document.querySelector('#stage .fcStudy .term h2'):null
+ const head=mode===0?document.querySelector('#stage .fcStudy .term .kana'):null
  if(head!==shelfHead){
   shelfObserver?.disconnect();shelfHead=head
   if(head)shelfObserver?.observe(head)
  }
  if(head)requestAnimationFrame(seeShelfAnswer)
 }
-let n5Ready=false,dropCard
-function show(n,legacyDraftAid=false){
+let n5Ready=false,dropCard,shelfVisibleAid
+function show(n,legacyDraftAid=false,passive=false){
+ if(n!==id||n<0||locked){
+  Spelling.liveWordHelp.done(shelfVisibleAid);shelfVisibleAid=null
+ }
  waitingWord=null;stop();id=n;locked=false;dropCard=null
  const aided=hasSpellHint(n)
- if(n>=0){
-  if(mode){
-   spellPrompts.add(n)
-   // Opening a second tab may restore the shelf underneath a paused task.
-   // Only an actual local move/edit makes free spelling the recent test.
-   if(n5Ready)noteN5Test('n5-card')
-  }
-  // Returning to a card from its spelling prompt shows the answer. Ordinary
-  // first study (the default card view) is not itself a spelling hint.
-  else {
-   const draft=window.BiyoriResume?.markDraftAssisted('n5-card',shelfDraftIdentity(n))
-   if(draft||spellPrompts.has(n))spellHints.add(n)
-  }
+ if(n>=0&&mode){
+  spellPrompts.add(n)
+  // Opening a second tab may restore the shelf underneath a paused task.
+  // Only an actual local move/edit makes free spelling the recent test.
+  if(n5Ready)noteN5Test('n5-card')
  }
  assisted=!!(mode&&aided)
- stats();remember();$('tips').textContent=volatile?'当前浏览器无法安全保存进度。请先导出备份。':''
+ stats();if(!passive)remember()
+ if(mode&&n>=0)window.BiyoriResume?.pin('n5-card',{id:n,mode,g,filter,round})
+ else window.BiyoriResume?.unpin('n5-card')
+ $('tips').textContent=volatile?'当前浏览器无法安全保存进度。请先导出备份。':''
  if(n<0){
   const scope=all.filter(i=>!g||groupOf(i)===g)
   const remaining=scope.filter(i=>!state(i)).length,miss=scope.filter(i=>state(i)===2).length
@@ -395,8 +393,8 @@ function show(n,legacyDraftAid=false){
   watchShelfAnswer();return
  }
  const [w,k,z,a,u]=bank[n]
- const word=mode?z:w
- $('stage').innerHTML='<div class="sheet fcCard '+(mode?'fcSpell':'fcStudy')+'"><div class="head"><span>第 '+groupOf(n)+' 组　·　'+(n+1)+' / 673</span><span>'+labels[state(n)]+'</span></div><div class="entry"><div class="term">'+(mode?'<small>看中文，写日语</small>':'<div class="kana" lang="ja">'+k+'</div>')+'<h2 class="'+(word.length>4?'long':'')+'" lang="'+(mode?'zh':'ja')+'">'+word+'</h2>'+(mode?'':'<p>'+z+'</p>'+(a?'<small>也读 '+a+'</small>':''))+'<button class="speak" id="audio">'+soundIcon+(PagesVoice.hasWord?.('N5:'+n,bank[n])?'听单词':u?'真人读音':'日语朗读')+'</button>'+(!mode&&u&&PagesVoice.hasWord?.('N5:'+n,bank[n])?'<button type="button" class="legacy-word-voice" id="nativeWord">真人录音</button>':'')+'</div>'+(mode?'':art(n))+'</div><div id="wordVoiceTip" class="n5VoiceTip" role="status"></div>'+(mode?'':artCaption(n))+(mode?'<form id="spell"><input id="answer" lang="ja" placeholder="输入假名或日语写法" aria-label="拼写答案" aria-describedby="feedback" enterkeyhint="done" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off"><button id="check">检查</button></form><div id="feedback" role="status"></div>':'')+'<div id="example" class="example" '+(mode?'hidden':'')+'>'+example(n)+'</div></div><div class="actions"><button class="againBtn" id="again">待复习</button><button class="main" id="known">'+(mode?'已会，跳过':'认识，下一词')+'</button></div>'+(mode?'':'<button id="singleKnown" hidden>用这个词开始 10 词练习</button>')
+ const word=mode?z:w,reading=!!mode&&N5Reading.copyable(z,w,k,a)
+ $('stage').innerHTML='<div class="sheet fcCard '+(mode?'fcSpell':'fcStudy')+'"><div class="head"><span>第 '+groupOf(n)+' 组　·　'+(n+1)+' / 673</span><span>'+labels[state(n)]+'</span></div><div class="entry"><div class="term">'+(mode?'<small>'+(reading?N5Reading.instruction:'看中文，写日语')+'</small>':'<div class="kana" lang="ja">'+k+'</div>')+'<h2 class="'+(word.length>4?'long':'')+'" lang="'+(mode?'zh':'ja')+'">'+word+'</h2>'+(mode?'':'<p>'+z+'</p>'+(a?'<small>也读 '+a+'</small>':''))+'<button class="speak" id="audio">'+soundIcon+(PagesVoice.hasWord?.('N5:'+n,bank[n])?'听单词':u?'真人读音':'日语朗读')+'</button>'+(!mode&&u&&PagesVoice.hasWord?.('N5:'+n,bank[n])?'<button type="button" class="legacy-word-voice" id="nativeWord">真人录音</button>':'')+'</div>'+(mode?'':art(n))+'</div><div id="wordVoiceTip" class="n5VoiceTip" role="status"></div>'+(mode?'':artCaption(n))+(mode?'<form id="spell"><input id="answer" lang="ja" placeholder="'+(reading?N5Reading.placeholder:'输入假名或日语写法')+'" aria-label="拼写答案" aria-describedby="feedback" enterkeyhint="done" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off"><button id="check">检查</button></form><div id="feedback" role="status"></div>':'')+'<div id="example" class="example" '+(mode?'hidden':'')+'>'+example(n)+'</div></div><div class="actions"><button class="againBtn" id="again">待复习</button><button class="main" id="known">'+(mode?'已会，跳过':'认识，下一词')+'</button></div>'+(mode?'':'<button id="singleKnown" hidden>用这个词开始 10 词练习</button>')
  $('audio').onclick=e=>{
   const button=e.currentTarget
   play(button,clip(n),'word',planNext,true,mode&&!locked?()=>{
@@ -408,7 +406,7 @@ function show(n,legacyDraftAid=false){
  $('tr').onclick=()=>setExampleTranslation(!prefs.trans)
  $('again').onclick=()=>markAndAdvance(2)
  // A corrected word remains in review, even if the learner skips a retry.
- $('known').onclick=()=>markAndAdvance(mode&&(assisted||hasSpellHint(n))?2:1)
+ $('known').onclick=()=>markAndAdvance(mode&&(assisted||hasSpellHint(n)||Spelling.liveWordHelp.hinted(shelfVisibleAid))?2:1)
  if(!mode)bindRecognition()
  if(mode){
  $('spell').onsubmit=e=>{e.preventDefault();if(locked)advance();else Spelling.submit($('answer'),()=>grade(true),()=>{$('feedback').textContent='请先确认日语输入法的候选词，再点检查。'})}
@@ -427,13 +425,15 @@ function show(n,legacyDraftAid=false){
  }
  if(n5Ready)window.BiyoriResume?.mark('n5-card',{id:n})
  if(mode){
+  const revisit=!n5Ready&&['reload','back_forward'].includes(performance.getEntriesByType('navigation')[0]?.type)
+  shelfVisibleAid=Spelling.liveWordHelp.begin('n5-card','a'+n,[g,filter,round.length].join(':'),{resume:revisit})
   // The same unfinished answer does not become independent just because
   // the calendar changes. Clean drafts on later days remain unaided.
-  dropCard=window.BiyoriResume?.bind($('answer'),'n5-card',{id:n},shelfDraftIdentity(n),100,{
+  dropCard=window.BiyoriResume?.bind($('answer'),'n5-card',{id:n,cursor:{id:n,mode:1,g,filter,round:round.slice()}},shelfDraftIdentity(n),100,{
    onRestore:old=>{if(old??legacyDraftAid)assisted=true},
-   isAssisted:()=>assisted||hasSpellHint(n)
+   isAssisted:()=>assisted||hasSpellHint(n)||Spelling.liveWordHelp.hinted(shelfVisibleAid)
   })
-  if(assisted)markActiveSpellAid(n)
+  if(assisted||Spelling.liveWordHelp.hinted(shelfVisibleAid))markActiveSpellAid(n)
  }
  watchShelfAnswer();queueWord()
  const el=$('rows').querySelector('.sel');if(el)$('rows').scrollTop=Math.max(0,el.offsetTop-95)
@@ -453,7 +453,12 @@ function errorHint(t,k){
  let msg=miss?pos+'少了'+(short[y]||'「'+y+'」'):!y||t.slice(i+1)===k.slice(i)?pos+'多写了「'+x+'」':pos+'应为「'+y+'」，你写了「'+x+'」'
  return '拼错了 · '+msg+'<p lang="ja">'+t.slice(0,i)+'<mark>'+(miss?'＿':x)+'</mark>'+t.slice(miss?i:i+1)+'</p>'
 }
-function n5Accepts(w,val,k,alt){return Spelling.acceptsN5(w,val,k,alt)}
+function n5Accepts(w,val,k,alt,clue){
+ // A null alternate means audio only: no written clue has been shown.
+ if(alt===null)return Spelling.acceptsN5(w,val,k,null)
+ const prompt=clue??bank.find(row=>row[0]===w&&row[1]===k)?.[2]
+ return N5Reading.accepts(prompt,w,val,k,alt)
+}
 function renderSpellingPass(el,reading,source){
  const title=source==='notebook'?'已在错题本订正':source==='assisted'?(el.dataset.missed?'订正正确':'提示后答对'):'拼写通过'
  el.readOnly=true;el.className='ok'
@@ -471,43 +476,48 @@ function syncNotebookSpelling(n,phase,val){
  // A different card, a completed card or a newer draft must stay untouched.
  if(phase!=='spelling'||n!==id||!mode||locked||!assisted||!el?.classList.contains('wrong')||
   !/^[ぁ-ゖー一-龯々]+$/.test(Spelling.kana(el.value)))return
- const [w,k,,alt]=bank[n]
- if(!n5Accepts(w,val,k,alt))return
+ const [w,k,z,alt]=bank[n]
+ if(!n5Accepts(w,val,k,alt,z))return
+ Spelling.liveWordHelp.done(shelfVisibleAid)
  dropCard?.();locked=true;el.value=val
- renderSpellingPass(el,alt&&Spelling.kana(val)===Spelling.kana(alt)?alt:k,'notebook')
+ renderSpellingPass(el,Spelling.writtenReading(val,k),'notebook')
 }
 const wrongSubmissions=new WeakMap()
 async function grade(manual){
  clearTimeout(errTimer)
  const el=$('answer');if(!el||locked||working||Spelling.busy(el))return
- const n=id,val=el.value,t=Spelling.kana(val),[w,k,,a]=bank[n],targets=[k,a].filter(Boolean).map(Spelling.kana)
+ const n=id,val=el.value,t=Spelling.kana(val),[w,k,z,a]=bank[n],targets=[k,a].filter(Boolean).map(Spelling.kana)
  const fb=$('feedback')
  if(manual)Spelling.cancel(el)
  if(!t){if(manual)fb.textContent='请先输入答案。';return}
- const ok=n5Accepts(w,val,k,a)
+ const ok=n5Accepts(w,val,k,a,z)
+ if(!ok&&N5Reading.neutral(z,w,k,a,el,fb))return
  if(!ok&&!manual)return
- if(!ok&&Spelling.promptWordFormat(el,fb,input=>n5Accepts(w,input,k,a)))return
+ if(!ok&&Spelling.promptWordFormat(el,fb,input=>n5Accepts(w,input,k,a,z)))return
  if(!ok&&Spelling.promptN5NearWord(bank[n],el,fb)){assisted=true;dropCard?.refresh?.();return}
  if(!ok&&!/^[ぁ-ゖー一-龯々]+$/.test(t)){
-  el.className='wrong';el.setAttribute('aria-invalid','true');fb.textContent='请用日语汉字或假名作答。';return
+  el.className='wrong';el.setAttribute('aria-invalid','true');fb.textContent=N5Reading.copyable(z,w,k,a)?N5Reading.instruction:'请用日语汉字或假名作答。';return
  }
  if(!ok&&wrongSubmissions.get(el)===t){
   if(!fb.textContent)fb.textContent='这份答案已经检查过。请修改后再试，或翻到下一词。'
   return
  }
- const aid=assisted||hasSpellHint(n)||window.BiyoriResume?.isDraftAssisted('n5-card',shelfDraftIdentity(n))===true
- const ctx={group:g,filt:filter,visited:round.slice()}
+ const promptAid=assisted||hasSpellHint(n)||window.BiyoriResume?.isDraftAssisted('n5-card',shelfDraftIdentity(n))===true
+ const ctx={group:g,filt:filter,visited:round.slice()},opened=shelfVisibleAid
  await shelfWrite(tx=>{
   if(!el.isConnected||id!==n||el.value!==val||locked)return null
+  const aid=promptAid||Spelling.liveWordHelp.hinted(opened,tx.read)
   const saved=stageMark(tx,n,ok&&!aid?1:2,ctx)
-  saved.report=N5Notebook.stage(tx,n,'spelling',ok,val,aid)
+  saved.report=N5Notebook.stage(tx,n,'fspell',ok,val,aid).commit
+  saved.aided=aid
   return saved
  },saved=>{
   if(saved.receipt)undo.push(saved.receipt)
   if(!el.isConnected)return stats()
   if(ok){
+   Spelling.liveWordHelp.done(opened)
    dropCard?.();locked=true
-   renderSpellingPass(el,a&&targets[1]===t?a:k,aid?'assisted':'independent')
+   renderSpellingPass(el,Spelling.writtenReading(val,k),saved.aided?'assisted':'independent')
    if(!manual&&prefs.auto)Spelling.proceed($('check'),()=>prefs.auto&&!$('dayDialog').open&&$('groupDialog')?.hidden!==false&&!$('prefs').open&&!document.querySelector('.speaking'))
    else if(!document.querySelector('.speaking'))planNext()
    return
@@ -626,6 +636,8 @@ $('foot').ontoggle=()=>{if($('foot').open)$('credits').innerHTML=bank.map(([w,k,
 $('dayDialog').addEventListener('close',()=>{watchShelfAnswer();speakVisibleWord()})
 document.addEventListener('DOMContentLoaded',watchShelfAnswer,{once:true})
 window.addEventListener('pageshow',watchShelfAnswer)
+window.addEventListener('focus',seeShelfAnswer)
+$('stage').addEventListener('copy',seeShelfAnswer)
 window.addEventListener('pagehide',stop)
 window.addEventListener('storage',e=>{
  if(e.key===planKey){
@@ -640,5 +652,8 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden){stop();return}
  stats();watchShelfAnswer();speakVisibleWord()
 })
-restore(memo)
+const n5Resume=window.BiyoriResume
+const latestN5=n5Resume?.requested('n5-card')?n5Resume.current('n5-card'):null
+const latestCursor=n5Resume?.n5Cursor(latestN5?.cursor)
+restore(n5Resume?.pinned('n5-card')||(latestCursor?.id===latestN5?.id&&latestCursor)||memo,true)
 n5Ready=true

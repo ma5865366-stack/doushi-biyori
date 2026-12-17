@@ -23,21 +23,68 @@ const key='doushi.grammarGroup.v1',levelKey=key+'.level',blankState=()=>({v:1,le
 let catalog,groups,level,task,load=0,serialized=null,state=blankState(),storageError='',pending=null;
 try{
  serialized=localStorage.getItem(key);
- if(serialized){const o=JSON.parse(serialized);if(o?.v!==1||!o.levels||typeof o.levels!=='object'||Array.isArray(o.levels))throw Error();state=o}
-}catch{storageError='此浏览器的分组进度无法读取。可先练习；不会用临时记录覆盖原数据。'}
+ if(serialized!==null){const o=JSON.parse(serialized);if(o?.v!==1||!o.levels||typeof o.levels!=='object'||Array.isArray(o.levels))throw Error();state=o}
+}catch{storageError='此浏览器的分组进度无法读取。请检查存储并刷新；原数据未覆盖。'}
 const warning=s=>{warn.hidden=!s;warn.textContent=s};
 warning(storageError);
-function save(){
- if(storageError)return;
+const stale='另一个页面更新了分组进度。本页未提交，请刷新后继续。';
+const failed='未能保存本次分组进度，未推进。请检查浏览器存储后重试。';
+function writable(){
+ if(storageError){warning(storageError);return false}
  try{
-  if(serialized!==localStorage.getItem(key))throw Error('stale');
-  const raw=JSON.stringify(state);
-  localStorage.setItem(key,raw);serialized=raw;warning('');
+  if(localStorage.getItem(key)===serialized)return true;
+  warning(stale);
+ }catch{warning(failed)}
+ return false;
+}
+// Take the same origin lock as imports. A second click queued behind a
+// successful transition belongs to the old DOM, not the next question.
+async function guarded(work,source){
+ const tag=load,activeTask=task;
+ const apply=()=>{
+  if(tag!==load||activeTask!==task||source&&!app.contains(source))return;
+  if(!writable())return;
+  work();
+ };
+ try{
+  if(navigator.locks?.request)return await navigator.locks.request('biyori.study-progress.write.v1',apply);
+  // Reuse the application's IndexedDB queue on engines without Web Locks.
+  if(!window.BiyoriStudyWrite)await import('./study-write.js?v=1d8bb64d738d');
+  await window.BiyoriStudyWrite.run(apply);
+ }catch{warning('无法安全保存分组进度，请检查浏览器存储并刷新。')}
+}
+function save(before,emission){
+ clearTimeout(pending);pending=null;
+ const raw=JSON.stringify(state);
+ let wrote=false;
+ try{
+  if(!writable())throw Error('blocked');
+  if(raw!==serialized){localStorage.setItem(key,raw);wrote=true}
+  if(localStorage.getItem(key)!==raw)throw Error('stale');
+  if(emission&&!emitGrade(emission.q,emission.event))throw Error('grade');
+ }catch(e){
+  // Roll back the tentative verdict, queue and cursor together. A later
+  // draft timer, hash change or pagehide must never persist a failed grade.
+  if(before)state=JSON.parse(before);
+  if(wrote)try{
+   if(localStorage.getItem(key)!==raw)throw Error();
+   if(serialized===null)localStorage.removeItem(key);else localStorage.setItem(key,serialized);
+   if(localStorage.getItem(key)!==serialized)throw Error();
+  }catch{
+   storageError='分组记录写入中断，请刷新核对最新进度。';
+   warning(storageError);return false;
+  }
+  if(e.message!=='blocked')warning(e.message==='stale'?stale:failed);
+  return false;
+ }
+ serialized=raw;warning('');
+ // A shortcut is advisory, not a second submission.
+ try{
   const g=selection(),r=per().runs[g.id];
   if(r?.stage==='done')window.BiyoriResume?.clear('groups',{level,group:g.id});
   else if(r&&per().active)window.BiyoriResume?.mark('groups',{level,group:g.id});
-  return true;
- }catch(e){warn.hidden=false;warn.textContent=e.message==='stale'?'另一个页面更新了分组进度。我没覆盖，刷新后可继续。':'当前浏览器无法保存这次分组进度。可以继续练，但刷新可能丢失进度。'}
+ }catch{}
+ return true;
 }
 function per(){
  const x=state.levels[level];
@@ -82,8 +129,9 @@ function emitGrade(q,event){
   independent:ok===true&&fresh&&!event.helped,fresh,hint:event.helped,
   revealed:event.repeated||['reveal','self','skip'].includes(result),repeat:event.repeated||!event.fresh,
   errorType:event.spelling?'拼写':ok===false||result==='skip'?(event.syntaxType||(C.isParticle(c.answer)&&c.id!=='there'?'助词':mode==='造句'?'造句':'接续')):''};
- if(c.band){if(!U.gradeGroup(c,detail))warning('场景复习记录暂未更新。分组进度仍可继续。')}
- else C.emit(detail);
+ // The fire-and-forget study event cannot acknowledge a quota failure.
+ // Use the same journal writer directly, once, and require its receipt.
+ return c.band?U.gradeGroup(c,detail):window.BiyoriEvidence?.append({kind:'grammar',at:Date.now(),...detail});
 }
 function makeRun(g,stage){
  const run={ids:g.rows.map(r=>r.id),stage,i:0,wrong:{},queue:[],first:{},reading:stage==='learn'?'reading':'skipped',draft:'',pick:null,order:[],result:null,reviewTotal:0};
@@ -273,7 +321,8 @@ function controls(q,run){
 }
 function syntaxIssue(q,value){
  if(!q?.context||!['guided','blank'].includes(q.kind))return null;
- return C.existenceIssue?.(q.context,q.kind==='blank'?q.head+value+q.tail:value);
+ return C.existenceIssue?.(q.context,q.kind==='blank'?q.head+value+q.tail:value)||
+   (q.kind==='guided'&&C.polarityIssue?.(q.context,value));
 }
 function feedback(q,run){
  const r=run.result;
@@ -373,10 +422,13 @@ async function open(){
   if(restoreGroup){
    restoreGroup=false;const pos=window.BiyoriResume.current('groups'),p=per();
    if(pos?.level===level&&groups.some(x=>x.id===pos.group)&&p.runs[pos.group]&&p.runs[pos.group].stage!=='done'){
-    p.selected=pos.group;p.active=true;save();
+    await guarded(()=>{
+     const before=JSON.stringify(state);
+     p.selected=pos.group;p.active=true;save(before);
+    });
    }
   }
-  render()}
+  if(tag===load)render()}
  catch(e){if(tag!==load)return;app.removeAttribute('aria-busy');app.innerHTML='<section><h1>暂时加载不了 '+requested+' 的语法资料</h1><p class="muted">请检查网络，重新打开本页。你之前的学习进度没有被清除。</p>'+nav(btn('reload','重新加载','primary')+'<a class="btn ghost" href="'+map+'">回语法地图</a>')+'</section>'}
 }
 function clearEntry(run){clearTimeout(pending);run.result=null;run.draft='';run.pick=null;run.order=[];pending=null}
@@ -418,7 +470,16 @@ function flash(s){
 function mainAction(act,b){
  if(act==='reload')return open();
  if(app.getAttribute('aria-busy')==='true')return;
+ guarded(()=>applyAction(act,b),b);
+}
+function applyAction(act,b){
  const p=per(),g=selection(),run=currentRun();
+ if(task){
+  const id=run?.stage==='review'?run.queue[0]:run?.stage+':'+run?.i;
+  if(!p.active||!run||task.id!==id||task.context&&run.contexts?.[task.context.id]?.[task.m]!==task.context.key)
+   return warning(stale);
+ }
+ const before=JSON.stringify(state);
  let emission;
  const record=verdict=>{
   if(!task?.context)return;
@@ -453,7 +514,7 @@ function mainAction(act,b){
  else if(!task){return}
  else if(act==='pick'){
   if(run.result||!task.choices)return;
-  run.pick=Number(b.dataset.value);save();
+  run.pick=Number(b.dataset.value);if(!save(before))return;
   for(const q of app.querySelectorAll('[data-act=pick]')){
    const is=q===b;q.setAttribute('aria-pressed',String(is));q.classList.toggle('selected',is);
   }
@@ -464,7 +525,8 @@ function mainAction(act,b){
   if(act==='arrange'){const i=Number(b.dataset.value);if(Number.isInteger(i)&&i>=0&&i<task.choices.length&&!list.includes(i))list.push(i)}
   if(act==='undo-order')list.pop();
   if(act==='clear-order')list.length=0;
-  save();render();app.querySelector('[data-act=arrange]:not(:disabled), [data-act=answer]')?.focus();return;
+  if(!save(before))return;
+  render();app.querySelector('[data-act=arrange]:not(:disabled), [data-act=answer]')?.focus();return;
  }else if(act==='answer'||act==='skip'){
   if(run.result)return;
   if(composing.has($('answer')))return flash('请先确认输入法选字。');
@@ -508,8 +570,8 @@ function mainAction(act,b){
  }else if(act==='advance'){
   if(!run.result||run.result.verdict==='self')return;advance(run,g);
  }else return;
- const saved=save();
- if(saved&&emission)emitGrade(emission.q,emission.event);
+ const saved=save(before,emission);
+ if(!saved)return;
  render(!['answer','retry-here'].includes(act));
  if(act==='answer'){
   const feedback=$('feedback');feedback?.focus({preventScroll:true});
@@ -530,25 +592,45 @@ app.addEventListener('click',e=>{
   if(c?.ja)U.speak(c.ja,sound.dataset.upperPlay==='slow' ? .68 : .9,sound.parentElement.querySelector('.upperVoice'));
   return;
  }
+ const hint=e.target.closest('details[data-context-hint] > summary');
+ if(hint&&!hint.parentElement.open&&task?.context&&!currentRun()?.result){
+  e.preventDefault();
+  guarded(()=>{
+   const run=currentRun();if(!run||run.result)return;
+   const before=JSON.stringify(state);
+   run.contexts[task.context.id].hint=true;
+   if(save(before))hint.parentElement.open=true;
+  },hint);
+  return;
+ }
  const b=e.target.closest('[data-act]');if(b)mainAction(b.dataset.act,b)
 });
 app.addEventListener('change',e=>{
  if(e.target.id!=='select-group')return;
- if(groups.some(g=>g.id===e.target.value)){per().selected=e.target.value;per().active=false;save();render();$('select-group')?.focus()}
+ const id=e.target.value;
+ e.target.value=selection().id;
+ if(groups.some(g=>g.id===id))guarded(()=>{
+  const before=JSON.stringify(state);
+  per().selected=id;per().active=false;
+  if(save(before)){render();$('select-group')?.focus()}
+ },e.target);
 });
 app.addEventListener('compositionstart',e=>{if(e.target.id==='answer')composing.add(e.target)});
 app.addEventListener('compositionend',e=>{composing.delete(e.target)});
 app.addEventListener('toggle',e=>{
  if(!e.target.matches?.('details[data-context-hint]')||!e.target.open||!task?.context)return;
- const run=currentRun();if(!run||run.result)return;
- run.contexts[task.context.id].hint=true;save();
+ const run=currentRun();if(!run||run.result||run.contexts[task.context.id].hint)return;
+ // Native find-in-page can also expand a details panel without a click.
+ e.target.open=false;
+ e.target.querySelector('summary')?.click();
 },true);
 app.addEventListener('input',e=>{
  if(e.target.id!=='answer')return;
  const run=currentRun();if(!run||run.result)return;
  run.draft=e.target.value;
  const feedback=$('feedback');if(feedback&&feedback.textContent){feedback.textContent='';feedback.className=''}
- clearTimeout(pending);pending=setTimeout(save,180);
+ clearTimeout(pending);
+ const timer=pending=setTimeout(()=>guarded(()=>{if(pending===timer)save()},e.target),180);
 });
 app.addEventListener('keydown',e=>{
  if(e.isComposing||composing.has(e.target)||e.keyCode===229||e.defaultPrevented)return;
@@ -560,7 +642,7 @@ app.addEventListener('keydown',e=>{
  e.preventDefault();const b=app.querySelector('[data-act=answer]');if(b)mainAction('answer',b);
 });
 window.addEventListener('pagehide',()=>{if(pending){clearTimeout(pending);save()}});
-window.addEventListener('hashchange',open);
+window.addEventListener('hashchange',()=>{if(pending)save();open()});
 open();
 })();
 

@@ -632,11 +632,16 @@
     const a=reviewedScenes.get(c?.key);
     return a&&c.origin==='bank'&&c.ja===a.ja&&c.at===a.at&&c.answer===a.target?a:null;
   }
+  function literalLocksRaw(source){
+    if(!source||!/[「『]/.test(source))return [];
+    return [...source.matchAll(/[「『]([^」』]+)[」』](?=(?:という(?:字|文字|漢字|名前|店名|題名|表記)|と(?:書|か)いて|と(?:表示|印刷)され))/g)]
+      .map(m=>({start:m.index+1,end:m.index+m[0].length-1,value:m[1]}));
+  }
   function literalLocks(reference,source,offset){
     if(typeof source!=='string'||source.slice(offset,offset+reference.length)!==reference)return [];
     const a=[];
-    for(const q of source.matchAll(/[「『]([^」』]+)[」』](?=(?:という(?:字|文字|漢字|名前|店名|題名|表記)|と(?:書|か)いて|と(?:表示|印刷)され))/g)){
-      const begin=Math.max(offset,q.index+1),end=Math.min(offset+reference.length,q.index+q[0].length-1);
+    for(const q of literalLocksRaw(source)){
+      const begin=Math.max(offset,q.start),end=Math.min(offset+reference.length,q.end);
       if(begin<end)a.push([clean(reference.slice(0,begin-offset)).length,clean(reference.slice(0,end-offset)).length]);
     }
     return a;
@@ -709,11 +714,159 @@
       !!(reviewedScene(c)?.register&&finalSpan(c,reference,offset));
   }
   const formalAdjNegative=[['くありませんでした','くなかった'],['くありません','くない']];
+  // Second independent audit: exact sentence/offset spellings for real counters and established forms.
+  const auditSpellings=new Map([
+    ["いくら忙しくても、朝ご飯だけは食べる。",[[10,"ご飯","御飯"]]],
+    ["おかわりはできます。ただし、ご飯だけです。",[[14,"ご飯","御飯"]]],
+    ["お茶などはお土産にどうですか。",[[2,"など","等"]]],
+    ["ここで昼ご飯を食べましょう。",[[4,"ご飯","御飯"]]],
+    ["ここで朝ご飯を食べることができます。",[[4,"ご飯","御飯"]]],
+    ["この小さい絵が百万円だとは、驚いた。",[[7,"百","100"]]],
+    ["この店ではパンやケーキなどを売っています。",[[11,"など","等"]]],
+    ["この店には学生向けの安い昼ご飯がある。",[[13,"ご飯","御飯"]]],
+    ["この量なら二人で十分でしょう。",[[5,"二","2"]]],
+    ["こんなに間違いが多いと、もう一度書かないでは済まない。",[[14,"一","1"]]],
+    ["ご飯が温かいうちに、一緒に食べよう。",[[0,"ご飯","御飯"]]],
+    ["ご飯だぞ、早く来い！",[[0,"ご飯","御飯"]]],
+    ["ご飯と卵さえあれば、朝ご飯が作れる。",[[0,"ご飯","御飯"],[11,"ご飯","御飯"]]],
+    ["ご飯の前にお菓子を食べちゃいけないよ。",[[0,"ご飯","御飯"]]],
+    ["ご飯を作るのは父です。",[[0,"ご飯","御飯"]]],
+    ["ご飯を食べた後で散歩します。",[[0,"ご飯","御飯"]]],
+    ["ご飯を食べようとしたとき、友達が来た。",[[0,"ご飯","御飯"]]],
+    ["ご飯を食べ終わったら、皿を洗おう。",[[0,"ご飯","御飯"]]],
+    ["さっき昼ご飯を食べた。",[[4,"ご飯","御飯"]]],
+    ["その案はもう一度考えるに足る内容だ。",[[6,"一","1"]]],
+    ["たとえ忙しくても、家族とご飯を食べたい。",[[12,"ご飯","御飯"]]],
+    ["どうして朝ご飯を食べなかったの？",[[5,"ご飯","御飯"]]],
+    ["にんじんなどの野菜を加える。",[[4,"など","等"]]],
+    ["もうご飯を食べてるの？",[[2,"ご飯","御飯"]]],
+    ["もう一度挑戦したとしたところで、方法が同じなら結果も変わらない。",[[2,"一","1"]]],
+    ["もう一度聞いたとしたところで、意味は分からないだろう。",[[2,"一","1"]]],
+    ["もう一度聴けるものなら、あの日の演奏を生で聴いてみたい。",[[2,"一","1"]]],
+    ["やり直せるものなら、昨日のテストをもう一度受けたい。",[[19,"一","1"]]],
+    ["スマホなどはかばんに入れてください。",[[3,"など","等"]]],
+    ["パンの代わりに、朝はご飯を食べます。",[[10,"ご飯","御飯"]]],
+    ["パンもしくはご飯をお選びください。",[[6,"ご飯","御飯"]]],
+    ["一か月ぶりに家でご飯を作った。",[[8,"ご飯","御飯"]]],
+    ["一万円どころの話ではない。切符だけで三万円だ。",[[0,"一","1"],[18,"三","3"]]],
+    ["一人で住むなら、この広さで十分です。",[[0,"一","1"]]],
+    ["一人で食べるご飯はなんだかさびしいものだ。",[[6,"ご飯","御飯"]]],
+    ["一人ひとりの進み方に即して、宿題の量を変えている。",[[0,"一","1"]]],
+    ["一人旅は気楽な反面、荷物を全部自分で運ぶ必要がある。",[[0,"一","1"]]],
+    ["一泊二日、二人で一万円でした。",[[2,"二","2"],[5,"二","2"],[8,"一","1"]]],
+    ["一緒にお昼ご飯を食べに行こう。",[[5,"ご飯","御飯"]]],
+    ["一緒に昼ご飯を食べませんか。",[[4,"ご飯","御飯"]]],
+    ["七時までに晩ご飯を作ります。",[[6,"ご飯","御飯"]]],
+    ["予算は一万円以下に抑えたい。",[[3,"一","1"]]],
+    ["交通費は出ないが、昼ご飯がつくだけましだ。",[[10,"ご飯","御飯"]]],
+    ["交通費を除いて、旅行にかかったお金は全部で二万円だった。",[[21,"二","2"]]],
+    ["京都ではお寺などを見ました。",[[6,"など","等"]]],
+    ["京都では寺や神社などを巡った。",[[8,"など","等"]]],
+    ["今夕ご飯を作っています。",[[2,"ご飯","御飯"]]],
+    ["今夜は自分でご飯を作らなくてはいけない。",[[6,"ご飯","御飯"]]],
+    ["今年の祭りは二日間の予定です。",[[6,"二","2"]]],
+    ["今日の昼ご飯は魚とご飯でした。",[[4,"ご飯","御飯"],[9,"ご飯","御飯"]]],
+    ["今日はまだ朝ご飯を食べていない。",[[6,"ご飯","御飯"]]],
+    ["今日は昼ご飯を食べていく。",[[4,"ご飯","御飯"]]],
+    ["今日合格すれば、もう一度受けずに済む。",[[10,"一","1"]]],
+    ["休みの日は散歩などに行きます。",[[7,"など","等"]]],
+    ["休みの日は自分でご飯を作る。",[[8,"ご飯","御飯"]]],
+    ["会議が終わった。それから、みんなで昼ご飯を食べた。",[[18,"ご飯","御飯"]]],
+    ["会議には部長や課長などが出席した。",[[9,"など","等"]]],
+    ["何時から夕ご飯を作りますか。",[[5,"ご飯","御飯"]]],
+    ["兄は三度目にして留学の夢をかなえた。",[[2,"三","3"]]],
+    ["十八歳にして初めて自分でご飯を炊いた。",[[12,"ご飯","御飯"]]],
+    ["十年後の自分の姿は今の私には想像し得ない。",[[0,"十","10"]]],
+    ["午後二時までここで昼ご飯が食べられます。",[[10,"ご飯","御飯"]]],
+    ["卒業から十年後、同じ会社で働くとは思わなかった。",[[4,"十","10"]]],
+    ["取引先の社名を聞き損なって、もう一度確認させてもらった。",[[16,"一","1"]]],
+    ["名前や住所などをここに書きます。",[[5,"など","等"]]],
+    ["夏は水などをたくさん飲みます。",[[3,"など","等"]]],
+    ["大雨による休校は今月二回目だ。",[[10,"二","2"]]],
+    ["妹はピアノなどが弾けます。",[[5,"など","等"]]],
+    ["子どもが自分でご飯を食べ始めた。",[[7,"ご飯","御飯"]]],
+    ["子どもの顔はご飯粒だらけだ。",[[6,"ご飯","御飯"]]],
+    ["子供たちは公園でサッカーなどをします。",[[12,"など","等"]]],
+    ["学生にとって一万円は大きなお金だ。",[[6,"一","1"]]],
+    ["家賃が八万円以下の部屋がいい。",[[3,"八","8"]]],
+    ["弁当があれば、昼ご飯を買わずに済む。",[[8,"ご飯","御飯"]]],
+    ["弟はご飯を四杯も食べた。",[[2,"ご飯","御飯"]]],
+    ["弟はご飯を食べたかと思うと、もうお菓子を探している。",[[2,"ご飯","御飯"]]],
+    ["彼女は四度目の挑戦にして初めて決勝に進んだ。",[[3,"四","4"]]],
+    ["忙しいと朝ご飯を抜きがちになる。",[[5,"ご飯","御飯"]]],
+    ["忙しくて、昼ご飯を食べそびれた。",[[6,"ご飯","御飯"]]],
+    ["戻れるものなら、もう一度子どもに戻りたい。",[[10,"一","1"]]],
+    ["手を洗ってからご飯を食べます。",[[7,"ご飯","御飯"]]],
+    ["手を洗ってからでないと、ご飯は食べられません。",[[12,"ご飯","御飯"]]],
+    ["授業では発音や文法などを学びます。",[[9,"など","等"]]],
+    ["教科書の説明に照らして、答えをもう一度考えた。",[[17,"一","1"]]],
+    ["教育、医療、福祉など幅広い分野にわたって、両市の交流が進んだ。",[[8,"など","等"]]],
+    ["昨夜は家族四人で晩ご飯を作りました。",[[9,"ご飯","御飯"]]],
+    ["昼ご飯はカレーではありませんでした。",[[1,"ご飯","御飯"]]],
+    ["昼ご飯はカレーにします。",[[1,"ご飯","御飯"]]],
+    ["昼ご飯は十二時ごろ食べます。",[[1,"ご飯","御飯"]]],
+    ["昼ご飯は十二時です。なお、飲み物はご自分でお持ちください。",[[1,"ご飯","御飯"]]],
+    ["昼ご飯も食べられないくらい忙しかった。",[[1,"ご飯","御飯"]]],
+    ["昼ご飯を食べたばかりなのに、もうお腹がすいた。",[[1,"ご飯","御飯"]]],
+    ["昼ご飯抜きで午後三時まで働いた。",[[1,"ご飯","御飯"]]],
+    ["時間がなくて昼ご飯を食べませんでした。",[[7,"ご飯","御飯"]]],
+    ["月に一万円ずつ貯めれば、一年で十二万円になる。",[[2,"一","1"],[12,"一","1"],[15,"十二","12"]]],
+    ["月曜から金曜まで、つまり五日間休みます。",[[12,"五","5"]]],
+    ["朝、犬にご飯をやります。",[[4,"ご飯","御飯"]]],
+    ["朝ご飯について皆に聞いた。",[[1,"ご飯","御飯"]]],
+    ["朝ご飯はいつもパンです。",[[1,"ご飯","御飯"]]],
+    ["朝ご飯はパンではありません。",[[1,"ご飯","御飯"]]],
+    ["朝ご飯をまだ食べていません。",[[1,"ご飯","御飯"]]],
+    ["朝ご飯を作り終わる前に、子どもが起きた。",[[1,"ご飯","御飯"]]],
+    ["朝ご飯を食べて、家を出ます。",[[1,"ご飯","御飯"]]],
+    ["朝ご飯を食べないで学校へ行きました。",[[1,"ご飯","御飯"]]],
+    ["朝ご飯を食べないまま家を出た。",[[1,"ご飯","御飯"]]],
+    ["朝ご飯を食べなかった。だから、お腹がすいた。",[[1,"ご飯","御飯"]]],
+    ["朝ご飯を食べることなく、家を出た。",[[1,"ご飯","御飯"]]],
+    ["朝はパンかご飯を食べます。",[[5,"ご飯","御飯"]]],
+    ["朝はパンはもちろん、ご飯も食べられます。",[[10,"ご飯","御飯"]]],
+    ["朝は果物などを食べます。",[[4,"など","等"]]],
+    ["机や椅子などを外に運んだ。",[[4,"など","等"]]],
+    ["来月の一日に鍵を受け取る予定です。",[[3,"一","1"]]],
+    ["毎月一万円ずつ貯金することにしている。",[[2,"一","1"]]],
+    ["水を入れないことには、ご飯は炊けない。",[[11,"ご飯","御飯"]]],
+    ["水泳などの運動が好きです。",[[2,"など","等"]]],
+    ["海にごみを捨てるなど、非常識極まりない。",[[8,"など","等"]]],
+    ["熱やせきなどがありますか？",[[4,"など","等"]]],
+    ["父が帰らない限り、晩ご飯は始まらない。",[[10,"ご飯","御飯"]]],
+    ["父は朝ご飯を作り始めた。",[[3,"ご飯","御飯"]]],
+    ["犬にご飯をやらなくちゃ。",[[2,"ご飯","御飯"]]],
+    ["町の人口はこの十年間減り続けている。",[[7,"十","10"]]],
+    ["祖母においしいと言おうものなら、ご飯を三杯も出される。",[[16,"ご飯","御飯"]]],
+    ["窓のない部屋から空が見えるなどあり得ない。",[[13,"など","等"]]],
+    ["答えが分からないので、もう一度読むほかない。",[[13,"一","1"]]],
+    ["誰と昼ご飯を食べましたか。",[[3,"ご飯","御飯"]]],
+    ["遅く起きて、朝ご飯を食べ損なった。",[[7,"ご飯","御飯"]]],
+    ["鉛筆や消しゴムなどを持ってきてください。",[[7,"など","等"]]],
+    ["開票前に結果を発表するなど、手順を誤ったとしか思えない。",[[11,"など","等"]]],
+    ["難しい言葉抜きでもう一度話してください。",[[10,"一","1"]]],
+    ["顔を洗います。それから、朝ご飯を食べます。",[[13,"ご飯","御飯"]]],
+    ["駅で新聞や雑誌などを買った。",[[7,"など","等"]]],
+    ["鳥や魚などの写真を撮った。",[[3,"など","等"]]],
+  ]);
+  // These are intentionally whole-sentence, scene-local alternatives;
+  // they are not available for fixed-width fills or unrelated lessons.
+  const auditOpen=new Map([
+    ['授業の間、みんな先生の話を聞いていた。',[
+      'みんな、授業の間、先生の話を聞いていた。','みんな、授業の間、先生の話を聞いていました。',
+      '授業の間、みんなが先生の話を聞いていた。','授業の間、みんなが先生の話を聞いていました。',
+      'みんなは授業の間、先生の話を聞いていた。','みんなは授業の間、先生の話を聞いていました。']],
+    ['展示に先立って、絵の写真を撮りました。',[
+      '展示に先立って、私たちは絵の写真を撮りました。','展示に先立って、私たちは絵の写真を撮った。',
+      '私たちは展示に先立って、絵の写真を撮りました。','私たちは展示に先立って、絵の写真を撮った。',
+      '展示に先立って、絵の写真を撮った。']]
+  ]);
   function orthographicOptions(reference,source,offset,context=[]){
     if(typeof source!=='string'||source.slice(offset,offset+reference.length)!==reference)return [];
     const supplied=Object.hasOwn(orthography,source)?orthography[source]:[];
     const numbers=reviewedNumbers.get(source),forms=reviewedForms.get(source);
-    const candidates=numbers||forms||context.length?[...supplied,...(numbers||[]),...(forms||[]),...context]:supplied;
+    const extra=auditSpellings.get(source);
+    const candidates=numbers||forms||extra||context.length?[...supplied,...(numbers||[]),...(forms||[]),...(extra||[]),...context]:supplied;
     return candidates.filter(([i,a])=>i>=offset&&i+a.length<=offset+reference.length&&source.slice(i,i+a.length)===a)
       .map(([i,a,b])=>[clean(reference.slice(0,i-offset)).length,clean(a),clean(b)]);
   }
@@ -880,8 +1033,44 @@
     }
     return null;
   }
-  function judge(c,input,{readings=[],fixed=false,normalize=clean,allowPredicate=!fixed}={}){
+  // Grade normal kana, punctuation, and register as before, but do not
+  // let those leniencies turn a different written sign/name into the original.
+  // Inspect the raw answer ONLY for spans that the notice promised to lock.
+  // Quotation delimiters are optional; punctuation inside them is not.
+  function preservesLiteral(source,raw){
+    if(!source||!/[「『]/.test(source))return true;
+    const spans=literalLocksRaw(source);
+    if(!spans.length)return true;
+    const text=String(raw??'').normalize('NFC');
+    const quotes=[];
+    for(const re of [/「([^「」]*)」/g,/『([^『』]*)』/g,/｢([^｢｣]*)｣/g,/“([^“”]*)”/g,/"([^"]*)"/g])
+      for(const m of text.matchAll(re))quotes.push([m.index+1,m.index+m[0].length-1,m[1]]);
+    let cursor=0;
+    for(const {value} of spans){
+      const literal=value.normalize('NFC');
+      let i=text.indexOf(literal,cursor);
+      while(i>=0){
+        const end=i+literal.length;
+        const around=quotes.filter(([l,h])=>l<=i&&end<=h);
+        // Don't turn 「に入口」 or 「はると」 into the required name by
+        // silently moving the quote boundary. One decorative quote around
+        // an entire sentence is distinct from a quote around the target.
+        if(!around.length||around.some(([l,h])=>l===i&&h===end)||
+           around.every(([l,h])=>i>l&&end<h&&!clean(text.slice(0,l-1))&&!clean(text.slice(h+1))))break;
+        i=text.indexOf(literal,i+1);
+      }
+      if(i<0)return false;
+      cursor=i+literal.length;
+    }
+    return true;
+  }
+  function judge(c,input,options={}){
+    const v=judgeUnlocked(c,input,options);
+    return v==='ok'&&!preservesLiteral(c?.ja,input)?'wrong':v;
+  }
+  function judgeUnlocked(c,input,{readings=[],fixed=false,normalize=clean,allowPredicate=!fixed}={}){
     const value=normalize(input);if(!value)return 'empty';
+    if(c.band&&(auditOpen.get(c.ja)||[]).some(ref=>clean(value)===clean(ref)))return 'ok';
     const refs=unique([c.ja,...c.alts]);
     for(const ref of refs){
       const forms=[ref];
@@ -901,13 +1090,40 @@
       const g=gap(c),wrong=particleChoices[c.answer]||[];
       if(wrong.some(v=>match(c,value,g.head+v+g.tail,0,readings)))return 'wrong';
     }
+    if(!c.band&&polarityIssue(c,value))return 'wrong';
     return 'compare';
+  }
+  // Only diagnose an attested final verb, at the same tense, when
+  // restoring that one ending matches the ENTIRE original sentence.
+  // No negation-word search, dictionary-form guessing, or bag of words.
+  const polarityStems=/(?:起き|撮り|食べ|飲み|読み|書き|聞き|話し|歩き|走り|買い|使い|作り|働き|着き|帰り|待ち|行き|見|来|泳ぎ|通れ|来られ|入れ|開け|閉め|練習し|勉強し|確認し|準備し|連絡し|[てで]い)$/u;
+  const polarityTails=[['ませんでした','ました',false],['ました','ませんでした',true],['ません','ます',false],['ます','ません',true]];
+  const aspectTails=['て','で'].flatMap(j=>[['いなかった','いた',false],['いた','いなかった',true],
+    ['いない','いる',false],['いる','いない',true]].map(([a,b,p])=>[j+a,j+b,p]));
+  function polarityIssue(c,input){
+    if(c?.origin!=='bank'||/[「『？?]/.test(c.ja)||/[？?]/.test(c.zh))return null;
+    const source=noEnd(c.ja),got=clean(input);
+    if(!got)return null;
+    const tail=polarityTails.find(([a])=>source.endsWith(a));
+    const pairs=tail&&polarityStems.test(source.slice(0,-tail[0].length))?[tail]:[];
+    const aspect=aspectTails.find(([a])=>source.endsWith(a));if(aspect)pairs.push(aspect);
+    if(source.endsWith('撮りました'))for(const opp of ['撮らなかった','とらなかった'])pairs.push(['撮りました',opp,true]);
+    if(source.endsWith('起きます'))for(const opp of ['起きない','おきない'])pairs.push(['起きます',opp,true]);
+    for(const [a,b,pos] of pairs){
+      if(!got.endsWith(b)||!spell(got.slice(0,-b.length)+a,c.ja,readingsFor(c),0,c.ja))continue;
+      return {type:'变形',note:'句尾的肯否反了。题意是'+(pos?'肯定':'否定')+'，参考句尾是「'+a+'」；「'+b+'」表达的是'+(pos?'否定':'肯定')+'。'};
+    }
+    return null;
   }
   // A gap can use only the original span or a whole, authored and
   // validated alternative with exactly the same visible text on both sides.
   // No full-sentence guesses, omitted topics or reordered words can earn
   // points in a fixed cloze simply because they appear elsewhere as aliases.
-  function gapJudge(c,input,g=gap(c,true),{readings=[],fixed=false,judgeWhole}={}){
+  function gapJudge(c,input,g=gap(c,true),options={}){
+    const v=gapJudgeUnlocked(c,input,g,options);
+    return v==='ok'&&g&&!preservesLiteral(c?.ja,g.head+(options.rawInput??input)+g.tail)?'wrong':v;
+  }
+  function gapJudgeUnlocked(c,input,g,{readings=[],fixed=false,judgeWhole}={}){
     if(!clean(input))return 'empty';
     if(!g?.answer||g.head+g.answer+g.tail!==c?.ja)return 'wrong';
     if(match(c,input,g.answer,g.head.length,readings,!fixed))return 'ok';
@@ -926,7 +1142,7 @@
     return outcome;
   }
   const api=Object.freeze({bank,card,gap,forms,mixed,plan,valid,shuffle,judge,spell,annotated,hintSafe,clean,isParticle,
-    readingsFor,match,sliceReadings,readingMissing,readingIssue,numberJoinIssue,existenceIssue,potentialRegister,predicateRegister,registerFlexible,gapJudge,literalNotice,
+    readingsFor,match,sliceReadings,readingMissing,readingIssue,numberJoinIssue,existenceIssue,polarityIssue,potentialRegister,predicateRegister,registerFlexible,gapJudge,literalNotice,
     recent,seen,emit,previous,exerciseId});
   root.BiyoriGrammarContext=api;
   if(typeof module==='object'&&module.exports)module.exports=api;

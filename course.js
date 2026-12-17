@@ -364,7 +364,7 @@ const SceneSingle=(()=>{
   if(choices)return val===ans?'ok':'wrong'
   if(mode==='排序')return window.BiyoriGrammarOrder?.judge(c,val,{sort:true,readings:readings(c)})||
     (C.clean(val)===C.clean(c.ja)?'ok':'wrong')
-  const input=norm(val),fixed=!!GrammarStudio.fixedStyle[id]
+  const input=/[0-9０-９]/u.test(val)?val:norm(val),fixed=!!GrammarStudio.fixedStyle[id]
   if(!C.clean(input))return 'empty'
   if(mode==='造句')return C.judge(c,input,{readings:readings(c),fixed})
   if(C.isParticle(ans)&&({wa:'は',o:'を',e:'へ'})[val.trim().normalize('NFKC').toLowerCase()]===ans)return 'ok'
@@ -640,15 +640,16 @@ function related(id){
 }
 const courseAid=Spelling.wordPracticeAid('course',today)
 const courseWordAid={...courseAid,expose(id){
- watchCourseWord(id,id.startsWith('b')?$('n4Stage')?.querySelector('.n4Term h2'):app.querySelector('.big ruby'))
+ const ruby=app.querySelector('.big ruby');
+ const reading=ruby?.querySelector('rt');
+ watchCourseWord(id,id.startsWith('b')?$('n4Stage')?.querySelector('.n4Term .n4Kana'):reading?.textContent.trim()?reading:ruby)
 }}
-const courseWordDraft=(id,phase)=>[id,phase,db.log.length]
+const courseWordDraft=(id,phase)=>Spelling.courseWordIdentity(db,id,phase)
 let visibleCourseWord
 function seeCourseWord(){
  const {id,head}=visibleCourseWord||{}
- if(document.hidden||!head?.isConnected||document.querySelector('dialog[open]'))return
- const r=head.getBoundingClientRect()
- if(!r.width||!r.height||r.bottom<=0||r.top>=innerHeight||r.right<=0||r.left>=innerWidth)return
+ if(!Spelling.wordAnswerVisible(head))return
+ Spelling.liveWordHelp.expose(id)
  courseAid.expose(id)
  Spelling.markCourseWordDraft(id)
  if(id.startsWith('a'))Spelling.markN5ShelfWordDraft(+id.slice(1))
@@ -665,7 +666,9 @@ function watchCourseWord(id,head){
  requestAnimationFrame(seeCourseWord)
 }
 window.addEventListener('pageshow',seeCourseWord)
+window.addEventListener('focus',seeCourseWord)
 document.addEventListener('visibilitychange',seeCourseWord)
+app.addEventListener('copy',seeCourseWord)
 function n5SpellingWasHelped(id){
  if(!id.startsWith('a'))return false
  try{
@@ -713,29 +716,58 @@ function nextV(kind,except){
 function fourPage(){N4View.browse()}
 function wordMatches(id,val){
  const [w,k]=wordBank[id],hear=q?.word===id&&['due','dictate'].includes(q.kind)
- if(id.startsWith('b'))return N4Groups.accepts(id,val,hear)
- if(id.startsWith('a'))return Spelling.acceptsN5(w,val,k,hear?null:bank[+id.slice(1)][3])||norm(val)===kana(k)
+ if(id.startsWith('b'))return N4Groups.accepts(id,val,hear,q?.word===id?q.readingOnly:undefined)
+ if(id.startsWith('a')){
+  if(!hear){
+   const reader=window.N5Reading,raw=wordBank[id][2],alt=bank[+id.slice(1)][3]
+   return !!reader&&(reader.accepts(raw,w,val,k,alt)||!reader.copyable(raw,w,k,alt)&&norm(val)===kana(k))
+  }
+  return Spelling.acceptsN5(w,val,k,null)||norm(val)===kana(k)
+ }
  return Spelling.accepts(w,val,k)||norm(val)===kana(k)
 }
 const dailyWord=kind=>kind==='due'||kind==='new'
+function neutralWordReading(id,field,host){
+ const [w,k,m]=wordBank[id]
+ if(id[0]==='a'&&!window.N5Reading){
+  host.textContent='读音判分尚未载入，本次不记分。请联网刷新后再作答。'
+  return true
+ }
+ if(q?.word!==id||!q.readingOnly)return false
+ return id[0]==='a'?(window.N5Reading.neutral(m,w,k,bank[+id.slice(1)][3],field,host)||
+  Ten.readingFeedback(field,host,input=>/^[a-z'-]+$/i.test(input)&&norm(input)===kana(k))):N4Groups.readingNotice(id,field,host)
+}
 function spell(id,kind,resume=false){
  stop();let [w,k,m]=wordBank[id],hear=['due','dictate'].includes(kind)
- q={word:id,kind,ans:k,raw:m};const content=box(hear?'听写':'拼写',`<h2>${hear?'听读音，写出假名或日语写法':m}</h2>`+(hear?btn('重听','sound '+id):'')+input())+'<div id="feedback" aria-live="polite"></div>'
+ const clue=id[0]==='b'?N4Groups.clue(id):m
+ const readingOnly=!hear&&(id[0]==='b'?N4Groups.needsReading(id):
+   id[0]==='a'&&window.N5Reading?.copyable(clue,w,k,bank[+id.slice(1)][3]))
+ q={word:id,kind,ans:k,raw:clue,readingOnly};const content=box(hear?'听写':readingOnly?'拼写读音':'拼写',
+   `<h2>${hear?'听读音，写出假名或日语写法':esc(clue)}</h2>`+(hear?btn('重听','sound '+id):'')+
+   (readingOnly?'<p id="wordReadingHelp">'+esc(Ten.readingInstruction)+'</p>':'')+input())+
+   '<div id="feedback" aria-live="polite"></div>'
  if(id.startsWith('b')){
   if(kind==='new')setN4StudyRoute(id,true)
   N4View.practice(id,hear,content,kind==='new')
  }else app.innerHTML=content
  hook()
  const el=$('answer'),question=q,meta={id,phase:kind}
+ if(readingOnly){
+  el.placeholder=Ten.readingPlaceholder;el.setAttribute('aria-describedby','wordReadingHelp')
+  el.setAttribute('aria-label','假名读音')
+ }
  if(/^[ab]/.test(id))question.aid=courseWordAid.begin(id,kind,{resume})
- window.BiyoriResume?.mark('n4-spell',meta)
+ const revisit=resume&&['reload','back_forward'].includes(performance.getEntriesByType('navigation')[0]?.type)
+ question.visibleAid=Spelling.liveWordHelp.begin('n4-spell',id,kind,{resume:revisit})
+ if(!resume)window.BiyoriResume?.mark('n4-spell',meta)
  window.BiyoriResume?.pin('n4-spell',meta)
  const identity=courseWordDraft(id,kind)
- question.drop=window.BiyoriResume?.bind(el,'n4-spell',meta,identity,100,courseWordAid.draftHints(question.aid,'n4-spell',identity))
+ question.drop=window.BiyoriResume?.bind(el,'n4-spell',meta,identity,100,{
+  ...courseWordAid.draftHints(question.aid,'n4-spell',identity),legacyIdentity:[id,kind,db.log.length]})
  if(courseWordAid.hinted(question.aid))question.drop?.refresh?.()
  if(hear)speak(k,id,false,false,false,()=>{question.heard=true})
  Spelling.watch($('form'),'#answer',()=>{
-  if(q!==question||question.done||!wordMatches(id,el.value))return
+  if(q!==question||question.done||!hear&&/^[ab]/.test(id)&&neutralWordReading(id,el,$('feedback'))||!wordMatches(id,el.value))return
   submit(el.value)
   if(question.done&&dailyWord(kind)&&!id.startsWith('b'))Spelling.proceed($('feedback').querySelector('[data-act="next"]'))
  })
@@ -743,13 +775,15 @@ function spell(id,kind,resume=false){
 function scoreV(val){
  const id=q.word,[w,k,m]=wordBank[id],ok=wordMatches(id,val),hear=['due','dictate'].includes(q.kind)
  if(hear&&!q.heard){$('feedback').textContent='还没播完读音，不记错。请重听后再作答。';return}
+ if(!hear&&/^[ab]/.test(id)&&neutralWordReading(id,$('answer'),$('feedback')))return
  if(!ok&&Spelling.promptWordFormat($('answer'),$('feedback'),input=>wordMatches(id,input)))return
  if(!hear&&!ok&&id.startsWith('a')&&Spelling.promptN5NearWord(bank[+id.slice(1)],$('answer'),$('feedback'))){
   courseWordAid.note(q.aid);q.drop?.refresh?.();return
  }
+ if(!hear&&!ok&&id.startsWith('b')&&Spelling.promptN4NearWord(id,$('answer'),$('feedback'))){courseWordAid.note(q.aid);q.drop?.refresh?.();return}
  if(hear&&!ok&&/^[ab]/.test(id)&&Spelling.promptHomophone((id[0]==='a'?'N5:':'N4:')+id.slice(1),wordBank[id],$('answer'),$('feedback')))return
  const phase=hear?'dictation':'spelling',x={...db.v[id]},d=today()
- const hint=courseWordAid.hinted(q.aid)||!hear&&n5SpellingWasHelped(id)
+ const hint=courseWordAid.hinted(q.aid)||Spelling.liveWordHelp.hinted(q.visibleAid)||!hear&&n5SpellingWasHelped(id)
  const isN4=id.startsWith('b'),retryN4=isN4&&!ok
  if(!ok)x.miss=true
  if(!db.n4Group?.ids.includes(id)){
@@ -761,9 +795,10 @@ function scoreV(val){
    (!id.startsWith('a')||l.mode==='词汇'&&l.id===id)
  const corrected=ok&&id.startsWith('a')&&db.log.some(exact)
  const log=db.log.map(l=>ok&&exact(l)?{...l,fixed:d}:l)
- log.push({id,phase,mode:'词汇',type:'词汇',hint,err:ok?null:id,raw:m,val,ans:k,d,time:Date.now(),wordId:q.wordId,ok,why:ok?'读音正确':'读音应为 '+k})
+ log.push({id,phase,mode:'词汇',type:'词汇',hint,...(q.readingOnly?{presentation:'read-spelling'}:{}),err:ok?null:id,raw:q.raw,val,ans:k,d,time:Date.now(),wordId:q.wordId,ok,why:ok?'读音正确':'读音应为 '+k})
  if(!save({...db,v:{...db.v,[id]:x},log}))return
  courseWordAid.done(q.aid)
+ Spelling.liveWordHelp.done(q.visibleAid)
  q.drop?.()
  window.BiyoriResume?.unpin('n4-spell')
  if(ok)window.BiyoriResume?.clear('n4-spell',{id,phase:q.kind})
@@ -773,7 +808,7 @@ function scoreV(val){
   if(keyboard?.matches('details'))keyboard.hidden=true
   N4View.update();N4View.listings()
  }
- $('feedback').innerHTML=box(Ten.feedback(ok,ok?(corrected?'原题订正正确':hint?'提示后答对':hear?'听写通过':'拼写通过'):'拼错了 · 看看对应写法'),(!ok?diff(val,/[一-龯々]/.test(val)?w:k)+(retryN4?'<br>':''):'')+ruby(w,k,ok?'green success':'red')+'　'+m+
+ $('feedback').innerHTML=box(Ten.feedback(ok,ok?(corrected?'原题订正正确':hint?'提示后答对':hear?'听写通过':'拼写通过'):'拼错了 · 看看对应写法'),(!ok?diff(val,/[一-龯々]/.test(val)?w:k)+(retryN4?'<br>':''):'')+ruby(w,Spelling.writtenReading(val,k,ok&&!hear),ok?'green success':'red')+'　'+m+
    (retryN4?'<p>本题还未通过，改对后再继续。</p>':'')+row(btn(retryN4?'重练这个词':'重练','repeatWord '+id+' '+q.kind,retryN4?'main':'')+
    link(dailyWord(q.kind)?'搭配与语法':'返回词卡','word/'+id,dailyWord(q.kind)?'btn':'btn main')+
    (dailyWord(q.kind)&&!retryN4?btn('下一词','next','main'):id[0]==='a'?'<a class="btn" href="n5.html">回到 N5</a>':'')))
@@ -1222,7 +1257,7 @@ if(db.order?.length===637&&new Set(db.order).size===637&&db.order.every(id=>orde
 window.addEventListener('hashchange',route);window.addEventListener('pagehide',stop)
 let n4RouteOnBoot=null;
 const reloadN4Spelling=window.BiyoriResume?.pinned('n4-spell');
-const n4Spell=window.BiyoriResume?.requested('n4-spell')?BiyoriResume.current('n4-spell'):reloadN4Spelling;
+const n4Spell=reloadN4Spelling||(window.BiyoriResume?.requested('n4-spell')?BiyoriResume.current('n4-spell'):null);
 if(n4Spell&&typeof n4Spell.id==='string'&&Object.hasOwn(wordBank,n4Spell.id)&&(
  ['manual','dictate'].includes(n4Spell.phase)||
  n4Spell.phase==='new'&&n4Spell.id.startsWith('b')&&canStudyN4(n4Spell.id)&&vlist().count<db.s.newV||

@@ -65,17 +65,18 @@ const BiyoriHome = (() => {
     const date = (d.getMonth()+1) + ' 月 ' + d.getDate() + ' 日　星期' + '日一二三四五六'[d.getDay()];
     const next = target(context);
     const label = '继续今天的学习'+arrow;
-    let review='learning-center.html#review',count='';
+    let count='';
     try{
-      const rows=window.BiyoriDay?.timeline()?.due;
-      if(rows?.length){review=window.BiyoriDay.dueURL(rows[0]);count=' · '+rows.length}
+      const review=window.BiyoriDay?.timeline();
+      if(review&&!review.warning)count=' · 待订正 '+review.pendingCount+' 题 / 到期 '+review.due.length+' 项';
+      else if(review?.warning)count=' · 部分记录待核对';
     }catch{}
     const primary = next.route||next.href
       ? '<a class="deskGo"'+(next.route?' data-desk="'+next.route+'"':'')+' href="'+(next.href||routes[next.route][1])+'">'+label+'</a>'
       : '<button class="deskGo" type="button" data-a="'+(next.action==='quiz'?'nav':next.action)+'" data-v="'+(next.action==='quiz'?'1':'')+'">'+label+'</button>';
     return `<div class="deskDate">${date}</div>
       <h1 lang="ja" id="deskTitle">${greeting}</h1>
-      <p>${next.line}</p>${primary}<a class="deskDue" href="${review}">今日待复习${count} ›</a>`;
+      <p>${next.line}</p>${primary}<a class="deskDue" href="learning-center.html#review">待订正与复习${count} ›</a>`;
   }
   function render(context) {
     return `<section class="desk" aria-labelledby="deskTitle">

@@ -3,7 +3,7 @@
 // URL, word, user-supplied text or draft is ever interpolated into the launcher.
 (() => {
  'use strict';
- const KEY='biyori.resume.v2', DRAFT='biyori.resume.draft.v2.';
+ const KEY='biyori.resume.v2', DRAFT='biyori.resume.draft.v2.', RECENT='biyori.resume.draft.v3.';
  const allowed=['n5-card','n5-group','n5-retry','n5-day','n4-card','n4-group','n4-retry','n4-spell',
   'adv','transfer','lower','upper','groups','legacy','verb-quiz','verb-card','sentence','listen','season','alt'];
  const safe=s=>typeof s==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(s);
@@ -15,12 +15,21 @@
  };
  const current=(kind,meta={})=>history().find(e=>e.kind===kind&&Object.keys(meta).every(k=>e[k]===meta[k]));
  function update(entries){try{localStorage.setItem(KEY,JSON.stringify({v:2,entries}))}catch{}}
+ function n5Cursor(x){
+  if(!x||!int(x.id,673)||x.mode!==1||!int(x.g,18)||!int(x.filter,4)||
+     !Array.isArray(x.round)||x.round.length>673||new Set(x.round).size!==x.round.length||
+     x.round.includes(x.id))return;
+  const member=i=>int(i,673)&&(!x.g||Math.floor(i/40)+1===x.g);
+  if(!member(x.id)||!x.round.every(member))return;
+  return {id:x.id,mode:1,g:x.g,filter:x.filter,round:x.round};
+ }
  function mark(kind,meta={}){
   if(!allowed.includes(kind))return;
   const entry={kind,at:Date.now()};
   for(const key of ['id','lane','slot','phase','group','level','sub','index','mode','review','filter']){
    const v=meta[key];if(safe(v)||int(v,10000)||typeof v==='boolean')entry[key]=v;
   }
+  if(kind==='n5-card'){const cursor=n5Cursor(meta.cursor);if(cursor&&cursor.id===entry.id)entry.cursor=cursor}
   // An advanced error drill can interrupt a group without replacing its
   // real position. Keep the last actual visit ordered across those slots.
   const same=e=>e.kind===kind&&(kind!=='adv'||e.lane===entry.lane&&e.slot===entry.slot);
@@ -34,7 +43,7 @@
  const requested=kind=>new URLSearchParams(location.search).get('resume')===kind;
  // Same-tab reloads need the exact exercise before the first render. This
  // local view marker is not part of the transferable launcher history.
- const pinKey=kind=>'biyori.resume.tab.v1.'+kind,tabKinds=['n4-spell','adv'];
+ const pinKey=kind=>'biyori.resume.tab.v1.'+kind,tabKinds=['n4-spell','adv','n5-card'];
  function pin(kind,meta){
   if(!tabKinds.includes(kind))return;
   try{sessionStorage.setItem(pinKey(kind),JSON.stringify({path:location.pathname+location.search+location.hash,meta}));}catch{}
@@ -47,81 +56,184 @@
    if(x?.path===location.pathname+location.search+location.hash)return x.meta;
   }catch{}
  }
- // Never mix two exercises, two attempts of the same word, or two independent
- // tabs' drafts. Local typed text has no grading side effect and isn't exported.
- const bindings=new WeakMap();
- function draft(raw,token){
-  const data=JSON.parse(raw);
-  return data?.token===token&&typeof data.text==='string'&&data.text?data:null;
- }
- function hasDraft(kind,identity){
-  if(!allowed.includes(kind))return false;
-  try{return !!draft(localStorage.getItem(DRAFT+kind),JSON.stringify(identity))}catch{return false}
- }
- function isDraftAssisted(kind,identity,readValue){
-  if(!allowed.includes(kind))return false;
+ // Same-tab drafts are private to that tab, including two tabs on the
+ // same exercise. A separate recent mirror permits a fresh page to resume.
+ // Neither store is part of scoring, the launcher URL or a study backup.
+ const bindings=new WeakMap(), draftTTL=30*86400000, maxToken=4096, maxText=512;
+ const AID='biyori.resume.draft-aid.v3.';
+ const shelf=scope=>scope==='tab'?sessionStorage:localStorage;
+ const tokenFor=identity=>{
+  try{const t=JSON.stringify(identity);return typeof t==='string'&&t.length<=maxToken?t:null}
+  catch{return null}
+ };
+ const draftKey=(kind,token)=>RECENT+kind+':'+token;
+ const writerId=()=>crypto.getRandomValues(new Uint32Array(3)).join('-');
+ const rootKey=k=>k.replace(/!\d+-\d+-\d+$/u,'');
+ const keyToken=k=>k.slice(k.indexOf(':',RECENT.length)+1);
+ function decode(raw,token,modern){
   try{
-   const k=DRAFT+kind,raw=readValue?readValue(k):localStorage.getItem(k);
-   return draft(raw,JSON.stringify(identity))?.assisted===true;
-  }catch{return false}
+   if(typeof raw!=='string'||raw.length>8*maxToken)return null;
+   const x=JSON.parse(raw);
+   if(x?.token!==token||typeof x.text!=='string'||x.text.length>maxText||
+      x.assisted!==undefined&&typeof x.assisted!=='boolean')return null;
+   if(!modern)return x.text?x:null;
+   const now=Date.now();
+   return typeof x.rev==='string'&&/^[a-z0-9-]{1,64}$/.test(x.rev)&&Number.isSafeInteger(x.at)&&
+     x.at>=now-draftTTL&&x.at<=now+60000?x:null;
+  }catch{return null}
  }
- // A term view can reveal the answer after the input was unmounted.
- function markDraftAssisted(kind,identity){
-  if(!allowed.includes(kind))return false;
+ function at(scope,k,token,read){
   try{
-   const k=DRAFT+kind,token=JSON.stringify(identity),raw=localStorage.getItem(k),data=draft(raw,token);
-   if(!data)return false;
-   if(data.assisted!==true){
-    if(localStorage.getItem(k)!==raw)return false;
-    localStorage.setItem(k,JSON.stringify({token,text:data.text,assisted:true}));
+   const raw=scope==='shared'&&read?read(k):shelf(scope).getItem(k);
+   return {raw,data:decode(raw,token,k.startsWith(RECENT))};
+  }catch{return {raw:null,data:null}}
+ }
+ function readAid(k,read){
+  try{return read?read(AID+k):localStorage.getItem(AID+k)}catch{return null}
+ }
+ // Give each mounted writer a separate replica. Thus neither another tab's
+ // edit nor a clear/submit can overwrite the text in a different writer's key.
+ function recent(k,token,read){
+  const rows=[];
+  try{
+   for(const key of Object.keys(localStorage))if(key.startsWith(k+'!')&&rootKey(key)===k){
+    const {raw,data}=at('shared',key,token,read);
+    if(data?.text&&key===k+'!'+data.writer)rows.push({key,raw,data:readAid(key,read)===data.rev?{...data,assisted:true}:data});
    }
+  }catch{}
+  return rows.sort((a,b)=>b.data.at-a.data.at||b.data.rev.localeCompare(a.data.rev));
+ }
+ function erase(scope,k,expected){
+  try{
+   const store=shelf(scope);
+   if(expected!==null&&store.getItem(k)===expected){store.removeItem(k);if(scope==='shared'&&k.startsWith(RECENT))store.removeItem(AID+k)}
+  }catch{}
+ }
+ function trim(scope,k){
+  try{
+   const store=shelf(scope),limit=scope==='tab'?16:48,others=[];
+   for(const key of Object.keys(store)){
+    if(key===k)continue;
+    if(scope==='shared'&&key.startsWith(AID)){
+     if(store.getItem(key.slice(AID.length))===null)store.removeItem(key);
+     continue;
+    }
+    if(!key.startsWith(RECENT))continue;
+    const raw=store.getItem(key),data=decode(raw,keyToken(rootKey(key)),true);
+    if(!data){erase(scope,key,raw);continue}
+    others.push([key,raw,data.at]);
+   }
+   others.sort((a,b)=>b[2]-a[2]);
+   for(const [key,raw] of others.slice(limit-1))erase(scope,key,raw);
+  }catch{}
+ }
+ function put(scope,k,data){
+  try{
+   const store=shelf(scope),raw=JSON.stringify(data),first=store.getItem(k)===null;
+   store.setItem(k,raw);
+   if(store.getItem(k)!==raw)return false;
+   if(first)trim(scope,k);
    return true;
   }catch{return false}
  }
+ const snapshot=(token,text,assisted,writer=null)=>({token,text,at:Date.now(),rev:writerId(),
+   writer,...(assisted!==undefined?{assisted}:{})});
+ function hasDraft(kind,identity){
+  const token=tokenFor(identity);if(!token||!allowed.includes(kind))return false;
+  const k=draftKey(kind,token);
+  return !!(at('tab',k,token).data||recent(k,token)[0]?.data||at('shared',DRAFT+kind,token).data)?.text;
+ }
+ function isDraftAssisted(kind,identity,readValue){
+  const token=tokenFor(identity);if(!token||!allowed.includes(kind))return false;
+  const k=draftKey(kind,token);
+  return [at('tab',k,token).data,...recent(k,token,readValue).map(x=>x.data),at('shared',DRAFT+kind,token,readValue).data]
+   .some(x=>x?.text&&x.assisted===true);
+ }
+ function assist(scope,k,data){
+  if(!data?.text.trim())return false;
+  const saved=at(scope,k,data.token);
+  if(!saved.data?.text||saved.data.rev!==data.rev||saved.data.text!==data.text)return false;
+  if(saved.data.assisted===true)return true;
+  if(scope==='shared'&&k.startsWith(RECENT)){
+   // A help flag has no text. Do not write an old copy of a foreign
+   // draft back while that page may be changing or retiring it.
+   try{localStorage.setItem(AID+k,data.rev);return true}catch{return false}
+  }
+  return put(scope,k,{...saved.data,assisted:true});
+ }
+ function markDraftAssisted(kind,identity){
+  const token=tokenFor(identity);if(!token||!allowed.includes(kind))return false;
+  const k=draftKey(kind,token),v2=DRAFT+kind;
+  const mine=assist('tab',k,at('tab',k,token).data);
+  const shared=recent(k,token).map(x=>assist('shared',x.key,x.data)).some(Boolean);
+  const legacy=assist('shared',v2,at('shared',v2,token).data);
+  return mine||shared||legacy;
+ }
+ window.addEventListener('storage',e=>{
+  if(!e.key?.startsWith(AID+RECENT)||!/^\d+-\d+-\d+$/u.test(e.newValue||''))return;
+  const k=rootKey(e.key.slice(AID.length)),token=keyToken(k);
+  assist('tab',k,at('tab',k,token).data);
+ });
  function bind(field,kind,meta,identity,limit=240,hints){
-  if(!field||!allowed.includes(kind))return;
-  const k=DRAFT+kind,token=JSON.stringify(identity);
-  let expected;
-  try{
-   expected=localStorage.getItem(k);
-   const data=draft(expected,token);
-   if(data){
-    field.value=data.text.slice(0,limit);
-    hints?.onRestore?.(typeof data.assisted==='boolean'?data.assisted:undefined);
+  const token=tokenFor(identity);if(!field||!token||!allowed.includes(kind))return;
+  limit=Math.max(1,Math.min(maxText,limit));
+  const k=draftKey(kind,token),v2=DRAFT+kind,home=k+'!'+writerId();
+  const own=at('tab',k,token),shared=recent(k,token)[0]?.data;
+  const old=at('shared',v2,tokenFor(hints?.legacyIdentity)||token);
+  const legacy=old.data?old:at('shared',v2,token);
+  const globalResume=requested(kind)&&performance.getEntriesByType('navigation')[0]?.type!=='reload';
+  let current=(globalResume?shared||own.data:own.data||shared)||legacy.data;
+  if(current===shared&&shared?.rev===own.data?.rev)current=own.data;
+  let owned=null;
+  if(current){
+   if(current===own.data){
+    if(typeof current.writer==='string'&&/^\d+-\d+-\d+$/u.test(current.writer)){
+     const key=k+'!'+current.writer,saved=at('shared',key,token);
+     // The last mirror may be older than this tab's copy after quota
+     // failure. It is still *our* replica, not a different tab's edit.
+     if(saved.data?.writer===current.writer&&saved.data.at<=current.at)owned={key,...saved};
+    }
+   }else if(current===shared)current={...shared,writer:null};
+   else{
+    current=snapshot(token,current.text.slice(0,limit),current.assisted,home.slice(home.lastIndexOf('!')+1));
+    if(put('shared',home,current)){owned={key:home,...at('shared',home,token)};erase('shared',v2,legacy.raw)}
    }
-  }catch{return}
-  function sameDraft(){
-   const current=localStorage.getItem(k);
-   if(current===expected)return true;
-   if(!hints)return false;
-   // A visible word card in another tab may attach a hint without editing
-   // this draft. Reconcile that one change, never a different answer/token.
-   const old=draft(expected,token),newer=draft(current,token);
-   if(!old||!newer||old.text!==newer.text||newer.assisted!==true)return false;
-   expected=current;hints.onRestore?.(true);return true;
+   if(own.data!==current)put('tab',k,current);
+   field.value=current.text.slice(0,limit);
+   if(current.text)hints?.onRestore?.(isDraftAssisted(kind,identity)?true:current.assisted);
   }
   const previous=bindings.get(field);
   if(previous)field.removeEventListener('input',previous);
-  const write=bookmark=>{
-   if(!field.isConnected||field.readOnly||field.disabled)return;
-   try{
-    if(!sameDraft())return;
-    const text=field.value.slice(0,limit);
-    // Updating a hint must neither create a blank draft nor erase a draft
-    // owned by another word or attempt. Only actual edits move the bookmark.
-    if(!bookmark&&(!text||!draft(expected,token)))return;
-    const raw=text?JSON.stringify({token,text,...(hints?{assisted:hints.isAssisted?.()===true}:{})}):null;
-    if(raw===expected){if(bookmark)mark(kind,meta);return}
-    if(raw)localStorage.setItem(k,raw);else localStorage.removeItem(k);
-    expected=raw;if(bookmark)mark(kind,meta);
-   }catch{}
+  const input=()=>{
+   if(!field.isConnected||field.disabled||field.readOnly)return;
+   const text=field.value.slice(0,limit),assisted=hints?hints.isAssisted?.()===true:undefined;
+   const next=snapshot(token,text,assisted,home.slice(home.lastIndexOf('!')+1));
+   put('tab',k,next);
+   if(text){
+    if(put('shared',home,next)){
+     if(owned&&owned.key!==home)erase('shared',owned.key,owned.raw);
+     owned={key:home,...at('shared',home,token)};
+     erase('shared',v2,legacy.raw);
+    }
+   }else{
+    if(owned)erase('shared',owned.key,owned.raw);
+    erase('shared',v2,legacy.raw);owned=null;
+   }
+   current=next;mark(kind,meta);
   };
-  const input=()=>write(true);
   bindings.set(field,input);field.addEventListener('input',input);
-  const drop=()=>{try{
-   if(sameDraft()&&draft(expected,token)){localStorage.removeItem(k);expected=null}
-  }catch{}};
-  if(hints)drop.refresh=()=>write(false);
+  const drop=()=>{
+   const mine=at('tab',k,token);
+   if(current?.rev&&mine.data?.rev===current.rev)put('tab',k,snapshot(token,'',undefined));
+   if(owned)erase('shared',owned.key,owned.raw);
+   erase('shared',v2,legacy.raw);
+   current=null;owned=null;
+  };
+  if(hints)drop.refresh=()=>{
+   if(!field.isConnected||field.disabled||field.readOnly||!current?.text||!hints.isAssisted?.())return;
+   assist('tab',k,at('tab',k,token).data);
+   if(owned)assist('shared',owned.key,owned.data);
+  };
   return drop;
  }
  const names={study:'认读',meaning:'选词义',reverse:'选日语',spelling:'拼写',recall:'默写',dictation:'听写',context:'语境'};
@@ -141,9 +253,10 @@
    case 'n5-group':return group('N5');
    case 'n4-group':return group('N4');
    case 'n5-card':{
-    const p=read('n5.plan.v2')?.pos;
+    const cursor=n5Cursor(x.cursor);
+    const p=cursor?.id===x.id?cursor:read('n5.plan.v2')?.pos;
     if(!int(p?.id,673))return;
-    return {line:'N5 词汇 · 第 '+(p.id+1)+' 词 · '+(p.mode===1?'拼写':'认读'),href:'n5.html'};
+    return {line:'N5 词汇 · 第 '+(p.id+1)+' 词 · '+(p.mode===1?'拼写':'认读'),href:p.mode===1?'n5.html?resume=n5-card':'n5.html'};
    }
    case 'n5-day':{
     const s=read('biyori.n5.daily.v1');
@@ -154,9 +267,9 @@
     return {line:'N5 词汇 · '+title,href:'n5.html?resume=n5-day'};
    }
    case 'n5-retry':{
-    const item=read('biyori.n5.notebook.v1');
-    if(!int(id,673)||!Object.hasOwn(names,phase)||item?.[id]?.[phase]?.correctedAt!==null)return;
-    return {line:'N5 错题 · '+names[phase],href:'n5.html?resume=n5-retry'};
+    const item=read('biyori.n5.notebook.v1'),a=window.BiyoriEvidence?.n5Task(id,sub??phase);
+    if(!a||a.phase!==phase||item?.[id]?.[a.task]?.correctedAt!==null)return;
+    return {line:'N5 '+(a.lane==='legacy'?'相近复练':'错题')+' · '+names[a.phase],href:'n5.html?resume=n5-retry'};
    }
    case 'n4-retry':case 'n4-card':case 'n4-spell':{
     if(typeof id!=='string'||!/^[ab]\d{1,3}$/.test(id)||+id.slice(1)>=(id[0]==='b'?637:673))return;
@@ -175,7 +288,20 @@
     const a=read('biyori.advanced.v1'),p=lane==='all'?a:a?.lanes?.[lane];
     const l={n3:'N3 词汇',n2:'N2 词汇',other:'补充词汇',all:'进阶词汇'}[lane];
     const href='advanced.html?'+(lane==='all'?'':'level='+lane+'&');
-    if(kind==='transfer'&&int(id,3389))return {line:l+' · 换语境复习',href:href+'transfer='+id};
+    if(kind==='transfer'&&int(id,3389)){
+     const target=typeof phase==='string'&&/^(word|context)-(\d{1,4})-([a-z0-9]{1,8})$/.exec(phase);
+     if(target&&Number(target[2])===id&&(target[1]==='word'||x.review===true)){
+      const source=target[1]==='word'?'advanced':'transfer',exerciseId=id+'.'+target[3];
+      const mode=({meaning:'选义',reverse:'选词',spelling:'拼写',recall:'默写',dictation:'听写',context:'语境'})[sub];
+      const ev=window.BiyoriEvidence;
+      const item=ev?.get('word',ev.levelFor(id),id)?.unresolved.find(e=>
+       e.source===source&&e.exerciseId===exerciseId&&(source!=='advanced'||e.mode===mode));
+      if(!item)return;
+      return {line:l+' · 继续原题订正',href:href+'transfer='+id+'&retry='+exerciseId+
+       '&retrySource='+source+'&retryMode='+encodeURIComponent(item.mode)};
+     }
+     return {line:l+' · 换语境复习',href:href+'transfer='+id};
+    }
     if(slot==='browse'&&int(id,3389)&&['card','spell'].includes(phase))return {line:l+(phase==='spell'?' · 拼写':' · 词卡'),href:href+'resume=adv'};
     if(!['active','drill','review'].includes(slot)||!Array.isArray(p?.[slot]?.queue))return;
     const r=p[slot];
@@ -241,5 +367,5 @@
   if(requested('legacy')&&current('legacy'))window.resumeLegacy?.();
   if(requested('alt')&&current('alt'))window.resumeUpperAlt?.();
  }),{once:true});
- window.BiyoriResume=Object.freeze({key:KEY,mark,clear,current,requested,bind,hasDraft,isDraftAssisted,markDraftAssisted,target,pin,pinned,unpin});
+ window.BiyoriResume=Object.freeze({key:KEY,n5Cursor,mark,clear,current,requested,bind,hasDraft,isDraftAssisted,markDraftAssisted,target,pin,pinned,unpin});
 })();
