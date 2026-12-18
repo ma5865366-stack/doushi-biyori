@@ -130,8 +130,30 @@ function stats(){
  }
  list()
 }
+function previewDoorFromLookup(index,button){
+ const door=window.BiyoriDoorLookup,row=door?.entry(bank[index]?.[0],bank[index]?.[1]);
+ if(!row)return;
+ const dlg=document.createElement('dialog');dlg.className='doorLookup';
+ dlg.setAttribute('aria-labelledby','doorLookupTitle');
+ dlg.innerHTML='<div class="row"><h2 id="doorLookupTitle">词条预览</h2><button type="button" autofocus>关闭</button></div>'+
+  '<p class="doorLookupWord" lang="ja"><strong>'+row.word+'</strong>　'+row.kana+'</p>'+
+  '<p><b lang="ja">'+row.pattern+'</b>　'+row.note+'</p>'+
+  '<p>这只是查词，不会改变当前分组或学习进度。</p>';
+ dlg.querySelector('button').onclick=()=>dlg.close();
+ dlg.addEventListener('close',()=>{dlg.remove();if(button.isConnected)button.focus({preventScroll:true})},{once:true});
+ document.body.append(dlg);dlg.showModal();
+}
 function list(){
- const q=Spelling.kana($('search').value.toLowerCase())
+ const value=$('search').value,door=window.BiyoriDoorLookup;
+ if(door?.matches(value)){
+  // These are a pair of dictionary previews, not members of the active
+  // study queue. Searching from another group must not move its cursor.
+  const found=door.rows.map(row=>[row,bank.findIndex(([w,k])=>w===row.word&&k===row.kana)]).filter(([,i])=>i>=0);
+  $('count').textContent=found.length+' 词 · 查询结果';
+  $('rows').innerHTML=found.map(([row,i])=>'<button type="button" data-door="'+i+'"><span lang="ja">'+row.word+'　'+row.kana+'</span><span><b lang="ja">'+row.pattern+'</b><small>'+row.note+'</small></span><span>预览</span></button>').join('')||'<p>当前没有匹配词条</p>';
+  return;
+ }
+ const q=Spelling.kana(value.toLowerCase())
  const a=pool().filter(i=>!q||bank[i].slice(0,4).some(t=>Spelling.kana(t).includes(q)))
  $('count').textContent=(g?'第 '+g+' 组 · ':'')+a.length+' 词'
  $('rows').innerHTML=a.map(i=>'<button data-i="'+i+'" '+(id===i?'aria-current="true" ':'')+'class="'+(id===i?'sel ':'')+['','done','again'][state(i)]+'"><small>'+String(i+1).padStart(3,'0')+'</small><span lang="ja">'+(mode&&(!locked||i!==id)?bank[i][2]:bank[i][0])+'</span><small>'+labels[state(i)]+'</small></button>').join('')||'<p>当前没有匹配词条</p>'
@@ -550,7 +572,11 @@ $('n5Lookup').onclick=()=>{
 $('n5Back').onclick=focusN5Card
 $('filters').onclick=e=>{if(e.target.dataset.f!=null){filter=+e.target.dataset.f;round=[];$('search').value='';show(first())}}
 $('modes').onclick=e=>{if(e.target.dataset.m!=null){if(mode===+e.target.dataset.m)return;mode=+e.target.dataset.m;show(id);$('answer')?.focus({preventScroll:true})}}
-$('rows').onclick=e=>{let b=e.target.closest('button');if(b){round=[];show(+b.dataset.i);if(innerWidth<781)focusN5Card()}}
+$('rows').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.door!==undefined)return previewDoorFromLookup(Number(b.dataset.door),b);
+ if(b.dataset.i!==undefined){round=[];show(+b.dataset.i);if(innerWidth<781)focusN5Card()}
+}
 $('undo').onclick=()=>{
  const previous=undo.at(-1);if(!previous)return
  const {n,old,oldDaily,next,nextDaily,group,filt,visited}=previous

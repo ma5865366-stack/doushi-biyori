@@ -187,14 +187,20 @@ window.addEventListener('pagehide',stopReading)
 function library(consult=false){main.innerHTML='<div class="head"><h1>动词词库</h1><a href="n5.html" data-desk="n5" class="nycourse">N5 词汇</a><a href="bunpo.html#four" data-desk="n4" class="nycourse">N4 词汇</a><a href="advanced.html?level=n3" data-desk="n3" class="nycourse">N3 词汇</a><a href="advanced.html?level=n2" data-desk="n2" class="nycourse">N2 词汇</a><a href="grammar-n32.html#n3" data-desk="grammar3" class="nycourse">N3 语法</a><a href="grammar-n32.html#n2" data-desk="grammar2" class="nycourse">N2 语法</a><span class="muted">已记住 '+state.known.length+' / 100</span></div><input type="search" placeholder="搜索日语、假名或中文" id="search" aria-label="搜索动词" value="'+clean(search)+'"><div class="tabs">'+['all','5','4','3','star','again','known'].map((k,i)=>opt('scope',k,['全部','N5','N4','N3','收藏','待复习','已记住'][i],scope===k)).join('')+'</div><div class="tabs">'+['全部类型',...classNames.slice(1),'自动词','他动词'].map((t,i)=>opt('group',i,t,group===i)).join('')+'</div><div id="list"></div>';list(consult)}
 const normalize=s=>s.trim().normalize('NFKC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt()-96)).replace(/[。\s]/g,'')
 function list(consult=false){
- let arr=pool(scope).filter(o=>(!group||o.c===group||(group>=4&&[group===4?'自动词':'他动词','自他两用'].includes(o.v)))&&normalize(o.w+o.k+o.m).includes(normalize(search)))
+ const door=window.BiyoriDoorLookup,doorQuery=door?.matches(search);
+ let arr=pool(scope).filter(o=>(!group||o.c===group||(group>=4&&[group===4?'自动词':'他动词','自他两用'].includes(o.v)))&&
+  (doorQuery?door.entry(o.w,o.k):normalize(o.w+o.k+o.m).includes(normalize(search))))
+ function doorExample(o){
+  const row=doorQuery&&door.entry(o.w,o.k);
+  return row?'<small class="sub"><strong lang="ja">'+row.pattern+'</strong> · '+row.note+'</small>':'';
+ }
  if(search.trim())arr.sort((a,b)=>Number(b.k===normalize(search)||b.w===search)-Number(a.k===normalize(search)||a.w===search))
  // The generic library contains almost every answer. Only an exact search
  // for the active word, not opening the index or browsing unrelated rows,
  // is a deliberate consultation.
  const sought=normalize(search),hit=consult&&sought?arr.find(o=>[o.w,o.k,o.m].map(normalize).includes(sought)):null
  if(hit&&sawSpellingAnswer(hit.i))save()
- $('#list').innerHTML='<p class="sub">'+arr.length+' 个动词</p>'+(arr.length?'<section class="panel library">'+arr.map(o=>'<div class="line">'+btn('detail','<strong lang="ja">'+o.w+'</strong><span class="muted" lang="ja">'+o.k+'</span><span>'+o.m+'</span>','',o.i)+'<span class="tag">N'+o.level+' · '+classNames[o.c]+'</span>'+audio(o.w)+star(o.i,'icon')+'</div>').join('')+'</section>':empty('这里还没有动词','试试更换关键词或筛选条件。',btn('clear','查看全部','primary')))
+ $('#list').innerHTML='<p class="sub">'+arr.length+' 个动词</p>'+(arr.length?'<section class="panel library">'+arr.map(o=>'<div class="line">'+btn('detail','<strong lang="ja">'+o.w+'</strong><span class="muted" lang="ja">'+o.k+'</span><span>'+o.m+'</span>'+doorExample(o),'',o.i)+'<span class="tag">N'+o.level+' · '+classNames[o.c]+'</span>'+audio(o.w)+star(o.i,'icon')+'</div>').join('')+'</section>':empty('这里还没有动词','试试更换关键词或筛选条件。',btn('clear','查看全部','primary')))
 }
 function spellingPanel(o,b,done){
  let markup='<div class="spellhint">'+btn('speak',icon('audio')+'听读音','opt',o.w,'听读音')+'</div>'
