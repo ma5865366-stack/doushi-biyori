@@ -117,3 +117,12 @@ header nav a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 
 .n4Entry .n4Rate{display:flex;flex-wrap:wrap;max-width:100%;margin-top:7px}
 .n4Entry .n4Rate select{max-width:100%}
+
+/* N4/N5 recognition cards: show the full image and keep study controls below. */
+#n4Stage .n4Entry:has(>.n4Art[data-n4-picture="action"]){display:grid;grid-template-columns:minmax(0,1fr) min(56%,64vh,45rem);grid-template-columns:minmax(0,1fr) min(56%,64svh,45rem);gap:clamp(.9rem,2.6vw,2.7rem)}
+#n4Stage .n4Entry>.n4Art[data-n4-picture="action"]{width:100%;max-width:none;box-sizing:border-box}
+#n4Stage .n4Entry>.n4Art[data-n4-picture="action"]>img{object-fit:contain!important}
+@media(max-width:640px){
+ #n4Stage .n4Entry:has(>.n4Art[data-n4-picture="action"]){grid-template-columns:minmax(0,1fr);gap:.9rem}
+ #n4Stage .n4Entry>.n4Art[data-n4-picture="action"]{width:min(100%,60vh);width:min(100%,60svh);justify-self:center}
+}
