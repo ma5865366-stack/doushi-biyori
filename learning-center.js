@@ -69,9 +69,10 @@
   $('review').addEventListener('click',e=>{
     const a=e.target.closest('a[href]');
     if(!a||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||
-      !a.closest('#corrections, #reviewDueLinks'))return;
+      !a.closest('#corrections, #reviewDueLinks, #moduleLinks'))return;
     const url=new URL(a.href),adv=new URL('advanced.html',location.href);
-    if(url.origin!==adv.origin||url.pathname!==adv.pathname||!url.searchParams.has('transfer'))return;
+    const supported=url.searchParams.has('transfer')||url.searchParams.get('notebook')==='1'||url.searchParams.get('review')==='group';
+    if(url.origin!==adv.origin||url.pathname!==adv.pathname||!supported)return;
     const scope=selector.value||'all';
     try{sessionStorage.setItem(returnKey,JSON.stringify({scope,shown,shownDue,y:window.scrollY,
       open:reviewSections.map(id=>$(id).open)}))}catch{}

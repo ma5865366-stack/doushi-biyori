@@ -48,8 +48,9 @@ globalThis.N5Daily=(()=>{
   if(!dlg.open)dlg.showModal()
   dlg.scrollTop=0
  }
- $('pause').onclick=()=>dlg.close()
- dlg.onclose=()=>{clear();body.replaceChildren();if(day!==today())sync()}
+ $('pause').onclick=()=>{if(cur?.target)globalThis.N5Notebook?.leaveRetryLink();dlg.close()}
+ dlg.addEventListener('cancel',()=>{if(cur?.target)globalThis.N5Notebook?.leaveRetryLink()})
+ dlg.onclose=()=>{if(cur?.target)globalThis.N5Notebook?.leaveRetryLink();clear();body.replaceChildren();if(day!==today())sync()}
  function lists(){return Study.lists(p,today())}
  function sync(){
   const d=today()

@@ -321,7 +321,8 @@ function controls(q,run){
 }
 function syntaxIssue(q,value){
  if(!q?.context||!['guided','blank'].includes(q.kind))return null;
- return C.existenceIssue?.(q.context,q.kind==='blank'?q.head+value+q.tail:value)||
+ const whole=q.kind==='blank'?q.head+value+q.tail:value;
+ return C.conditionalToIssue?.(q.context,whole)||C.existenceIssue?.(q.context,whole)||
    (q.kind==='guided'&&C.polarityIssue?.(q.context,value));
 }
 function feedback(q,run){

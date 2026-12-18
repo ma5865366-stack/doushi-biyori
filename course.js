@@ -382,7 +382,8 @@ const SceneSingle=(()=>{
   }
   const ok=check?null:v==='ok',d=today(),independent=ok===true&&fresh&&!hint
   const readingNote=v==='wrong'&&mode==='造句'&&C.readingIssue?.(c,norm(val))
-  const syntaxIssue=v==='wrong'&&(mode==='造句'||q.blank)&&C.existenceIssue?.(c,q.blank?q.blank.head+norm(val)+q.blank.tail:norm(val))
+  const wrongSentence=v==='wrong'&&(mode==='造句'||q.blank)?(q.blank?q.blank.head+norm(val)+q.blank.tail:norm(val)):''
+  const syntaxIssue=wrongSentence&&(C.conditionalToIssue?.(c,wrongSentence)||C.existenceIssue?.(c,wrongSentence))
   const type=readingNote?'拼写':syntaxIssue?syntaxIssue.type:mode==='排序'?'语序':['识别','阅读','辨析'].includes(mode)?'辨义':
    C.isParticle(c.answer)&&id!=='there'?'助词':mode==='接续'?'接续':mode==='造句'?'造句':'拼写'
   const why=readingNote||syntaxIssue?readingNote||syntaxIssue.note:ok?'回答正确':v==='translation'?'意思相近，但目标句型不同。保留待核对，不计错。':

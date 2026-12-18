@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>正月 · 动词日和</title><link rel="icon" href="logo.svg"><style>html{color-scheme:light dark;background:light-dark(#f3f7ff,#101e33)}body{margin:12px auto;max-width:900px}i[data-lucide]{font-style:normal}#nyday .top a{white-space:nowrap;text-decoration:none;font-weight:bold}@media(max-width:640px){#nyday .top{padding:4px!important;flex-wrap:wrap}#nyday .top a{padding:4px 6px}#nyday .top nav{flex:1}#nyday .top nav button{padding:4px;white-space:nowrap}}</style></head><body>
 <div id="nyday" lang="zh-CN" role="region" aria-label="动词日和 · 正月词组">
-<div class="top"><a href="./">动词日和</a><nav aria-label="学习导航"></nav><a href="n5.html">必备库</a><a href="listen.html">真人跟读</a></div>
+<div class="top"><a href="./" id="seasonBack">动词日和</a><nav aria-label="学习导航"></nav><a href="n5.html">必备库</a><a href="listen.html">真人跟读</a></div>
 <main aria-live="polite"></main>
 <div class="player"><div class="row"><button data-a="unlock" class="pale">播放读音</button><button data-a="alternate" class="altplay">没声音？换个方式播放</button></div><small id="soundstate" role="status">点击试听当前单词</small><audio controls preload="auto" playsinline></audio></div>
 </div>
@@ -876,10 +876,17 @@ function createStudio(halt){
 }
 
 const root=document.getElementById('nyday'),$=x=>root.querySelector(x),main=$('main'),player=$('audio'),status=$('#soundstate')
+const seasonParams=new URLSearchParams(location.search);
+if(seasonParams.get('back')==='listen'){
+ const deck=seasonParams.get('deck'),sentence=seasonParams.get('sentence');
+ const hash=['daily','season','verbs','challenge'].includes(deck)?deck:'season';
+ const resumeSentence=hash==='daily'&&/^(?:0|[1-9]\d{0,3})$/.test(sentence??'')?'/'+sentence:'';
+ const back=$('#seasonBack');back.href='listen.html#'+hash+resumeSentence;back.textContent='‹ 返回真人跟读';
+}
 const items=deck.map(([w,k,t,m,e,z,n],i)=>({w,k,t,m,e,z,n,i,c:t.includes('五段')?1:t.includes('一段')?2:0}))
 const keyNY='shogatsu-40-v1'
 let S={i:0,star:[],again:[],known:[],miss:[],auto:true,rate:1,ruby:true,repeat:1}
-let temp=false,tab=0,group=0,filter='all',page=0,kind='s',run=null,more=false,show=false
+let temp=false,tab=0,group=0,filter='all',page=0,kind='s',run=null,more=false,show=false,wordListReturn=null
 function valid(x){return x&&Number.isInteger(x.i)&&items[x.i]&&[x.known,x.star,x.again].every(a=>Array.isArray(a)&&a.length<=40&&a.every(i=>Number.isInteger(i)&&items[i]))&&Array.isArray(x.miss)&&x.miss.length<=80&&x.miss.every(k=>typeof k==='string'&&/^[ms]([0-9]|[1-3][0-9])$/.test(k))&&[.75,.85,.95,1,1.1].includes(x.rate)&&[1,2,3].includes(x.repeat)&&['auto','ruby'].every(k=>typeof x[k]==='boolean')}
 try{let x=JSON.parse(localStorage.getItem(keyNY));if(valid(x))S=x}catch{temp=true}
 group=Math.floor(S.i/10)
@@ -1008,8 +1015,9 @@ function learn(){
  let o=items[S.i],i=o.i,f=table(o),star=S.star.includes(i)
  let bar=realOnly?head('真人跟读 <small>'+(recorded.indexOf(i)+1)+' / '+recorded.length+'</small>',b('human','全部 40 项','pale')):head('正月 <small>'+(i+1)+' / 40</small>','<div class="flex">'+(allAI()?'':b('human','真人跟读','pale'))+select('group','学习词组',groups,Math.floor(i/10))+'</div>')
  let hero='<div class="scene"><img alt="" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(drawVerb(i))+'">'+b('star',star?'★':'☆','star'+(star?' marked':''),i,'aria-label="'+(star?'取消收藏':'收藏')+'"')+'<div class="tag">'+o.t+' · '+voiceLabel(i*2)+(S.known.includes(i)?' · 已记住':S.again.includes(i)?' · 待复习':'')+'</div><div lang="ja"><div class="kana">'+o.k+'</div><div class="big '+(o.w.length>=5?'long':'')+'">'+o.w+listen(2*i)+'</div></div><div class="zh">'+o.m+'</div></div>'
- let body='<div class="example"><div class="row"><b class="blue">例句 <small>AI 女声</small></b><div class="flex">'+b('single','拼写','pale')+(f?b('forms',show?'收起变形':'变形','pale'):'')+b('more',more?'收起用法':'用法','pale')+'</div></div>'+ex(o)+(more?'<div class="feed">'+o.n+'</div>':'')+(show?f:'')+'</div>'
- return bar+panel(hero+body,'flush')+'<div class="foot">'+b('prev','上一个','short','',(realOnly?i!==recorded[0]:i!==0)?'':'disabled')+b('mark','再学一次','warm',0)+b('mark','记住了','primary',1)+b('next',i===39?'完成':!realOnly&&i%10===9?'下一组':'下一个','short')+'</div>'
+ const back=wordListReturn?'<div class="row">'+b('backList','‹ 返回正月词库','pale')+'</div>':'';
+ let body='<div class="example"><div class="row"><b class="blue">例句 <small>AI 女声</small></b><div class="flex">'+b('single','拼写','pale')+(f?b('forms',show?'收起变形':'变形','pale'):'')+b('more',more?'收起用法':'用法','pale','','aria-expanded="'+more+'" aria-controls="seasonUsage"')+'</div></div>'+ex(o)+'<div class="feed" id="seasonUsage"'+(more?'':' hidden')+'>'+o.n+'</div>'+(show?f:'')+'</div>'
+ return back+bar+panel(hero+body,'flush')+'<div class="foot">'+b('prev','上一个','short','',(realOnly?i!==recorded[0]:i!==0)?'':'disabled')+b('mark','再学一次','warm',0)+b('mark','记住了','primary',1)+b('next',i===39?'完成':!realOnly&&i%10===9?'下一组':'下一个','short')+'</div>'
 }
 function entry(i){
  let o=items[i]
@@ -1281,13 +1289,27 @@ root.addEventListener('click',e=>{
  case 'human':
  if(realOnly){realOnly=false;return openWord(S.full)}
  realOnly=true;openWord(recorded.includes(i)?i:S.last);if(!S.auto)sound(S.i*2);return
- case 'nav':tab=n;if(tab===2){filter='all';page=Math.floor(i/10)}if(tab===1&&run?.index===run?.keys.length)run=null;break
+ case 'nav':if(n!==tab)wordListReturn=null;tab=n;if(tab===2){filter='all';page=Math.floor(i/10)}if(tab===1&&run?.index===run?.keys.length)run=null;break
  case 'prev':return stepBy(-1)
  case 'next':return stepBy(1)
- case 'open':realOnly=false;return openWord(n)
+ case 'open':wordListReturn={filter,page,y:window.scrollY,i:n};realOnly=false;return openWord(n)
+ case 'backList':{
+  const saved=wordListReturn;if(!saved)return;wordListReturn=null;
+  tab=2;filter=saved.filter;page=saved.page;paint();
+  requestAnimationFrame(()=>{
+   if(tab!==2)return;
+   window.scrollTo({top:saved.y,behavior:'instant'});
+   $(`[data-a="open"][data-v="${saved.i}"]`)?.focus({preventScroll:true});
+  });
+  return;
+ }
  case 'mark':return stepBy(1,next=>{toggle(next.known,i,!!n);toggle(next.again,i,!n)})
  case 'star':{const on=!S.star.includes(n);return commitSeason(next=>{toggle(next.star,n,on)},paint)}
- case 'more':more=!more;break
+ case 'more':{
+  more=!more;const usage=$('#seasonUsage');usage.hidden=!more;
+  el.setAttribute('aria-expanded',String(more));el.textContent=more?'收起用法':'用法';
+  return; // Keep the original focused button and its following tab stop.
+ }
  case 'forms':show=!show;break
  case 'single':return start(['s'+i],true)
  case 'filter':filter=v;page=0;break

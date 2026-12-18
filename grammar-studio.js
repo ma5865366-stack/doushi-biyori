@@ -923,7 +923,7 @@ const GrammarStudio = (() => {
       const readingNote=verdict==='wrong'&&m===4&&C.readingIssue?.(c,norm(val))
       const whole=verdict==='wrong'&&(m===3||m===4)?(m===3?blank.head+norm(val)+blank.tail:norm(val)):''
       const numberNote=whole&&C.numberJoinIssue?.(c,whole)
-      const syntaxIssue=whole&&(C.existenceIssue?.(c,whole)||(m===4&&C.polarityIssue?.(c,whole)))
+      const syntaxIssue=whole&&(C.conditionalToIssue?.(c,whole)||C.existenceIssue?.(c,whole)||(m===4&&C.polarityIssue?.(c,whole)))
       if(readingNote||numberNote||syntaxIssue)event.errorType=numberNote?'数值':readingNote?'拼写':syntaxIssue.type
       const pending=!(ok||self),ctx={...s.ctx}
       const next={...s,ctx,queue:s.queue.slice(1),independent:s.independent+Number(event.independent)}

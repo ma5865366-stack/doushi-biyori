@@ -71,6 +71,13 @@ globalThis.N5Notebook=(()=>{
   const d=new Date(t),day=d.toLocaleDateString('sv-SE')
   return (day===today()?'今天':day)+' '+d.toTimeString().slice(0,5)
  }
+ // A retry deep link is a view action, not a progress record.
+ function leaveRetryLink(){
+  const url=new URL(location.href);
+  if(!url.searchParams.has('retry'))return;
+  url.searchParams.delete('retry');
+  history.replaceState(history.state,'',url);
+ }
  let dialog
  function open(){
   read()
@@ -78,6 +85,8 @@ globalThis.N5Notebook=(()=>{
    dialog=add(document.body,'dialog')
    dialog.id='n5Notebook'
    dialog.setAttribute('aria-labelledby','n5NotebookTitle')
+   dialog.addEventListener('close',leaveRetryLink)
+   dialog.addEventListener('cancel',leaveRetryLink)
    add(document.head,'style',`
     body:has(#n5Notebook[open]){overflow:hidden}
     #n5Notebook{width:min(540px,94%);padding:0;overscroll-behavior:contain}
@@ -95,7 +104,7 @@ globalThis.N5Notebook=(()=>{
   dialog.replaceChildren()
   const top=add(dialog,'div');top.className='row'
   add(top,'h2','N5 错题本').id='n5NotebookTitle'
-  add(top,'button','关闭').onclick=()=>dialog.close()
+  add(top,'button','关闭').onclick=()=>{leaveRetryLink();dialog.close()}
   if(blocked)add(dialog,'p','无法读取本机错题本，没有覆盖原记录。').setAttribute('role','alert')
   try{
    const linked=Study.linked(Linker.read(Linker.key),today())
@@ -142,5 +151,5 @@ globalThis.N5Notebook=(()=>{
   render(!pending.length&&done.length?1:0)
   if(!dialog.open)dialog.showModal()
  }
- return {stage,stageReplace,open,snapshot,validate,display}
+ return {stage,stageReplace,open,snapshot,validate,display,leaveRetryLink}
 })()

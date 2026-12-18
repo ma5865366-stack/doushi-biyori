@@ -396,7 +396,7 @@ globalThis.N5Groups=(()=>{
  }
  $('learnGroup').onclick=setup;
  $('openN5Notebook').onclick=()=>{stop();globalThis.N5Notebook.open()};
- function close(){shown=null;stop();showGroup(false);$('learnGroup').focus({preventScroll:true});watchShelfAnswer()}
+ function close(){shown=null;stop();globalThis.N5Notebook?.leaveRetryLink();showGroup(false);$('learnGroup').focus({preventScroll:true});watchShelfAnswer()}
  $('closeGroup').onclick=()=>{
   close();
   if(word(id))window.BiyoriResume?.mark('n5-card',{id});

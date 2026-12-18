@@ -34,7 +34,7 @@ footer{font-size:14px;color:var(--dim);margin:23px 0 36px;overflow-wrap:anywhere
 <path d="M10 19Q20 18 30 26V50Q22 44 10 44ZM54 19Q44 18 34 26V50Q41 44 54 44Z" fill="#c3e4ff" stroke="#3462bb" stroke-width="2"/>
 <path d="M14 29l11 4m-11 4 11 4m14-8 11-4m-11 12 11-4" stroke="#4975c9" stroke-width="2"/>
 </svg>
-动词日和</a><nav><a href="n5.html">必备库</a><a href="./">动词学习</a><a href="newyear.html">正月词卡</a></nav></div></header>
+动词日和</a><nav><a href="n5.html">必备库</a><a href="./">动词学习</a><a href="newyear.html?back=listen" id="seasonCards">正月词卡</a></nav></div></header>
 <main><div class="line"><h1>真人跟读</h1><div class="deck" aria-label="录音分类"><button>日常例句</button><button>正月词汇</button><button>动词词库</button><button>进阶拼写</button></div></div>
 <div class="grid"><section class="panel" id="player">
 <div class="art">
@@ -178,9 +178,29 @@ function choose(n,play=!quiz||d!==3){
  clearTimeout(timer);serial++;audio.pause();showPlaying(false);
  i=n;last[d]=i;
  $('elapsed').textContent='0:00';$('duration').textContent='0:00';$('seek').value=0;$('msg').textContent='';
- audio.src='data:audio/mpeg;base64,'+current()[6];fill();focusRow();if(play)start()
+ audio.src='data:audio/mpeg;base64,'+current()[6];
+ if(d===0&&location.hash.startsWith('#daily'))writeDeckAddress();
+ syncSeasonReturn();fill();focusRow();if(play)start()
 }
-tabs.forEach((b,n)=>b.onclick=()=>switchTab(n));
+const listenDecks=['daily','season','verbs','challenge'];
+function deckAddress(){
+ const parts=/^#(daily|season|verbs|challenge)(?:\/(0|[1-9]\d{0,3}))?$/.exec(location.hash);
+ if(!parts)return null;
+ const mode=listenDecks.indexOf(parts[1]),at=parts[2]===undefined?null:Number(parts[2]);
+ return {mode,row:at===null?undefined:banks[mode][at]};
+}
+function writeDeckAddress(push=false){
+ const url=new URL(location.href);url.searchParams.delete('special');url.searchParams.delete('resume');
+ const idx=banks[d].indexOf(current());
+ url.hash=listenDecks[d]+(d===0&&idx>0?'/'+idx:'');
+ if(url.href!==location.href)history[push?'pushState':'replaceState'](null,'',url);
+}
+function syncSeasonReturn(){
+ const idx=banks[d].indexOf(current()),params=new URLSearchParams({back:'listen',deck:listenDecks[d]});
+ if(d===0&&idx>0)params.set('sentence',String(idx));
+ $('seasonCards').href='newyear.html?'+params;
+}
+tabs.forEach((b,n)=>b.onclick=()=>switchTab(n,true));
 $('list').onclick=e=>{const btn=e.target.closest('button');if(btn){choose(+btn.dataset.n);if($('player').getBoundingClientRect().bottom<130)$('player').scrollIntoView({block:'start'})}};
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 $('play').onclick=()=>{if(audio.paused)start();else audio.pause()};
@@ -528,15 +548,21 @@ $('skip').onclick=async()=>{
  step(1,quiz&&d!==3);
  if(!$('notice').textContent)$('notice').textContent=old==='miss'?'已暂时跳过，仍保留在错词。':'已跳过。可在「全部」中取消已会。'
 };
-async function switchTab(n){
+async function switchTab(n,write=false,preferred){
  if(saving)return;
  if(listeningDeck(n)){
-  const next=(n===d?current():decks[n][last[n]])||banks[n][0];
+  const next=preferred||(n===d?current():decks[n][last[n]])||banks[n][0];
   const id=parkedFor(next,n);
   // Persist the hint before revealing; on a failed write, leave this view unchanged.
   if(id&&!await revealParked(id))return;
  }
- openTab(n)
+ if(write){
+  const url=new URL(location.href);url.searchParams.delete('special');url.searchParams.delete('resume');
+  const dailyIndex=n===0?banks[0].indexOf(decks[0][d===0?i:last[0]]):0;
+  url.hash=listenDecks[n]+(dailyIndex>0?'/'+dailyIndex:'');
+  if(url.href!==location.href)history.pushState(null,'',url);
+ }
+ openTab(n,n===3,preferred)
 }
 function openTab(n,writing=n===3,prefer,which=n===3?'todo':'all'){
  if(saving)return;
@@ -566,6 +592,12 @@ if(targetRow){
  d=Math.floor(Number(special)/1000);quiz=true;
  refresh(d===3&&subset('todo').includes(targetRow)?'todo':'all',targetRow,false);
  if(d!==3)$('notice').textContent='请先完整播放本题，再输入听到的假名。';
-}else openTab(location.hash==='#challenge'?3:0);
-window.onhashchange=()=>switchTab(location.hash==='#challenge'?3:0);
+}else{
+ const route=deckAddress();openTab(route?.mode??0,route?.mode===3,route?.row);
+}
+window.addEventListener('hashchange',()=>{
+ const route=deckAddress();
+ const mode=route?.mode??0;
+ switchTab(mode,false,route?.row||(mode===0?banks[0][0]:undefined));
+});
 </script><script src="study-resume.js?v=fa38fe51792d"></script><script src="listening-resume.js?v=00bc3f7d83cb"></script></body></html>

@@ -1160,6 +1160,48 @@
     }
     return true;
   }
+  // Reviewed same-meaning forms for specific conditional ～と scenes.
+  // Keep the condition connector and tense; this is not free synonym grading.
+  const conditionalToAlternatives=new Map([
+    ['春になると、この川に魚が戻ってくる。',['春になると、この川に魚が戻ってきます。','春になると、魚がこの川に戻ってくる。','春になると、魚がこの川に戻ってきます。']],
+    ['このボタンを押すと、画面が消えます。',['このボタンを押すと、画面が消える。','このボタンを押すと、画面は消えます。','このボタンを押すと、画面は消える。']],
+    ['角を右に曲がると、郵便局があります。',['角を右に曲がると、郵便局がある。']],
+    ['私が家に帰ると、犬が玄関まで走ってくる。',['私が家に帰ると、犬が玄関まで走ってきます。','家に帰ると、犬が玄関まで走ってくる。','家に帰ると、犬が玄関まで走ってきます。']],
+    ['コーヒーを飲むと、夜眠れなくなる。',['コーヒーを飲むと、夜眠れなくなります。','コーヒーを飲むと、夜は眠れなくなる。','コーヒーを飲むと、夜は眠れなくなります。']],
+    ['気温が下がると、窓が曇る。',['気温が下がると、窓が曇ります。']],
+    ['テストが近づくと、図書館は混みます。',['テストが近づくと、図書館が混みます。','テストが近づくと、図書館は混む。','テストが近づくと、図書館が混む。']],
+    ['母はこの歌を聞くと、いつも笑う。',['母はこの歌を聞くと、いつも笑います。']],
+    ['暗証番号を三回間違えると、カードが使えなくなります。',['暗証番号を三回間違えると、カードが使えなくなる。']],
+    ['ドアを開けると、猫が入ってきた。',['ドアを開けると、猫が入ってきました。','ドアを開けると、猫が中に入ってきました。']],
+    ['ここを押すと、水が出ます。',['ここを押すと、水が出る。']],
+    ['春になると、庭に花が咲きます。',['春になると、庭に花が咲く。','春になると、花が庭に咲きます。','春になると、花が庭に咲く。']],
+    ['橋を渡ると、右に駅があります。',['橋を渡ると、右に駅がある。','橋を渡ると、右手に駅がある。']]
+  ]);
+  const isConditionalTo=c=>c?.origin==='bank'&&['u6651','N3-03-01'].includes(c.id)&&
+    Number.isSafeInteger(c.at)&&c.at>=0&&c.answer.endsWith('と')&&c.ja.slice(c.at,c.at+c.answer.length)===c.answer;
+  function conditionalToModels(c){
+    if(!isConditionalTo(c))return [];
+    const pos=c.at+c.answer.length-1;
+    const base=[c.ja,pos,readingsFor(c)];
+    const models=[base];
+    for(const ref of unique([...c.alts,...(conditionalToAlternatives.get(c.ja)||[])])){
+      const end=ref.indexOf(c.answer+'、');
+      const asciiEnd=ref.indexOf(c.answer+',');
+      const where=end!==-1?end:asciiEnd!==-1?asciiEnd:ref.startsWith(c.ja.slice(0,pos+1))?c.at:-1;
+      if(where<0)continue;
+      const mark=where+c.answer.length-1;
+      models.push([ref,mark,root.BiyoriContextReadings?.lookup(ref)||[]]);
+    }
+    return models;
+  }
+  function conditionalToIssue(c,input){
+    if(!clean(input).includes('を'))return null;
+    for(const [ref,mark,readings] of conditionalToModels(c)){
+      const wrong=ref.slice(0,mark)+'を'+ref.slice(mark+1);
+      if(spell(input,wrong,readings,0,ref))return {type:'助词',note:'这里是条件「～と」，表示“一……就……”。动词后接「と」，不能写「を」。'};
+    }
+    return null;
+  }
   function judge(c,input,options={}){
     const v=judgeUnlocked(c,input,options);
     return v==='ok'&&!preservesLiteral(c?.ja,input)?'wrong':v;
@@ -1177,6 +1219,8 @@
       if(ref!==c.ja&&((c.id==='gstate'&&!/は.+が.+/.test(clean(ref)))||(isParticle(c.answer)&&!clean(ref).includes(clean(c.answer)))))return 'translation';
       return 'ok';
     }
+    if((!fixed||c.band&&c.band!=='jlpt')&&conditionalToModels(c).slice(1).some(([ref,,pairs])=>spell(value,ref,pairs,0,ref)))return 'ok';
+    if(conditionalToIssue(c,value))return 'wrong';
     const order=root.BiyoriGrammarOrder?.judge(c,value,{readings});
     if(order==='ok'||order==='wrong')return order;
     if(readingIssue(c,value)||numberJoinIssue(c,value))return 'wrong';
@@ -1238,7 +1282,7 @@
     return outcome;
   }
   const api=Object.freeze({bank,card,gap,forms,mixed,plan,valid,shuffle,judge,spell,annotated,hintSafe,clean,isParticle,
-    readingsFor,match,sliceReadings,readingMissing,readingIssue,numberJoinIssue,existenceIssue,polarityIssue,potentialRegister,predicateRegister,registerFlexible,gapJudge,literalNotice,
+    readingsFor,match,sliceReadings,readingMissing,readingIssue,numberJoinIssue,existenceIssue,conditionalToIssue,polarityIssue,potentialRegister,predicateRegister,registerFlexible,gapJudge,literalNotice,
     recent,seen,emit,previous,exerciseId});
   root.BiyoriGrammarContext=api;
   if(typeof module==='object'&&module.exports)module.exports=api;

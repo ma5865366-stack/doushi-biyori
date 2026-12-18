@@ -27,6 +27,7 @@ const alternateForms=new Map([
 ]);
 // Reviewed same-word, same-reading forms, tied to immutable card identity.
 const publishedOkurigana=new Map([
+  [4,["当てはまる","あてはまる","当て嵌まる"]],
   [723,["締め切り","しめきり","締切り"]],
   [1432,["日当たり","ひあたり","日当り"]],
   [1612,["手続き","てつづき","手続"]],
@@ -635,6 +636,11 @@ function setEmptyAnswer(field,empty){
     if(tip.textContent)tip.textContent='';
   }
 }
+function clearAnswerNotice(){
+  setEmptyAnswer($('answer'),false);
+  const shared=$('tips');
+  if(shared?.textContent===emptyAnswerText)shared.textContent='';
+}
 function bindEmptyAnswer(field){
   const clear=e=>{if(!e.isComposing&&field.value.trim())setEmptyAnswer(field,false)};
   field.addEventListener('input',clear);
@@ -763,6 +769,7 @@ function stopSound(){
 function reset(){
   roundToken++;stopSound();locked=false;
   if($('answer'))Spelling.cancel($('answer'));
+  clearAnswerNotice();
   say('');
 }
 function frozen(msg){
@@ -838,10 +845,14 @@ function checkStored(){
   catch{frozen('存储不可用，已暂停写入。')}
 }
 window.addEventListener('storage',e=>{if(e.key===KEY||e.key===null)checkStored()});
-window.addEventListener('pageshow',()=>{checkStored();stats();refreshVisibleStatus();audioLabels();markVisibleReadings()});
+window.addEventListener('pageshow',e=>{
+  if(e.persisted)clearAnswerNotice(); // Back/forward cache restores the old DOM.
+  checkStored();stats();refreshVisibleStatus();audioLabels();markVisibleReadings();
+});
 window.addEventListener('pagehide',()=>{
   stopSound();pageToken++;play=false;
   if($('answer'))Spelling.cancel($('answer'));
+  clearAnswerNotice();
 });
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){stopSound();if($('answer'))Spelling.cancel($('answer'))}
@@ -1176,11 +1187,13 @@ function transferCoverage(w,record,seen){
   return '跨天独立新语境 '+days+' / 3 天。还有 '+spare+' 道未练的新语境。'+
     (shortage?'题库还缺至少 '+shortage+' 道；不影响分组复习。':'')+' 原句或旧题不计为新语境。';
 }
-function reviewReturnURL(fallback='learning-center.html#review'){
+function reviewScopeFromURL(){
   const scope=new URLSearchParams(location.search).get('reviewScope');
-  return scope&&/^[a-z0-9-]{1,32}$/.test(scope)?
-    'learning-center.html?'+new URLSearchParams({scope,reviewReturn:'1'})+'#review':
-    fallback;
+  return scope&&/^[a-z0-9-]{1,32}$/.test(scope)?scope:null;
+}
+function reviewReturnURL(fallback='learning-center.html#review'){
+  const scope=reviewScopeFromURL();
+  return scope?'learning-center.html?'+new URLSearchParams({scope,reviewReturn:'1'})+'#review':fallback;
 }
 function transfer(i,request){
   if(!evidence||!position.has(i)||!ready(words[i])||blocked)return false;
@@ -1284,8 +1297,10 @@ function transfer(i,request){
       grade.independent?'独立答对':grade.parallel?'另一标签已提交，本次只记熟悉练习':'旧题答对，不新增跨天验证':'对照完整用法，再试一次';
     $('feedback').innerHTML=Ten.feedback(ok,message)+'<p><b lang="ja">'+escape(w.w)+'（'+answerReading(w)+'）</b> · '+escape(writingClue(w))+'</p>'+
       '<p lang="ja">'+escape(row.ex)+'</p><p>'+escape(row.exZh)+'</p>'+
-      actions((!ok?btn('retryTransfer','再试一次','main'):'')+summaryLink);
+      actions((!ok?btn('retryTransfer','再试一次','main')+
+        (reviewScopeFromURL()?btn('transferNotebook','查看错题本'):''):'')+summaryLink);
     on('retryTransfer',()=>{if(!transfer(i,{exerciseId:row.key,source:'transfer',mode:row.mode}))home()});
+    on('transferNotebook',()=>notebook());
     $('feedback').scrollIntoView({block:'nearest'});observeReadings();
   }
   field.onkeydown=e=>{if(e.key==='Enter'&&(Spelling.busy(field)||e.isComposing||e.keyCode===229))e.preventDefault()};
@@ -1705,7 +1720,7 @@ function notebook(n=0){
   const ids=pool.filter(i=>p.notes[i]||exact.has(i)).sort((a,b)=>Number(pending.has(b))-Number(pending.has(a))||b-a);
   const legacy=ids.filter(i=>p.notes[i]);
   n=notebookPage=Math.min(n,Math.max(0,Math.ceil(ids.length/25)-1));
-  const batch=ids.slice(n*25,n*25+25),levels={N3:'n3',N2:'n2','补充':'other'};
+  const batch=ids.slice(n*25,n*25+25),levels={N3:'n3',N2:'n2','补充':'other'},scope=reviewScopeFromURL();
   const visible=new Set(batch),attempts=new Map();
   for(const event of evidence?.history(true)||[]){
     if(event.source!=='advanced'||!visible.has(event.id)||!['incorrect','skip'].includes(event.result))continue;
@@ -1715,6 +1730,7 @@ function notebook(n=0){
   }
   panel('错题本','<p>'+labels[lane]+' · '+ids.length+' 词有记录 · <strong id="advancedPendingWords">'+pending.size+' 词待订正</strong>。标有「回练本题」的是原题；旧笔记可用词汇重练。</p>'+
     actions(btn('retryErrors',p.drill?'继续'+kinds[p.drill.kind]:'重练前 '+Math.min(legacy.length,p.size)+' 个记录词','main',!p.drill&&!legacy.length))+
+    (scope?'<div class="reportLinks"><a class="advanceLink" href="'+escape(reviewReturnURL())+'">返回复习安排</a></div>':'')+
     batch.map(i=>{
       const entries=Object.entries(p.notes[i]||{}),details=entries.map(([phase,entry])=>{
         const events=attempts.get(i+'.'+phase.slice(0,8)),latest=events?.last.day===entry.date?events.last:null;
@@ -1725,7 +1741,8 @@ function notebook(n=0){
       }).join('<br>');
       const w=words[i],header=entries.length?'<button class="noteRow" data-note="'+i+'"><strong lang="ja">'+escape(w.w)+'</strong><span>'+answerReading(w)+' · '+escape(w.z)+'</span><small>'+details+'</small></button>':'';
       return header+(exact.get(i)||[]).map(e=>{
-        const href='advanced.html?'+new URLSearchParams({level:levels[e.level],transfer:String(i),retry:e.exerciseId,retrySource:e.source,retryMode:e.mode});
+        const href='advanced.html?'+new URLSearchParams({level:levels[e.level],transfer:String(i),retry:e.exerciseId,retrySource:e.source,retryMode:e.mode,
+          ...(scope?{reviewScope:scope}:{})});
         const shown=e.source==='advanced'&&Object.keys(readingPresentations).find(k=>readingPresentations[k]===e.presentation&&wordModes[k]===e.mode);
         const label=shown?practiceNames[shown]:e.mode==='搭配'?'搭配填空':e.mode==='应用'?'语境填空':e.mode;
         return '<a class="noteRow" href="'+escape(href)+'"><strong lang="ja">'+escape(w.w)+'</strong><span>'+escape(label)+' · 待订正</span><small>回练本题 · '+escape(e.day)+'</small></a>';

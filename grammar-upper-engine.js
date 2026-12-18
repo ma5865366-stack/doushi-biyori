@@ -580,10 +580,10 @@ function mount(host,r,catalogue,top=()=>root.scrollTo(0,0)){
   const phraseNote=verdict==='wrong'&&m===2&&root.BiyoriContextHints?.cloze?.(c,gap(c))&&
    phrase.endsWith('ものの')&&!/(?:です|でした|ます|ました|ません|ませんでした)ものの$/.test(phrase)
    ?'参考句不必逐字照抄。请核对空格里的事件、肯否及时态是否和题意一致。':'';
-  const polarity=verdict==='wrong'&&m===3&&C.polarityIssue?.(c,value);
+  const syntax=verdict==='wrong'&&m===3&&(C.conditionalToIssue?.(c,value)||C.polarityIssue?.(c,value));
   const prior=record(id),seen=prior.events.some(e=>e.exerciseId===c.key);
   const e=eventFor(c,{mode:modeNames[m],result:outcome,fresh:s.fresh[s.index]&&!seen,hint:s.hinted,
-   errorType:polarity?polarity.type:numberNote?'数值':readingNote?'拼写':phraseNote?'语境':outcome==='incorrect'||skip?['辨义','语序','接续','造句'][m]:''});
+   errorType:syntax?syntax.type:numberNote?'数值':readingNote?'拼写':phraseNote?'语境':outcome==='incorrect'||skip?['辨义','语序','接续','造句'][m]:''});
   const added=outcome!=='self'&&weak(e)&&s.limit===4;
   const tag=outcome==='skip'?'skip':outcome==='self'?'self':e.ok===false?'miss':e.hint?'hint':e.independent?'pass':'repeat';
   const next={...s,index:s.index+1,hinted:false,picks:[],outcomes:[...s.outcomes,tag]};
@@ -615,7 +615,7 @@ function mount(host,r,catalogue,top=()=>root.scrollTo(0,0)){
    source(c,0,'参考表达 · '+c.scene)+
    (m===0&&readingQuestion(c).answer!==c.zh?'<p class="zh"><b>句中含义：</b>'+html(readingQuestion(c).answer)+'</p>':'')+
    '<p class="rule"><b>接续</b><span>'+html(r.connection)+'</span></p>'+
-   (outcome==='self'||e.ok&&!e.hint?'<p class="zh">'+html(m===0&&c.note?c.note:r.meaning)+'</p>':'<p class="zh">'+html(polarity?.note||numberNote||readingNote||phraseNote||feedbackReason(c,m))+'</p>'+
+   (outcome==='self'||e.ok&&!e.hint?'<p class="zh">'+html(m===0&&c.note?c.note:r.meaning)+'</p>':'<p class="zh">'+html(syntax?.note||numberNote||readingNote||phraseNote||feedbackReason(c,m))+'</p>'+
    (m===1?'<p lang="ja">'+html(c.chunks.join(' → '))+'</p>':m===2?'<p lang="ja">'+html(gap(c).answer)+'</p>':''))+
    (added?'<p>只加 1 题，换个场景再试一次。</p>':outcome!=='self'&&weak(e)?'<p>其余难点留到明天。</p>':'')+
    '<div class="gu-actions">'+button('next',complete?'看本轮小结':next.index===4?'换个场景试一次 →':'下一题　→','primary')+'</div>';
