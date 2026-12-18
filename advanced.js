@@ -620,7 +620,26 @@ function kanaRewrite(field,grade){
 }
 const answerForm=(readingOnly,label)=>'<form id="spell" autocomplete="off"><label for="answer">'+
   (readingOnly?'写出假名读音':label)+'</label><input lang="ja" id="answer" maxlength="100" placeholder="'+
-  (readingOnly?'输入平假名或片假名':'输入日语')+'" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><button id="check" class="main" type="submit">检查</button></form>';
+  (readingOnly?'输入平假名或片假名':'输入日语')+'" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="emptyAnswer"><button id="check" class="main" type="submit">检查</button></form><p id="emptyAnswer" role="status"></p>';
+// Validation belongs to the current answer form, not the page/audio status.
+const emptyAnswerText='先输入答案，或点「想不起来」。';
+function setEmptyAnswer(field,empty){
+  const tip=$('emptyAnswer');
+  if(!tip||!field||field!==$('answer')||!field.isConnected)return;
+  if(empty){
+    field.setAttribute('aria-invalid','true');
+    tip.textContent=emptyAnswerText;
+    field.focus();
+  }else{
+    field.removeAttribute('aria-invalid');
+    if(tip.textContent)tip.textContent='';
+  }
+}
+function bindEmptyAnswer(field){
+  const clear=e=>{if(!e.isComposing&&field.value.trim())setEmptyAnswer(field,false)};
+  field.addEventListener('input',clear);
+  field.addEventListener('compositionend',clear);
+}
 const btn=(id,label,cl='',disabled=false)=>'<button type="button" id="'+id+'" class="'+cl+'"'+(disabled?' disabled':'')+'>'+escape(label)+'</button>';
 const opt=(value,label)=>'<option value="'+value+'">'+escape(label)+'</option>';
 const on=(id,run)=>{if($(id))$(id).onclick=run};
@@ -974,7 +993,9 @@ function syncBrowseScope(items){
   if($('known')&&view==='browse')$('known').textContent=items.some(i=>i!==id)?'已认读，下一词':'标记已认读';
 }
 function clearRefinements(){
-  if($('group').value!==''&&!write(q=>{q.scope=null}))return;
+  // Clearing visible filters is read-only. Save the browsing preference
+  // only while our snapshot is current; a stale tab must never overwrite it.
+  if(!blocked&&$('group').value!=='')write(q=>{q.scope=null});
   $('group').value='';$('search').value='';setFilter('all');
   list(true);
 }
@@ -1101,22 +1122,32 @@ function bindAudio(){
   });
   audioLabels();
 }
+// For authored images without a figure caption, describe the verified image,
+// not a guessed scene inferred from the dictionary gloss.
+const artDescriptions=new Map([
+  ['vocab-action/v2-advanced-27-9ad397c299d0.webp','一名男子站在公交站，抬起戴表的手腕，望向驶近的公交车。车马上就到了。']
+]);
 function attachArtViewer(w){
   const figure=stage.querySelector('.entry .advArt');
   const img=figure?.querySelector('img');
   if(!img||!(img.getAttribute('src')?.startsWith('vocab-action/')||
     w.w==='先々月'&&img.getAttribute('src')==='calendar-offset.svg'))return;
+  const description=artDescriptions.get(img.getAttribute('src'))||'';
+  if(description)img.alt=description;
   figure.removeAttribute('aria-hidden');
   const zoom=document.createElement('button');
   zoom.type='button';zoom.className='zoomArt';
   zoom.setAttribute('aria-label','放大配图');
+  zoom.setAttribute('aria-haspopup','dialog');
+  zoom.setAttribute('aria-controls','artViewer');
   zoom.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6-7 7M4 14v6h6m-6 0 7-7"/></svg>';
   figure.appendChild(zoom);
   const open=()=>{
     if(!figure.isConnected||stage.dataset.phase!=='study'||$('artViewer').open)return;
     $('artTitle').innerHTML=escape(w.w)+'　'+answerReading(w);
+    $('largeArt').alt=img.alt;
     $('largeArt').src=img.src;
-    $('artCaption').textContent=figure.querySelector('figcaption')?.textContent||w.z;
+    $('artCaption').textContent=figure.querySelector('figcaption')?.textContent||description||w.z;
     $('artViewer').showModal();observeReadings();
   };
   zoom.onclick=open;img.onclick=open;
@@ -1145,6 +1176,12 @@ function transferCoverage(w,record,seen){
   return '跨天独立新语境 '+days+' / 3 天。还有 '+spare+' 道未练的新语境。'+
     (shortage?'题库还缺至少 '+shortage+' 道；不影响分组复习。':'')+' 原句或旧题不计为新语境。';
 }
+function reviewReturnURL(fallback='learning-center.html#review'){
+  const scope=new URLSearchParams(location.search).get('reviewScope');
+  return scope&&/^[a-z0-9-]{1,32}$/.test(scope)?
+    'learning-center.html?'+new URLSearchParams({scope,reviewReturn:'1'})+'#review':
+    fallback;
+}
 function transfer(i,request){
   if(!evidence||!position.has(i)||!ready(words[i])||blocked)return false;
   const w=words[i],level=evidence.levelFor(i),events=evidence.history(true),record=evidence.get('word',level,i);
@@ -1171,13 +1208,14 @@ function transfer(i,request){
   const title=row.mode==='搭配'?'词义：':'';
   const {clue,readingOnly}=reviewPrompt(w,row);
   const gradeInput=value=>writingVerdict(w,value,'recall',readingOnly,row.c.surface);
-  stage.innerHTML='<div class="sheet"><div class="head"><span>'+escape(level)+' · '+caption+'</span><a class="advanceLink" href="./">返回今日学习</a></div>'+
+  stage.innerHTML='<div class="sheet"><div class="head"><span>'+escape(level)+' · '+caption+'</span><a class="advanceLink" href="'+escape(reviewReturnURL())+'">返回复习安排</a></div>'+
     '<div class="prompt"><small>'+(readingOnly?'写出词条的假名读音':'写出词条原形或假名')+'</small><h2 lang="ja">'+escape(row.c.before)+'<mark class="blank">？</mark>'+escape(row.c.after)+'</h2>'+
     '<p>'+title+escape(clue)+'</p>'+(readingOnly?'<small>请用平假名或片假名写出这个词的日语读音，不要照抄提示中的汉字。</small>':'')+'</div>'+
     '<p id="transferProgress" aria-live="polite">'+escape(transferCoverage(w,record,seen))+'</p>'+
     answerForm(readingOnly,'日语单词或假名')+
     actions(btn('hintTransfer','看首音'),btn('skip','想不起来'))+'<div id="feedback" role="status" aria-live="polite"></div></div>';
   const field=$('answer'),turn=roundToken,resume=window.BiyoriResume;
+  bindEmptyAnswer(field);
   const identity=[i,row.key,row.correction],ref={id:i,lane,phase:'context-'+row.key.replace('.','-')};
   const prior=resume?.current('transfer',ref)||resume?.current('transfer',{id:i,lane});
   let hint=prior?.sub==='hint'&&(prior.phase===ref.phase||!prior.phase&&resume?.hasDraft('transfer',identity));
@@ -1193,7 +1231,8 @@ function transfer(i,request){
   async function checkTransfer(skip=false){
     if(blocked||locked||turn!==roundToken||!field.isConnected||Spelling.busy(field)||$('prefs').open)return;
     const input=field.value.trim();
-    if(!input&&!skip){say('先输入答案，或点「想不起来」。');return}
+    if(!input&&!skip){setEmptyAnswer(field,true);return}
+    setEmptyAnswer(field,false);
     if(!skip&&readingOnly&&kanaRewrite(field,gradeInput)){field.focus();return}
     const ok=!skip&&gradeInput(input)==='correct';
     if(!skip&&!ok&&relatedAnswer(w,field)){
@@ -1233,7 +1272,9 @@ function transfer(i,request){
     const latest=evidence.get('word',level,i);
     $('transferProgress').textContent=transferCoverage(w,latest,wordContexts(i,level));
     $('skip').hidden=$('hintTransfer').hidden=true;field.readOnly=true;$('check').disabled=true;say('');
-    const summaryLink='<a class="advanceLink" href="learning-center.html">今日小结</a>';
+    const returnURL=reviewReturnURL('learning-center.html');
+    const summaryLink='<a class="advanceLink" href="'+escape(returnURL)+'">'+
+      (returnURL.includes('#review')?'返回复习安排':'今日小结')+'</a>';
     if(grade.stale){
       $('feedback').innerHTML='<p>另一标签已提交这个语境，本次'+(ok?'不重复计入。':'不重复记错。')+'</p>'+actions(summaryLink);
       return;
@@ -1265,7 +1306,7 @@ function showWordCorrection(w,phase,ticket){
   const prev=p.drill?'<a id="resumePausedDrill" class="advanceLink" href="advanced.html?level='+lane+'&amp;continue=drill">'+
     (p.drill.kind==='single'?'继续原单练':'继续原错题重练')+'</a>':'';
   const head='<div class="head"><span>'+escape(ticket.level)+' · 原题订正 · '+phaseTitle(w,phase)+'</span>'+
-    '<div>'+prev+' <a class="advanceLink" href="learning-center.html#review">返回复习安排</a></div></div>';
+    '<div>'+prev+' <a class="advanceLink" href="'+escape(reviewReturnURL())+'">返回复习安排</a></div></div>';
   quiz(head,w,phase,{ids:[w.id]},focused);
   stage.focus({preventScroll:true});revealStage();return true;
 }
@@ -1425,6 +1466,7 @@ function quiz(head,w,phase,r,target){
   for(const b of stage.querySelectorAll('[data-choice]'))b.onclick=()=>{if(b.isConnected)submit(+b.dataset.choice===id,b.textContent,b)};
   if(!choice){
     const field=$('answer');
+    bindEmptyAnswer(field);
     const meta=target?.ref||{lane,id,phase:r?phase:mode,slot:r?slot:'browse'};
     const identity=target?.identity||wordDraftIdentity(lane,meta.slot,id,phase,r),draftKind=target?'transfer':'adv';
     dropAdv=window.BiyoriResume?.bind(field,draftKind,meta,identity,100,wordAid.draftHints(activeAid,draftKind,identity));
@@ -1433,7 +1475,8 @@ function quiz(head,w,phase,r,target){
       e.preventDefault();
       Spelling.submit(field,()=>{
       if(!field.isConnected||field!==$('answer')||Spelling.busy(field)||locked)return;
-      if(!field.value.trim()){say('先输入答案，或点「想不起来」。');field.focus();return}
+      if(!field.value.trim()){setEmptyAnswer(field,true);return}
+      setEmptyAnswer(field,false);
       if(dict&&lastReady!==true){submit(false,field.value);return}
       if(readingOnly&&kanaRewrite(field,gradeInput)){field.focus();return}
       const ok=gradeInput(field.value)==='correct';
@@ -1492,6 +1535,7 @@ async function submit(ok,input,selected){
   const retry=!!target||!!p.notes[id]?.[phase]&&!p.notes[id][phase].corrected;
   let exposed=wordAid.hinted(activeAid);
   const turn=roundToken,generation=pageToken,field=$('answer'),aid=activeAid;
+  setEmptyAnswer(field,false);
   const active=()=>turn===roundToken&&generation===pageToken&&!blocked;
   locked=true;stopSound();
   if(field){Spelling.cancel(field);field.readOnly=true}
@@ -1542,7 +1586,7 @@ async function submit(ok,input,selected){
   on('after',()=>{
     if(turn!==roundToken||blocked)return;
     if(target){
-      if(ok){location.href='learning-center.html#review';return}
+      if(ok){location.href=reviewReturnURL();return}
       if(!transfer(w.id,target.ticket))home();
       return;
     }
@@ -1815,7 +1859,7 @@ on('showPlan',()=>planOpen(!$('plan').classList.contains('isOpen')));
 on('openList',()=>showList(true));
 on('closeList',()=>showList(false));
 on('closeArt',()=>$('artViewer').close());
-$('artViewer').onclose=()=>{$('largeArt').removeAttribute('src');$('artCaption').textContent='';$('artTitle').textContent=''};
+$('artViewer').onclose=()=>{$('largeArt').removeAttribute('src');$('largeArt').alt='';$('artCaption').textContent='';$('artTitle').textContent=''};
 document.addEventListener('keydown',e=>{
   if(e.defaultPrevented||e.isComposing||e.keyCode===229||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||$('prefs').open||$('artViewer').open)return;
   if(e.key==='Escape'&&$('workspace').classList.contains('listOpen')){

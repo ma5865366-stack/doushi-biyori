@@ -514,7 +514,7 @@ function hook(){
  if(!$('form'))return
  const form=$('form'),el=$('answer'),question=q
  form.onsubmit=ev=>{ev.preventDefault();Spelling.submit(el,()=>submit(el.value),()=>{$('feedback').textContent='请先确认日语输入法候选词。'})}
- el.oninput=()=>{$('converted').textContent=/[a-z]/i.test(el.value)?norm(el.value):'';if(question===q&&q.scene)SceneSingle.remember()}
+ el.oninput=()=>{$('converted').textContent=/[a-zａ-ｚ]/i.test(el.value)?convertInputKana(el.value):'';if(question===q&&q.scene)SceneSingle.remember()}
  if(question.scene){Spelling.watch(form,'#answer',()=>{});return}
  if(question.mode==='造句')Spelling.watch(form,'#answer',()=>{
   if(q===question&&!question.done&&matches(question.e,norm(el.value))){
@@ -855,6 +855,14 @@ function progress(){
  }
  return box('备考进度 · '+db.s.goal,(left>0?'距计划日期 '+left+' 天。已收录基础库剩余 '+v+' 词、'+g+' 项语法，平均每天 '+Math.ceil(v/left)+' 词、'+Math.ceil(g/left)+' 项。':'已到计划日期，请更新。')+'<p><small>首次练习 / 总量 · 测试通过率 · 稳定率。N5 按最近拼写及语境结果，词汇稳定按连续复习阶段 ≥3 估算。N3、N2 进度单独保存，不计入基础库。</small></p>'+out)
 }
+// A wrong card displays its exercise kind, not the diagnostic category.
+const grammarMistakeModes=new Set([...testModes,'日译中','纠错']);
+function mistakeTitle(l){
+ if(l.ok===null)return '待核对';
+ if(l.mode==='词汇'&&l.id?.startsWith('a'))return 'N5 搭配练习 · '+(l.phase==='dictation'?'听写':l.phase==='spelling'?'拼写':'词汇')+' · '+label(l.id);
+ const mode=Object.hasOwn(by,l.id)&&grammarMistakeModes.has(l.mode)?l.mode:l.type||l.mode||'错题';
+ return mode+' · '+label(l.err||l.id);
+}
 function mistakes(n4Only=false,linkedOnly=false){
  n4Only ||= location.hash.startsWith('#four-errors/')
  const ls=db.log.filter(l=>!l.ok&&(!n4Only||l.mode==='词汇'&&order.includes(l.id))&&
@@ -862,7 +870,7 @@ function mistakes(n4Only=false,linkedOnly=false){
  app.innerHTML=(linkedOnly?'<h1>N5 搭配练习错题</h1>'+row(link('今日任务','today')+'<a class="btn" href="n5.html">N5 普通词库</a>'):n4Only?'<h1>N4 错题本</h1>'+row('<a class="btn" href="learning-center.html">今日小结</a>'+link('返回词库','four')+link('全部错题','wrong')):'<h1>错题与待批改</h1>'+row(link('今日任务','today')+'<a class="btn" href="n5.html">N5 复习</a>')+grid(list.filter(a=>state(a.id)>2).map(a=>item(a.id)).join('')))+
  (ls.length?ls.map(l=>{
  let a=by[l.err],x=a?db.g[l.err]:db.v[l.err]
- return box(l.ok===null?'待核对':(l.mode==='词汇'&&l.id?.startsWith('a')?'N5 搭配练习 · '+(l.phase==='dictation'?'听写':l.phase==='spelling'?'拼写':'词汇')+' · '+label(l.id):l.type+' · '+label(l.err)),`<small>${l.d} · ${l.mode}　${l.fixed?'已订正 '+l.fixed:l.ok===null?'暂不计分':'错 '+ls.filter(y=>y.err===l.err).length+' 次　下次 '+(x?.due||'专项复测')}</small><p>${esc(l.raw)}</p><b class="orange">${esc(l.val)}</b><p class="green">参考　${esc(l.ans)}</p>${esc(l.why)}`+row(btn('原题复测','retry '+db.log.indexOf(l))+btn('复制','log '+db.log.indexOf(l))+(a?link('专项精讲','learn/'+a.id):wordBank[l.err]?link('复习词汇','word/'+l.err):'')))
+ return box(esc(mistakeTitle(l)),`<small>${l.d} · ${l.mode}　${l.fixed?'已订正 '+l.fixed:l.ok===null?'暂不计分':'错 '+ls.filter(y=>y.err===l.err).length+' 次　下次 '+(x?.due||'专项复测')}</small><p>${esc(l.raw)}</p><b class="orange">${esc(l.val)}</b><p class="green">参考　${esc(l.ans)}</p>${esc(l.why)}`+row(btn('原题复测','retry '+db.log.indexOf(l))+btn('复制','log '+db.log.indexOf(l))+(a?link('专项精讲','learn/'+a.id):wordBank[l.err]?link('复习词汇','word/'+l.err):'')))
  }).join(''):box('尚无错题','完成练习后在这里查看错因。'))+'<div id="copytext"></div>'
 }
 const fields={newV:'N4 每日新词',newG:'每日新语法',minutes:'每日分钟',cap:'每日复习上限',known:'熟词偏好 %',review:'近期与复习 %'}
@@ -1222,7 +1230,11 @@ app.onclick=async ev=>{
   if(q.picks.length!==total){$('feedback').textContent='请先选完全部词块（已选 '+q.picks.length+' / '+total+'）。';return}
   return submit(q.picks.join(''))
  }
- case 'convert':$('answer').value=norm($('answer').value);$('answer').dispatchEvent(new Event('input'));break
+ case 'convert':{
+  const field=$('answer');if(!field)return;
+  Spelling.submit(field,()=>{field.value=convertInputKana(field.value);field.dispatchEvent(new Event('input'))},()=>{});
+  break
+ }
  case 'key':{let t=$('answer'),p=t.selectionStart;t.setRangeText(id==='⌫'?'':id,id==='⌫'?Math.max(0,p-1):p,t.selectionEnd,'end');t.dispatchEvent(new Event('input'));break}
  case 'next':return next()
  case 'retry':{let l=db.log[id];round=null;if(/^studio-context-[0-5]$/.test(l.kind)&&Object.hasOwn(by,l.id)&&typeof l.exerciseId==='string'&&l.exerciseId.startsWith(l.id+'.')&&/^[a-z0-9]{1,8}$/.test(l.exerciseId.split('.')[1])){location.hash='#studio/'+l.id+'/ctx-'+l.kind.slice(-1)+'-'+l.exerciseId.split('.')[1];return}if(/^studio-[0-4]$/.test(l.kind)&&by[l.id]?.examples[l.i]){location.hash='#studio/'+l.id+'/'+l.kind.slice(-1)+'-'+l.i;return}if(l.wordId){const r=refs[l.id]?.find(r=>r.id===l.wordId);if(r&&l.raw===localPrompt(r)&&l.ans===r.s[r.p])return localTask(l.id,l.wordId);app.insertAdjacentHTML('afterbegin','<p role="status">这道搭配题的题面已更新，原作答仍保留。</p>');return}if(l.mode==='词汇'&&N4Groups.retry(l))return;if(l.mode==='词汇')return spell(l.id,l.phase==='dictation'?'dictate':'manual');if(l.exerciseId)return quiz(l.id,testModes.indexOf(l.mode),0,l.kind,false,l.exerciseId);quiz(l.id,testModes.indexOf(l.mode),l.idx??l.i,l.kind,!l.focusAligned);if(q)q.retry=l;break}

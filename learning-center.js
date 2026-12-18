@@ -56,6 +56,27 @@
   }
   const selector=$('reviewScope'),batch=25;
   let reviewState=null,shown=batch,shownDue=batch;
+  const returnKey='biyori.review.return.v1',reviewSections=['originals','reviewDue','reviewModules'];
+  function readReviewReturn(scope){
+    try{
+      const saved=JSON.parse(sessionStorage.getItem(returnKey));
+      if(saved?.scope===scope&&Number.isFinite(saved.y)&&Array.isArray(saved.open)&&
+        ['shown','shownDue'].every(k=>Number.isInteger(saved[k])&&saved[k]>=batch&&saved[k]<=10000))return saved;
+    }catch{}
+    return null;
+  }
+  // Save presentation only; nothing about answers or study records.
+  $('review').addEventListener('click',e=>{
+    const a=e.target.closest('a[href]');
+    if(!a||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||
+      !a.closest('#corrections, #reviewDueLinks'))return;
+    const url=new URL(a.href),adv=new URL('advanced.html',location.href);
+    if(url.origin!==adv.origin||url.pathname!==adv.pathname||!url.searchParams.has('transfer'))return;
+    const scope=selector.value||'all';
+    try{sessionStorage.setItem(returnKey,JSON.stringify({scope,shown,shownDue,y:window.scrollY,
+      open:reviewSections.map(id=>$(id).open)}))}catch{}
+    url.searchParams.set('reviewScope',scope);a.href=url.href;
+  });
   function linkRow(list,href,label,meta=''){
     const li=document.createElement('li'),main=document.createElement(href?'a':'span');
     if(href)main.href=href;
@@ -115,8 +136,22 @@
     for(const [id,label] of Object.entries(notebook.scopeNames)){
       const opt=document.createElement('option');opt.value=id;opt.textContent=label;selector.append(opt);
     }
-    const requested=new URLSearchParams(location.search).get('scope');
+    const params=new URLSearchParams(location.search),requested=params.get('scope');
     if(Object.hasOwn(notebook.scopeNames,requested))selector.value=requested;
+    if(params.get('reviewReturn')==='1'&&location.hash==='#review'){
+      const saved=readReviewReturn(selector.value);
+      if(saved){
+        shown=saved.shown;shownDue=saved.shownDue;
+        reviewSections.forEach((id,i)=>{$(id).open=saved.open[i]===true});
+        // The fragment scroll happens during load. Restore after layout.
+        const restore=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+          if(location.hash==='#review'&&selector.value===saved.scope)
+            window.scrollTo({top:saved.y,behavior:'instant'});
+        }));
+        if(document.readyState==='complete')restore();
+        else window.addEventListener('load',restore,{once:true});
+      }
+    }
   }
   selector.onchange=()=>{shown=shownDue=batch;paintReview()};
   $('reviewMore').onclick=()=>{

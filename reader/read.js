@@ -49,9 +49,15 @@ function reset(){
  stop();revoke()
  sound.hidden=true;sound.removeAttribute('src')
  status('');$('cnt').textContent=box.value.length+' / 80'
- go.disabled=!value()
- $('source').textContent=!value()?'支持日语汉字和假名':match()?.label||
-   (engine.value==='system'?(deviceVoice()?'设备日语语音':'未检测到设备日语语音'):'没有匹配的词库录音')
+ refreshSource()
+}
+function refreshSource(){
+ const t=value(),clip=match(), jp=t&&!clip?deviceVoice():null
+ go.disabled=!t||(!clip&&hasJapanese(t)&&!jp)
+ $('source').textContent=!t?'支持日语汉字和假名':clip?.label||
+   (!hasJapanese(t)?'请输入日语词句。':engine.value==='system'?
+     (jp?'设备日语语音':'未检测到设备日语语音，请安装日语语音或切回词库。'):
+     (jp?'没有匹配的词库录音，可选设备日语语音':'没有匹配的词库录音；播放需要在设备上安装日语语音。'))
 }
 const noVoice='设备日语语音不可用。请在系统中安装日语语音后重试。';
 function deviceVoice(){
@@ -148,7 +154,12 @@ choices.onclick=e=>{
  if(choice){engine.value=choice;reset();go.click()}
 }
 $('clear').onclick=()=>{box.value='';reset();box.focus()}
-$('tries').onclick=e=>{if(e.target.tagName==='BUTTON'){box.value=e.target.textContent;reset()}}
+$('tries').onclick=e=>{
+ const button=e.target.closest('button')
+ if(!button)return
+ box.value=button.firstChild.textContent.trim();reset()
+}
+window.speechSynthesis?.addEventListener('voiceschanged',()=>{if(!controller&&!utter&&sound.paused)refreshSource()})
 window.addEventListener('pagehide',()=>{stop();revoke()})
 syncRate()
 reset()

@@ -297,6 +297,19 @@ function say(text){clearTimeout(sn);$('snack').textContent=text;$('snack').hidde
 function norm(t){return String(t??'').normalize('NFKC').toLowerCase().replace(/[~〜～\s・，、。]/g,'')}
 const shuffle=a=>{const copy=a.slice();for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]]}return copy};
 let view='N3',list=[],row=null,mode='read',session=null,translated=false,attempt=null,review=null;
+// Filters and reading position belong to each grammar library, not the
+// contrast route. Keep them in this document only (no learning-record writes).
+const catalogViews=new Map();
+let readingRoute=null,readingY=0,restoreFrame=0;
+if('scrollRestoration' in history)history.scrollRestoration='manual';
+const catalogFields=['search','chapter','filter'];
+function rememberCatalog(){
+ if(view==='MIX'||mode!=='read'||readingRoute===null)return;
+ const same=location.hash===readingRoute;
+ catalogViews.set(view,{values:catalogFields.map(id=>$(id).value),row:row?.id,
+   translated,y:same?window.scrollY:readingY,listY:$('list').scrollTop});
+}
+window.addEventListener('scroll',()=>{if(mode==='read'&&location.hash===readingRoute)readingY=window.scrollY},{passive:true});
 const pad=n=>String(n).padStart(2,'0');
 const choose=(v,text)=>'<option value="'+v+'">'+enc(text)+'</option>';
 function progress(){
@@ -357,6 +370,18 @@ function layout(){
  if(!reading&&$('drawer').open)$('drawer').close();
  if(!reading)$('list').innerHTML='';
 }
+function sceneRecallNote(c){
+ if(c.note)return c.note;
+ const boundary=c.at+c.answer.length;
+ const head=c.ja.slice(0,boundary).trim(),tail=c.ja.slice(boundary).replace(/^[、，,\s]+|[。！？!?\s]+$/g,'');
+ if(c.id==='N3-01-02'&&c.answer==='間に'&&head&&tail){
+  return '「'+head+'」划定时间范围；「'+tail+'」是这段时间内发生或完成的事，并不表示动作贯穿整个时段。';
+ }
+ if(c.id==='N3-01-01'&&c.answer==='間'&&head&&tail){
+  return '「'+head+'」标出整段时间；「'+tail+'」说明在这段时间内持续或反复进行的动作、状态。';
+ }
+ return '本句里的「'+c.answer+'」要结合这个场景理解：'+c.zh;
+}
 function detail(r,answer=false,exercise=null){
  const cross=byId[r.alias||r.related],example=exercise?.refs?.[0]||r.ja;
  const gloss=exercise?.kind==='guided'?exercise.prompt:r.zh;
@@ -365,7 +390,8 @@ function detail(r,answer=false,exercise=null){
  '<div class="rule"><b>接续</b><span>'+enc(r.connection)+'</span></div>'+
  '<div class="row apart"><span class="meta">'+(answer?(exercise?.kind==='open'?'同句型例句':'参考表达'):'例句')+'</span>'+(answer?'':btn('translation',translated?'隐藏中文':'显示中文','text','aria-expanded="'+translated+'"'))+'</div>'+
  '<p class="ja" lang="ja">'+(ruby??enc(example))+'</p>'+((answer||translated)?'<p class="zh">'+enc(gloss)+'</p>':'')+
- '<p class="note"><b>用法提示</b>'+enc(r.note)+'</p>'+
+ (exercise?.scene?'<p class="note" data-exercise-id="'+enc(exercise.key)+'"><b>本题讲解</b>'+enc(sceneRecallNote(exercise.scene))+'</p>':
+   !answer?'<p class="note"><b>用法提示</b>'+enc(r.note)+'</p>':'')+
  (cross&&!answer?btn('cross', (r.alias?'同一用法 · 共用记录':'相关表达 · 分开记录')+'　'+cross.level+' '+enc(cross.pattern)+' '+ico('next'),'text bridge'):'');
 }
 function upperReady(r){return !!window.BiyoriGrammarUpper?.available(r)}
@@ -400,11 +426,12 @@ function topPage(){
 function go(r,scroll=true){
  if(!r)return;
  row=r;translated=false;stamp(row);
- if(/^#N[23]-/i.test(location.hash))history.replaceState(null,'','#'+row.id);
+ if(/^#N[23]-/i.test(location.hash)){history.replaceState(null,'','#'+row.id);readingRoute=location.hash}
  if($('drawer').open)$('drawer').close();
  renderList(true);renderCard();if(scroll)topPage();
 }
 function navigate(target=null){
+ rememberCatalog();readingRoute=null;cancelAnimationFrame(restoreFrame);
  clearAltTab();
  window.BiyoriGrammarUpper?.stop();
  let key=location.hash.slice(1).toUpperCase();
@@ -420,9 +447,26 @@ function navigate(target=null){
   if(document.readyState==='loading')return;
   startMix('resume');return
  }
- layout();prepare();row=lesson||byId[target]||byId[store.last[view]?.id]||byLevel[view][0];
+ layout();prepare();
+ const saved=catalogViews.get(view);
+ if(saved)catalogFields.forEach((id,i)=>{$(id).value=saved.values[i]});
+ const explicit=lesson||byId[target];
+ if(explicit&&!match(explicit))clearFilters();
+ row=explicit||byId[saved?.row]||byId[store.last[view]?.id]||byLevel[view][0];
+ if(!explicit&&!match(row))row=byLevel[view].find(match)||null;
+ translated=!!(saved?.translated&&row?.id===saved.row);
  if(lesson&&route[2]&&upperReady(lesson))mode='upper';
- if(row&&target)stamp(row);progress();renderList(true);renderCard();topPage();
+ if(row&&target)stamp(row);
+ const restore=!!(saved&&mode==='read'&&(!explicit||row?.id===saved.row));
+ progress();renderList(!restore);renderCard();
+ if(mode==='read'){readingRoute=location.hash;readingY=restore?saved.y:0}
+ if(!restore){topPage();return}
+ const routeAtEntry=readingRoute;
+ restoreFrame=requestAnimationFrame(()=>{
+  if(mode==='read'&&location.hash===routeAtEntry){
+   $('list').scrollTop=saved.listY;window.scrollTo({top:saved.y,behavior:'instant'});readingY=window.scrollY;
+  }
+ });
 }
 // Pin a context key, never a learner-entered sentence, as the answer source.
 // Cross-level comparisons use the identical N5/4 JA–ZH projections of the
@@ -714,6 +758,8 @@ document.addEventListener('input',event=>{
 document.addEventListener('click',event=>{
  const el=event.target.closest('button,a');if(!el||el.disabled)return;
  if(el.matches('nav a[href^="#"]')&&el.hash&&el.hash.slice(1).toUpperCase()===view){event.preventDefault();if(mode==='upper')location.hash=el.hash;else if(mode!=='read')navigate();else topPage();return}
+ if(el instanceof HTMLAnchorElement&&el.origin===location.origin&&el.pathname===location.pathname&&
+    el.search===location.search&&el.hash&&el.hash!==location.hash)rememberCatalog();
  if(el.dataset.go)return go(byId[el.dataset.go]);
  const s=session,action=el.dataset.act;
  switch(action){
@@ -727,7 +773,7 @@ document.addEventListener('click',event=>{
  case 'next':go(list[list.indexOf(row)+1]);break;
  case 'first':go(list[0]);break;
  case 'translation':translated=!translated;renderCard();$('card').querySelector('[data-act=translation]')?.focus({preventScroll:true});break;
- case 'cross':{const other=byId[row.alias||row.related];stamp(other);location.hash=other.level.toLowerCase();break}
+ case 'cross':{const other=byId[row.alias||row.related];stamp(other);location.hash=other.id;break}
  case 'upper':if(mode==='read'&&upperReady(row)){
    history.replaceState(null,'','#'+row.id);location.hash=row.id+'/practice';
   }break;

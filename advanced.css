@@ -192,6 +192,8 @@ aside #count{font-variant-numeric:tabular-nums}
 .choices button:is(.incorrect,.bad,.wrong){background:var(--negative);color:var(--bad);border-color:var(--bad);opacity:1}
 #spell{padding-inline:var(--sheet-pad);flex-wrap:wrap}
 #spell label{flex:1 0 100%;font-size:.95rem;color:var(--sub)}
+#emptyAnswer{margin:0;padding-inline:var(--sheet-pad);color:var(--bad);font-size:.95rem;line-height:1.6}
+#emptyAnswer:not(:empty){margin-block:6px}
 #answer{font-size:1.35rem;min-height:56px;line-height:1.3;scroll-margin-block:24px 105px}
 #check{min-width:6em}
 #feedback{scroll-margin-block:14px 22px}

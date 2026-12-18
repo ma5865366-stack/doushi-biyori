@@ -65,14 +65,28 @@ for(const line of ['aあいうえお','kかきくけこ','gがぎぐげご','s�
 }
 Object.assign(roma,{shi:'し',chi:'ち',tsu:'つ',fu:'ふ',ji:'じ',xtu:'っ',ltu:'っ',xtsu:'っ',nn:'ん',n:'ん','-':'ー',"n'":'ん'})
 for(let [r,h] of Object.entries({ky:'き',gy:'ぎ',sh:'し',sy:'し',ch:'ち',ty:'ち',ny:'に',hy:'ひ',by:'び',py:'ぴ',my:'み',ry:'り',j:'じ',zy:'じ',xy:''}))'auo'.split('').forEach((v,i)=>roma[r+v]=h+'ゃゅょ'[i])
-function norm(s){
- s=kana(s.toLowerCase());let out=''
+function romanKana(s){
+ let out=''
  while(s){
  if(/^([bcdfghjklmpqrstvwxyz])\1|^tch/.test(s)){out+='っ';s=s.slice(1);continue}
  let q=[4,3,2,1].map(n=>s.slice(0,n)).find(k=>Object.hasOwn(roma,k)&&!(k==='nn'&&/^nn[aeiouy]/.test(s)))||s[0]
  out+=roma[q]||q;s=s.slice(q.length)
  }
  return out
+}
+// Grading may ignore punctuation. The explicit conversion/previews are
+// editors: preserve separators, spaces, numerals and existing Japanese.
+function norm(s){return romanKana(kana(s.toLowerCase()))}
+function convertInputKana(s){
+ return s.replace(/(?:[nｎ]'(?=[aiueoyａｉｕｅｏｙ])|[a-zａ-ｚ])+|[ァ-ヶヽヾｦ-ﾟ][\u3099\u309aァ-ヶヽヾｦ-ﾟ]*/giu,(value,offset,text)=>{
+  const spelling=value.normalize('NFKC').toLowerCase();
+  if(/^[a-z]/.test(spelling)){
+   if(/\p{Nd}/u.test(text[offset-1]||'')||/\p{Nd}/u.test(text[offset+value.length]||''))return value;
+   const converted=romanKana(spelling);
+   return /[a-z]/.test(converted)?value:converted;
+  }
+  return spelling.replace(/[ァ-ヶヽヾ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
+ });
 }
 const initial=()=>({g:{},v:{},log:[],s:{cap:150,newV:15,newG:3,minutes:90,goal:'N2',date:'2027-07-01',gap:[1,3,7,14,30],known:60,review:25},round:{}})
 // N4 and grammar share a single record. Read the value and its comparison
