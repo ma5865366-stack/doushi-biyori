@@ -153,11 +153,16 @@ globalThis.N5Daily=(()=>{
   }
   return out
  }
- function options(i,reading){
+ function options(i,reading,scene){
+  // All four verbs fit 兄と; the Chinese sentence distinguishes meeting from
+  // playing, going out, or talking. Alternate scenes and reading drills keep their own pool.
+  const curated=!reading&&bank[i][0]==='会う'&&scene?.code==='d'&&
+   scene.parts[0]==='土曜日に兄と'&&scene.parts[1]==='。'&&scene.parts[2]==='周六和哥哥见面。'
+   ?['遊ぶ','出かける','話す'].map(word=>bank.findIndex(entry=>entry[0]===word)).filter(id=>id>=0):[]
   // Distinct readings and glosses, excluding near synonyms that admit two completions.
   const avoid=['見る 観る','円い 丸い','初め 始め','ラジカセ ラジオカセット','どこ どっち どちら','あっち あちら あそこ','こっち こちら ここ','そっち そちら そこ','今日 本日','どうして なぜ','誰 どなた','お手洗い トイレ','家 うち','夕飯 晩ご飯','日本語 日本','父 お父さん','母 お母さん','兄 お兄さん','姉 お姉さん','いい 良い','みんな 皆さん','人 方','言う 話す','戸 ドア','多い たくさん','少し ちょっと','とても 大変','学校 大学','上げる あげる']
   const ids=[i]
-  for(const j of [...shuffle(batch),...shuffle(all)]){
+  for(const j of [...curated,...shuffle(batch),...shuffle(all)]){
    const [w,k,z]=bank[j]
    if(reading&&(!reading.eligible(bank[j])||ids.some(a=>reading.label(bank[a])===reading.label(bank[j]))))continue
    if(ids.some(a=>bank[a][1]===k||bank[a][2]===z||avoid.some(g=>g.split(' ').includes(w)&&g.split(' ').includes(bank[a][0]))))continue
@@ -229,7 +234,7 @@ globalThis.N5Daily=(()=>{
   const info=caution+'<div class="row"><small>'+instruction+'</small><small>'+(retry?'待订正 '+left:(total-left+1)+' / '+total)+'</small></div><div class="meter"><i style="width:'+100*(total-left)/total+'%"></i></div>'
   cur=item
   const content=spell?'<div class="row clue"><h3>'+z+'</h3>'+audio(i)+'</div><form id="dayForm"><input id="dayInput" lang="ja" placeholder="'+(reading?N5Reading.placeholder:'输入假名或日语写法')+'" aria-label="今日拼写" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off"><button class="main">检查</button></form><button class="mini" id="giveUp">想不起来</button>':
-    sentence(i,true)+'<p class="gloss">'+item.zh+'</p><div class="choices">'+options(i,chooseReading).map(j=>'<button lang="ja" data-choice="'+j+'">'+(chooseReading?view.label(bank[j]):bank[j][0])+'</button>').join('')+'</div>'
+    sentence(i,true)+'<p class="gloss">'+item.zh+'</p><div class="choices">'+options(i,chooseReading,item.scene).map(j=>'<button lang="ja" data-choice="'+j+'">'+(chooseReading?view.label(bank[j]):bank[j][0])+'</button>').join('')+'</div>'
   page(title,info+content+'<div id="result" aria-live="polite"></div>',true)
   cur=item
   noteN5Test('n5-day')

@@ -1413,7 +1413,12 @@ function quiz(head,w,phase,r,target){
   let task;
   if(choice){
     const presentation=choicePresentation(w,phase);
-    const choices=options(w.id,r.ids,pool,words,Ten.shuffle,presentation);
+    // All four expressions fit before から. Only 先々月 means "上上个月".
+    // Scope this to the reviewed bilingual prompt and the active deck.
+    const timePeers=ctx&&w.w==='先々月'&&w.ex==='先々月から、毎朝駅まで歩いています。'&&
+      w.exZh==='从上上个月开始，我每天早上都走路去车站。'
+      ?['先々週','中旬','月末'].map(term=>pool.find(i=>words[i].w===term)):null;
+    const choices=options(w.id,timePeers?.every(Number.isInteger)?timePeers:r.ids,pool,words,Ten.shuffle,presentation);
     task='<div class="choices">'+choices.map(i=>'<button type="button" data-choice="'+i+'" lang="'+(meaning&&!soundChoice?'zh':'ja')+'">'+escape(presentation.label(words[i]))+'</button>').join('')+'</div>';
   }else task=answerForm(readingOnly,'写出单词或假名');
   stage.innerHTML='<div class="sheet">'+head+prompt+task+actions(btn('skip','想不起来'))+'<div id="feedback" role="status" aria-live="polite"></div></div>';
