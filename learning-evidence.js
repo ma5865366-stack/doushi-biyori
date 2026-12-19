@@ -450,7 +450,7 @@
     return {id:last.id,kind:last.kind,level:last.level,day:last.day,lastAt:last.at,
       stage,dueAt,due:!!dueAt&&dueAt<=today,needsCorrection:!!pending.size,mastery:stages[pending.size?5:skill],
       lastExerciseId:current.exerciseId,lastMode:current.mode,lastReviewMode:lastAttempt?.mode,focusMode,focusExerciseId,lastErrorType,recentIds,
-      lastFailure,unresolved,independentDays:independentDays.size,firstCorrect,assisted,corrections,repeats,novelCorrect,errors,attempts};
+      lastFailure,unresolved,independentDays:independentDays.size,novelToday:independentDays.has(today),firstCorrect,assisted,corrections,repeats,novelCorrect,errors,attempts};
   }
   function get(kind,level,id){
     try{

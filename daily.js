@@ -355,13 +355,23 @@ globalThis.N5Daily=(()=>{
   }
   const lead=ok?Spelling.badge(retry?'订正正确':k==='s'?(x.hint?'提示后答对':'拼写通过'):'选对了'):'<div class="mistake">'+msg+'</div>'
   const userReading=el&&ok?Spelling.writtenReading(el.value,kana):kana
-  const full='<strong lang="ja">'+w+'　'+userReading+(userReading!==kana?'（词卡常用读音：'+kana+'）':alt?' / '+alt:'')+'</strong> · '+z
+  const sense=ok&&el&&AnswerSenses.resolved(w,kana,el.value)
+  const full=sense?'<strong lang="ja">'+w+'　'+sense.reading+'</strong> · '+sense.meaning:
+   '<strong lang="ja">'+w+'　'+userReading+(userReading!==kana?'（词卡常用读音：'+kana+'）':alt?' / '+alt:'')+'</strong> · '+z
   const outcome=x?.due?'下次复习　'+short(x.due)+'（'+x.gap+' 天后）':!ok?'已加入错题，稍后重练。':''
   const preview=Study.load(p),next=item.target?null:Study.next(preview,batch.filter(i=>preview.cards[i]),today())
   if(item.target&&ok)window.BiyoriResume?.clear(item.token,item.meta)
   else if(!next&&!item.target)window.BiyoriResume?.clear('n5-day')
   const label=item.target?(ok?'返回错题本':'再试这道题'):!next?'查看小结':next.retry&&!retry?'重练错题':k!==next.k&&!next.retry?'开始语境练习':'下一题'
   $('result').innerHTML=(ok&&item.legacy?Spelling.badge('相近复练完成 · 已继续排期'):lead)+'<div class="explain">'+full+'</div>'+(el?'':sentence(i,false)+'<div class="row"><small>'+cur.zh+'</small>'+audio(i,true)+'</div>')+'<p class="when">'+outcome+'</p><button class="main wide" id="nextTask">'+label+'</button>'
+  if(sense){
+   stop()
+   const head=$('listenDay');head.innerHTML=soundIcon+' '+(sense.native?'真人读音':'合成读音');head.onclick=()=>play(head,sense.word)
+   $('nativeDay')?.remove()
+   const info=$('result').querySelector('.explain')
+   info.insertAdjacentHTML('beforeend','<p lang="ja">'+AnswerSenses.jp(sense,prefs.ruby)+'</p><small>'+AnswerSenses.credit(sense)+'</small><div class="dayAudio"><button type="button" class="mini" id="answerSentence">听本句</button>'+sentenceSpeed()+'</div>')
+   bindSentence($('answerSentence'),()=>sense.sentence)
+  }
   if(!el)bindSentence($('listenDay'),()=>['s','g'].includes(item.scene.code)?clip(i,true):sentenceClip(i,item.scene.parts))
   $('nextTask').onclick=item.target?(ok?()=>{dlg.close();N5Notebook.open()}:()=>retryFromBook(i,item.task)):()=>question()
   if(automatic&&prefs.auto&&!item.target)Spelling.proceed($('nextTask'),()=>prefs.auto&&dlg.open&&!dlg.querySelector('.speaking'))

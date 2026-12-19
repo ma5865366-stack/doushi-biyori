@@ -231,7 +231,7 @@
     const collocations=ev.collocations(plan,today);
     const history=[...native,...upper.events,...courseAttempts(plan,native),...collocations].sort((a,b)=>a.at-b.at);
     const day=()=>({attempts:0,read:0,independent:[],first:[],corrected:0,errors:0,independentAnswers:0,
-      assisted:0,verified:0,skipped:0,reviewOnly:0,pendingCheck:0});
+      assisted:0,verified:0,novelWordPoints:0,skipped:0,reviewOnly:0,pendingCheck:0});
     const now=day(),before=day(),days=new Map([[today,now],[yesterday,before]]);
     const firstDay=new Map(),subjects=new Map(),pending=new Map(),previous=new Map(),known=new Set(),seenToday=new Set(),shownSpecial=new Set();
     for(const e of history){
@@ -288,6 +288,9 @@
     }
     for(const d of [now,before])for(const a of [d.first,d.independent])a.sort((x,y)=>y.at-x.at);
     const items=ev.list();
+    // Use the same evidence as the vocabulary “new contexts on 3 dates”
+    // progress, not the narrower first recovery after a previous mistake.
+    now.novelWordPoints=items.filter(x=>x.kind==='word'&&x.novelToday).length;
     const allDue=actionable(items,today,upper,plan,collocations),deferredUntil=ev.plus(today,1);
     const due=allDue.filter(x=>!deferred(x,today)),deferredCount=allDue.length-due.length;
     const open=notebooks?.fromNotebooks(pending.values(),today)??{entries:[...pending.values()],issues:['错题索引']};

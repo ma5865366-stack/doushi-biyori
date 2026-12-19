@@ -482,13 +482,26 @@ function n5Accepts(w,val,k,alt,clue){
  return N5Reading.accepts(prompt,w,val,k,alt)
 }
 function renderSpellingPass(el,reading,source){
+ const [w,k]=bank[id],sense=AnswerSenses.resolved(w,k,el.value)
+ // A hint may still be playing in the previous reading when a pass is committed.
+ if(sense)stop()
  const title=source==='notebook'?'已在错题本订正':source==='assisted'?(el.dataset.missed?'订正正确':'提示后答对'):'拼写通过'
  el.readOnly=true;el.className='ok'
- $('feedback').innerHTML=Ten.feedback(true,title)+'<p class="passText" lang="ja">'+bank[id][0]+'（'+reading+'）</p>'+
+ $('feedback').innerHTML=Ten.feedback(true,title)+'<p class="passText" lang="ja">'+bank[id][0]+'（'+reading+'）'+(sense?' · '+sense.meaning:'')+'</p>'+
   (source!=='independent'?'<p class="keep">已保留在待复习，下次独立拼对后移出。</p>':'')
  $('example').hidden=false
  const entry=$('stage').querySelector('.entry')
- if(entry&&!entry.querySelector('.art'))entry.insertAdjacentHTML('beforeend',art(id))
+ if(sense){
+  // Swap the word audio, both sentence speeds, ruby, and translation together.
+  // The original duration/doorway illustration describes a different sense.
+  const example=$('example');example.dataset.acceptedReading=sense.reading
+  example.querySelector('.jp').innerHTML=AnswerSenses.jp(sense,prefs.ruby)
+  $('cn').textContent=sense.zh
+  $('audio').innerHTML=soundIcon+' '+(sense.native?'真人读音':'合成读音')
+  $('feedback').insertAdjacentHTML('beforeend','<small>'+AnswerSenses.credit(sense)+'</small>')
+  $('audio').onclick=e=>play(e.currentTarget,sense.word,'word')
+  bindSentence($('sentence'),()=>sense.sentence)
+ }else if(entry&&!entry.querySelector('.art'))entry.insertAdjacentHTML('beforeend',art(id))
  $('check').textContent='下一词';$('known').textContent='下一词'
  $('stage').querySelector('.fcCard').classList.add('fcPassed')
  $('answer').removeAttribute('aria-invalid');stats()
@@ -607,7 +620,10 @@ $('prefs').onclose=()=>{importAttempt++;pending=null;const startWord=!prefs.auto
  }).catch(()=>{volatile=true})
  globalThis.N5Groups?.syncStudy(changeTrans);if(id<0)return;planNext()
  if(changeTrans)syncExampleTranslation()
- const exampleLine=document.querySelector('#stage .jp');if(exampleLine)exampleLine.innerHTML=sentenceMarkup(id)
+ const exampleLine=document.querySelector('#stage .jp');if(exampleLine){
+  const sense=AnswerSenses.resolved(bank[id][0],bank[id][1],$('example').dataset.acceptedReading)
+  exampleLine.innerHTML=sense?AnswerSenses.jp(sense,prefs.ruby):sentenceMarkup(id)
+ }
  if(!prefs.autoWord)$('enableSpeech')?.remove()
  if(startWord)queueWord()
  else speakVisibleWord()

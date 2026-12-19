@@ -100,7 +100,31 @@
     {kind:'special',mode:'听写',href:'listen.html',text:'专题听写'},
     {kind:'special',mode:'听写',href:'newyear.html',text:'正月练习'}
   ];
-  function fromNotebooks(entries,today){
+  // Old verb exercises saved corrections in the journal but kept their notebook
+  // ticket open. Reconcile only the original spelling exercise, not merely
+  // the same word. Missing or out-of-order evidence is not a correction.
+  function verbSpellingFixes(mistakes,today=ev.ymd(),events){
+    const rows=new Map(),matched=new Set(),fixes=new Map();
+    if(!Array.isArray(mistakes))return fixes;
+    for(const q of mistakes)if(q?.mode===4&&q.f===-1&&Number.isInteger(q.id)&&q.id>=0&&
+      catalog.verbs[q.id]&&time(q.missAt))rows.set(q.id,q.missAt);
+    if(!rows.size)return fixes;
+    try{
+      for(const e of events||ev.history()){
+        if(!rows.has(e.id)||e.source!=='verbs'||e.mode!=='拼写'||e.exerciseId!==e.id+'.v4'||e.day>today)continue;
+        if(e.result==='incorrect'){
+          fixes.delete(e.id);matched.delete(e.id);
+          // Home saved missAt just before appending the journal entry. An
+          // imported or subsequent unrelated miss cannot close this ticket.
+          if(Math.abs(e.at-rows.get(e.id))<=5000)matched.add(e.id);
+        }else if(e.result==='correct'&&matched.has(e.id)&&e.at>rows.get(e.id)){
+          fixes.set(e.id,e.at);matched.delete(e.id);
+        }
+      }
+    }catch{return new Map()}
+    return fixes;
+  }
+  function fromNotebooks(entries,today,events){
     const pending=new Map(Array.from(entries,e=>[ev.ticket(e),{...e,hasAttempt:true}]));
     // Skipped transfer stays a pending task, not a wrong answer in today’s
     // statistics. Match the advanced card without altering attempt totals.
@@ -133,9 +157,11 @@
           const [i,m,f]=k.split('_').map(Number);
           if([i,m,f].join('_')===k&&validVerb(i,m,f)&&time(r?.at))close(verb(i,m,f),r.at);
         }
+        const fixed=verbSpellingFixes(vb.mistakes,today,events);
         for(const r of vb.mistakes){
           if(!validVerb(r?.id,r?.mode,r?.f)){issues.add('动词错题本');continue}
           if(time(r.missAt)&&ev.ymd(new Date(r.missAt))>today)continue;
+          if(r.mode===4&&fixed.has(r.id)){close(verb(r.id,r.mode,r.f),fixed.get(r.id));continue}
           mark(verb(r.id,r.mode,r.f),time(r.missAt)?r.missAt:0);
         }
       }
@@ -204,5 +230,5 @@
     }
     return {entries:[...pending.values()],issues:[...issues]};
   }
-  window.BiyoriNotebookView=Object.freeze({fromNotebooks,modeLabel,matches,scopeNames,shortcuts,link});
+  window.BiyoriNotebookView=Object.freeze({verbSpellingFixes,fromNotebooks,modeLabel,matches,scopeNames,shortcuts,link});
 })();

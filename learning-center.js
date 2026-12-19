@@ -29,7 +29,8 @@
     const {now,before}=data,count=now.independent.length;
     const metrics=[
       ['已作答',now.attempts,'题'],['首次独立答对',now.independentAnswers,'题'],['提示后答对',now.assisted,'题'],
-      ['答错',now.errors,'题'],['原题订正',now.corrected,'题'],['跨天新语境验证',now.verified,'题'],
+      ['答错',now.errors,'题'],['原题订正',now.corrected,'题'],['错后跨天验证',now.verified,'题'],
+      ['词汇新语境验证',now.novelWordPoints,'项'],
       ['累计稳定掌握',data.stable.length,'项'],['待订正或到期（按知识点）',data.remaining,'项']
     ];
     const table=$('todayStats');table.replaceChildren();

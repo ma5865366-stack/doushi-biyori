@@ -377,11 +377,12 @@ globalThis.N5Groups=(()=>{
 
    stop();el.readOnly=true;el.className=ok?'ok':'wrong';$('groupCheck').hidden=$('groupForget').hidden=true;
    fb.className=ok?'ok':'wrong';
+   const sense=ok&&!hear&&AnswerSenses.resolved(w,k,val)
    const typed=Spelling.kana(val),detail=!ok&&!forgot&&/^[ぁ-ゖ一-龯々ー]+$/.test(typed)?errorHint(typed,/[一-龯々]/.test(typed)?w:Spelling.kana(k)):'';
-   fb.innerHTML=Ten.feedback(ok,ok?(result.exposed?'提示后答对':'通过'):retryOnly?'还没答对，可以再试一次。':'已记入错题本，稍后再考这词。')+detail+'<p lang="ja">'+esc(w)+'（'+esc(k+(alt?(hear?'；另读 '+alt+'，本题按录音判定':' / '+alt):''))+'） · '+esc(z)+'</p><div class="row"><button id="groupReplay">听单词</button><button id="groupReplayScene">听完整例句</button>'+sentenceSpeed()+'<button class="main" id="groupAfter">'+(retryOnly?retryLabel(ok):result.finished?'查看结果':next!==phase?'开始'+taskName(data.active):'下一题')+'</button></div>';
+   fb.innerHTML=Ten.feedback(ok,ok?(result.exposed?'提示后答对':'通过'):retryOnly?'还没答对，可以再试一次。':'已记入错题本，稍后再考这词。')+detail+'<p lang="ja">'+esc(w)+'（'+esc(sense?sense.reading:k+(alt?(hear?'；另读 '+alt+'，本题按录音判定':' / '+alt):''))+'） · '+esc(sense?sense.meaning:z)+'</p>'+(sense?'<p lang="ja">'+AnswerSenses.jp(sense,prefs.ruby)+'</p><small>'+AnswerSenses.credit(sense)+'</small>':'')+'<div class="row"><button id="groupReplay">听单词</button><button id="groupReplayScene">听完整例句</button>'+sentenceSpeed()+'<button class="main" id="groupAfter">'+(retryOnly?retryLabel(ok):result.finished?'查看结果':next!==phase?'开始'+taskName(data.active):'下一题')+'</button></div>';
    if(practice)fb.insertAdjacentHTML('afterbegin','<p>相近复练 · 没有计分，旧错题仍保留。</p>')
-   $('groupReplay').onclick=e=>play(e.currentTarget,clip(i))
-   bindSentence($('groupReplayScene'),()=>clip(i,true))
+   $('groupReplay').onclick=e=>play(e.currentTarget,sense?sense.word:clip(i))
+   bindSentence($('groupReplayScene'),()=>sense?sense.sentence:clip(i,true))
    $('groupAfter').onclick=retryOnly?retryNext(ok):()=>{if(result.finished)finishScreen(result.finished);else show();if(shown)shown.focus({preventScroll:true})};$('groupAfter').focus({preventScroll:true});
    if(ok&&prefs.auto&&!retryOnly)Spelling.proceed($('groupAfter'),()=>prefs.auto&&!dlg.hidden&&!$('prefs').open&&!fb.querySelector('.speaking'))
    else fb.scrollIntoView?.({block:'nearest'})

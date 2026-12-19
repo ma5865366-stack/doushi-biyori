@@ -6,6 +6,14 @@ function stop(){
  const a=$('audio');a.onended=a.onerror=null;a.n4Sentence=false;a.pause();a.hidden=true;$('soundbar').hidden=true
 }
 $('stop').onclick=stop
+function playWrittenSense(sense,sentence=false,slow=false){
+ stop();const a=$('audio'),bar=$('soundbar'),msg=$('status'),n=playNum
+ a.src=sentence?sense.sentence:sense.word;a.hidden=false;bar.hidden=false
+ msg.textContent=sentence||!sense.native?'合成语音':'词库录音'
+ a.defaultPlaybackRate=a.playbackRate=slow ? .68 : N4Audio.rate(sentence);a.preservesPitch=true
+ a.onerror=()=>{if(n===playNum)msg.textContent='音频暂未载入，请重试。'}
+ a.play().catch(()=>{if(n===playNum&&!a.error)msg.textContent='点播放重试。'})
+}
 function playN4Card(id){return speak(wordBank[id][1],id,false,db.s.auto!==false)}
 function sayLocally(text,rate,after,grammar=false,headword,wordIdentity,voiceOptions={}){
  const n=playNum,host=$('status'); host.textContent='';$('soundbar').hidden=false
@@ -808,6 +816,7 @@ function scoreV(val){
  }
  if(!hear&&!ok&&id.startsWith('b')&&Spelling.promptN4NearWord(id,$('answer'),$('feedback'))){courseWordAid.note(q.aid);q.drop?.refresh?.();return}
  if(hear&&!ok&&/^[ab]/.test(id)&&Spelling.promptHomophone((id[0]==='a'?'N5:':'N4:')+id.slice(1),wordBank[id],$('answer'),$('feedback')))return
+ const sense=ok&&!hear&&AnswerSenses.resolved(w,k,val)
  const phase=hear?'dictation':'spelling',x={...db.v[id]},d=today()
  const hint=courseWordAid.hinted(q.aid)||Spelling.liveWordHelp.hinted(q.visibleAid)||!hear&&n5SpellingWasHelped(id)
  const isN4=id.startsWith('b'),retryN4=isN4&&!ok
@@ -834,13 +843,20 @@ function scoreV(val){
   if(keyboard?.matches('details'))keyboard.hidden=true
   N4View.update();N4View.listings()
  }
- $('feedback').innerHTML=box(Ten.feedback(ok,ok?(corrected?'原题订正正确':hint?'提示后答对':hear?'听写通过':'拼写通过'):'拼错了 · 看看对应写法'),(!ok?diff(val,/[一-龯々]/.test(val)?w:k)+(retryN4?'<br>':''):'')+ruby(w,Spelling.writtenReading(val,k,ok&&!hear),ok?'green success':'red')+'　'+m+
+ $('feedback').innerHTML=box(Ten.feedback(ok,ok?(corrected?'原题订正正确':hint?'提示后答对':hear?'听写通过':'拼写通过'):'拼错了 · 看看对应写法'),(!ok?diff(val,/[一-龯々]/.test(val)?w:k)+(retryN4?'<br>':''):'')+ruby(w,sense?sense.reading:Spelling.writtenReading(val,k,ok&&!hear),ok?'green success':'red')+'　'+(sense?sense.meaning:m)+
    (retryN4?'<p>本题还未通过，改对后再继续。</p>':'')+row(btn(retryN4?'重练这个词':'重练','repeatWord '+id+' '+q.kind,retryN4?'main':'')+
    link(dailyWord(q.kind)?'搭配与语法':'返回词卡','word/'+id,dailyWord(q.kind)?'btn':'btn main')+
    (dailyWord(q.kind)&&!retryN4?btn('下一词','next','main'):id[0]==='a'?'<a class="btn" href="n5.html">回到 N5</a>':'')))
  if(id.startsWith('a'))$('feedback').insertAdjacentHTML('beforeend',row(link('搭配练习错题','n5-errors')+
    link('今日任务','today')+'<a class="btn" href="learning-center.html">今日小结</a>')+'<p>搭配练习单独排期 · 下次复习 '+x.due+'</p>')
- if(isN4)$('feedback').insertAdjacentHTML('beforeend',row(btn('听完整例句','n4example '+id)+btn('慢速 0.68×','n4slow '+id)))
+ if(sense){
+  stop()
+  const host=$('feedback')
+  host.insertAdjacentHTML('beforeend','<p lang="ja">'+AnswerSenses.jp(sense)+'</p><small>'+AnswerSenses.credit(sense)+'</small>'+row('<button id="resultWordAudio">听本词</button><button id="resultExampleAudio">听完整例句</button><button id="resultSlowAudio">慢速 0.68×</button>'))
+  $('resultWordAudio').onclick=()=>playWrittenSense(sense)
+  $('resultExampleAudio').onclick=()=>playWrittenSense(sense,true)
+  $('resultSlowAudio').onclick=()=>playWrittenSense(sense,true,true)
+ }else if(isN4)$('feedback').insertAdjacentHTML('beforeend',row(btn('听完整例句','n4example '+id)+btn('慢速 0.68×','n4slow '+id)))
  if(isN4&&ok&&dailyWord(q.kind)){
   const at=playNum
   Spelling.proceed($('feedback').querySelector('[data-act="next"]'),()=>playNum===at)

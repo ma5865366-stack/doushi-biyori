@@ -232,6 +232,10 @@ function practice(){
 }
 const key=q=>[q.id,q.mode,q.f].join('_')
 const spellCorrection=(b,q)=>q?.mode===4&&b.wrong.some(a=>key(a)===key(q))
+const unresolvedRoundErrors=b=>{
+ const pending=new Set(state.mistakes.map(key))
+ return b.wrong.filter(q=>pending.has(key(q)))
+}
 const clock=v=>Number.isSafeInteger(v)&&v>=Date.UTC(2015,0,1)&&v<=Date.now()+86400000
 function putMistake(q){
  const id=key(q),old=state.mistakes.find(x=>key(x)===id)
@@ -239,12 +243,12 @@ function putMistake(q){
  const item={id:q.id,mode:q.mode,f:q.f,missAt}
  if(old)state.mistakes[state.mistakes.indexOf(old)]=item;else state.mistakes.push(item)
 }
-function resolveMistake(q){
+function resolveMistake(q,correctedAt=Date.now()){
  const id=key(q),miss=state.mistakes.find(x=>key(x)===id)
  if(!miss)return false
  const missAt=clock(miss.missAt)?miss.missAt:null
  const ledger=state.resolvedMistakes??={}
- const at=Math.max(Date.now(),(missAt||0)+1,(ledger[id]?.at||0)+1)
+ const at=Math.max(correctedAt,(missAt||0)+1,(ledger[id]?.at||0)+1)
  ledger[id]={at,missAt};state.mistakes=state.mistakes.filter(a=>key(a)!==id)
  return true
 }
@@ -289,7 +293,7 @@ function quiz(){
  let b=state.quiz,q=b.items[b.idx]
  if(q)window.BiyoriResume?.mark('verb-quiz')
  else window.BiyoriResume?.clear('verb-quiz')
- if(!q){const summary=b.singleSpell&&b.corrected?'已订正通过，仍保留在错题本，下次独立拼对后移出。':b.corrected||b.assisted?'共 '+b.items.length+' 题，独立答对 '+b.score+' 题'+(b.corrected?'，订正通过 '+b.corrected+' 题':'')+(b.assisted?'，提示后答对 '+b.assisted+' 题':'')+'。':'共 '+b.items.length+' 题，答对 '+b.score+' 题，正确率 '+Math.round(100*b.score/b.items.length)+'%。';main.innerHTML=empty('练习完成',summary,'<div class="flex" style="justify-content:center">'+btn('finish','返回练习','btn')+(b.wrong.length?btn('retake','重练本组错题','primary'):btn('nav','返回今日学习','btn',0))+'<a class="btn deskReport'+(b.wrong.length?'':' primary')+'" href="learning-center.html">今日小结</a>'+'</div>');return}
+ if(!q){const pending=unresolvedRoundErrors(b),summary=b.singleSpell&&b.corrected?'原题已订正，已移出待订正；本题不计独立答对。':b.corrected||b.assisted?'共 '+b.items.length+' 题，独立答对 '+b.score+' 题'+(b.corrected?'，订正通过 '+b.corrected+' 题':'')+(b.assisted?'，提示后答对 '+b.assisted+' 题':'')+'。':'共 '+b.items.length+' 题，答对 '+b.score+' 题，正确率 '+Math.round(100*b.score/b.items.length)+'%。';main.innerHTML=empty('练习完成',summary,'<div class="flex" style="justify-content:center">'+btn('finish','返回练习','btn')+(pending.length?btn('retake','重练本组错题','primary'):btn('nav','返回今日学习','btn',0))+'<a class="btn deskReport'+(pending.length?'':' primary')+'" href="learning-center.html">今日小结</a>'+'</div>');return}
  let o=words[q.id],done=!!b.answer,mode=q.mode
  let title=[o.k,o.w,o.zh,o.w,o.m][mode],hint=['选择对应的中文意思','写出这个动词的「'+formNames[q.f]+'」','按原句语序组合词块，点击已选词块可以撤回','这个动词属于哪一类？','用汉字或假名拼出原形，拼对自动通过'][mode]
  let body=''
@@ -357,11 +361,11 @@ function check(val){
  const corrected=spellCorrection(b,q),aid=q.mode===4&&spellAid(b),retry=!!b.retry
  stopReading();b.answer={val,ok};mark()
  if(ok){
-  // A played answer or the current prompt's revealed correction is not an
-  // independent pass and must not erase a pending review item.
+  // Closing this exact original ticket does not imply independent mastery.
   if(corrected)b.corrected=(b.corrected||0)+1
   else if(aid)b.assisted=(b.assisted||0)+1
-  else{b.score++;resolveMistake(q)}
+  else b.score++
+  resolveMistake(q)
  }
  else{b.wrong.push(q);putMistake(q)}
  render().then(saved=>{if(saved)verbEvidence(q,ok?'correct':'incorrect',corrected||aid,retry)})
@@ -420,7 +424,7 @@ function action(a,v,el){
  case 'advance':if(!b?.answer||b.items[b.idx]?.mode===4&&!b.answer.ok)return;stopReading();b.idx++;prepare();render();return scrollTo(0,0)
  case 'quit':return modal('结束本次练习？','<p class="spacer">本组尚未完成，答错的题目会保留在错题本。</p><div class="flex">'+btn('close','继续练习','btn')+btn('finish','结束练习','primary')+'</div>','confirm')
  case 'finish':window.BiyoriResume?.clear('verb-quiz');state.quiz=null;return go(1)
- case 'retake':return start([...b.wrong],0,true)
+ case 'retake':{const pending=unresolvedRoundErrors(b);return pending.length?start(pending,0,true):quiz()}
  case 'redo':case 'single':
  if(b&&b.idx<b.items.length)return modal('开始错题重练？','<p class="spacer">当前练习将结束，已有错题保留。</p>'+btn('yesRedo','开始重练','primary',a==='single'?v:'all'),'confirm')
  case 'yesRedo':return start(a==='redo'||v==='all'?shuffle(state.mistakes).slice(0,10):[state.mistakes[n]],0,true)
@@ -487,6 +491,15 @@ window.addEventListener('pageshow',e=>{if(e.persisted)refreshDesk()})
 window.addEventListener('storage',e=>{if(e.key===window.BiyoriResume?.key||e.key===BiyoriHome.key||e.key===null||e.key==='biyori.advanced.v1'||e.key==='biyori.n5.notebook.v1'||e.key==='doushi-biyori-v1'||
  e.key==='sentence-hearing-v1'||e.key==='biyori.union.1'||e.key==='biyori.n5.v1'||e.key==='biyori.n5.daily.v1'||e.key.startsWith('biyori.grammar.studio.v1.')||e.key.startsWith('biyori.evidence.v1.')||e.key.startsWith('biyori.grammar.upper.v1.')||e.key.startsWith('biyori.grammar.defer.v1.'))refreshDesk()})
 upgradeQuiz(state)
+// Repair only demonstrably corrected legacy tickets. Keep the historical
+// events and due dates untouched, and use the original correction timestamp.
+if(initialProgress&&Array.isArray(state.mistakes)){
+ const fixes=window.BiyoriNotebookView?.verbSpellingFixes(state.mistakes)
+ if(fixes?.size&&progressStore.canWrite()){
+  for(const [id,at] of fixes)resolveMistake({id,mode:4,f:-1},at)
+  save()
+ }
+}
 const reviewSentence=new URLSearchParams(location.search).get('dictation')
 if(location.hash==='#verb-errors'){
  page=3;main.dataset.page='3';header();errors()
