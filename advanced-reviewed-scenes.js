@@ -6840,10 +6840,39 @@
     "青菜和萝卜沿着土垄分行长着，农人蹲下来查看刚冒头的小苗。"
   ]
 };
+  // Only promote secondary scenes verified against this exact current example.
+  // The prior diagram remains accessible; the other secondary scenes stay untouched.
+  const primaryMatches = {
+    226:["詳しい","v2-advanced-226-0775b93131c6.webp","她熟悉时装潮流，正给朋友介绍新款。","くわしい","彼女は最新のファッショントレンドにとても詳しい。"],
+    230:["微妙","v2-advanced-230-891297c57e1f.webp","画的是同一片风景，色调却有些细微的差别。","びみょう","その２つの絵には微妙な違いがある。"],
+    241:["ますます","v2-advanced-241-1efbe83f41a6.webp","乌云越积越厚，天色也越来越暗。","ますます","空はますます暗くなった。"],
+    247:["ずうずうしい","v2-advanced-247-edb75033b72c.webp","第一次见面就开口借钱，脸皮也太厚了。","ずうずうしい","初対面でお金を借りるなんて、ずうずうしいよ。"],
+    255:["俳句","v2-advanced-255-63aa6e1fbc3f.webp","望着窗外的雪，她写了一首俳句。","はいく","窓の外の雪を見ながら俳句を作った。"],
+    282:["おきのどくに","v2-advanced-282-2fc309a9a762.webp","期待已久的旅行居然取消了，真替你遗憾。","おきのどくに","せっかくの旅行が中止だなんて、おきのどくに。"],
+    283:["目標","v2-advanced-283-fd0cdc61a567.webp","我的目标是成为一名医生。","もくひょう","私の目標は医者になることです。"],
+    300:["密","v2-advanced-300-825c15abe960.webp","这片森林里，树干挨得很近，树木长得很密。","みつ","この森では木が密に生えています。"],
+    329:["おおよそ","v2-advanced-329-3a8d7c70087f.webp","走到车站大约还要几分钟？","おおよそ","駅までおおよそ何分かかりますか。"],
+    332:["高等","v2-advanced-332-c55596be56ea.webp","大学里的课程属于高等教育。","こうとう","大学などの高等教育に関心があります。"],
+    340:["面積","v2-advanced-340-fe62ee83f8ca.webp","她用卷尺量房间，准备算出地面面积。","めんせき","家具を買う前に、部屋の面積を測った。"],
+    341:["南北","v2-advanced-341-be6e3eff4fb8.webp","地图上的红线从北向南穿过小镇。","なんぼく","この道路は町を南北に貫いています。"],
+    350:["和英","v2-advanced-350-fcb04923525d.webp","这是一本日英词典：从日语查对应的英语。","わえい","和英辞典でこの表現を調べてみた。"],
+    375:["順々","v2-advanced-375-a908f60759ba.webp","老师照着名单，从前排开始依次点名。","じゅんじゅん","前の席から順々に名前を呼びます。"],
+    377:["産地","v2-advanced-377-b54401b0e774.webp","这片山坡种着茶树，这里就是茶叶产地。","さんち","この町はお茶の産地として有名です。"],
+    384:["それとも","v2-advanced-384-5bbe2f112137.webp","坐电车去，还是坐公交车？","それとも","電車で行く？それともバスにする？"],
+    391:["回り","v2-advanced-391-75a813014575.webp","他沿着池塘周围的小路走了一圈。","まわり","池の回りをゆっくり一周した。"],
+  };
+  const promote=w=>{
+    if(!Number.isInteger(w?.id))return null;
+    const row=primaryMatches[w.id];
+    if(!row || row[0]!==w.w || row[3]!==w.k || row[4]!==w.ex)return null;
+    const current=base.art(w);
+    if(!/<svg[^>]+data-kind="(?:supplemental|scene|noto)"/.test(current))return null;
+    return (base.sceneDetails?.(w)||'').includes('src="vocab-action/'+row[1]+'"') ? row : null;
+  };
   const match=w=>{
     if(!Number.isInteger(w?.id))return null;
     const row=scenes[w.id];
-    return row && row[0]===w.w ? row : null;
+    return row && row[0]===w.w ? row : promote(w);
   };
   const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
   function art(w){
@@ -6858,7 +6887,8 @@
     const extra=base.sceneDetails?.(w)||'';
     if(!match(w))return extra;
     const prior=base.art(w);
-    return (prior&&!prior.includes('data-kind="noto"')?'<details data-prior="'+w.id+'" class="example advSceneDetails"><summary>看原示意图</summary>'+prior+'</details>':'')+extra;
+    const promoted=primaryMatches[w.id]===match(w);
+    return (prior&&(promoted||!prior.includes('data-kind="noto"'))?'<details data-prior="'+w.id+'" class="example advSceneDetails"><summary>看原示意图</summary>'+prior+'</details>':'')+(promoted?'':extra);
   }
   document.addEventListener('error',e=>{
     const figure=e.target.closest?.('figure[data-reviewed]');
