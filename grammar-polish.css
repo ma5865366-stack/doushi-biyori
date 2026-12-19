@@ -136,3 +136,49 @@ body.grammar-reader > header, body.grammar-group > .top { background:#101011; bo
   }
   .grammar-base .gh-map .gh-level-grid .gh-level,.grammar-reader .panel,.grammar-group .card { border-color:#77777e; }
 }
+
+/* True-black reading surfaces. Reserve fill for controls and explicit learning feedback. */
+body.grammar-base:has(.notebook-nav a[href="#map"][aria-current="location"]) {
+  background:#000; color-scheme:dark;
+}
+html:has(>body.grammar-base .notebook-nav a[href="#map"][aria-current="location"]) {background:#000}
+.grammar-base :is(.gh-map,.gn-lesson,#gs.gh-studio),
+body:is(.grammar-reader,.grammar-group) {
+  --lesson-core:#ff9ba5; --lesson-join:#a9c3ff; --lesson-example:#a4e2b7;
+  --lesson-caution:#ffc18b; --lesson-kana:#d3c3f7;
+}
+.grammar-base .gh-map :is(.book-lead,.gh-level-grid .gh-level,.gh-tools),
+.grammar-base .gn-lesson section, .grammar-base #gs.gh-studio section,
+.grammar-reader .panel, .grammar-group .card {background:#000;box-shadow:none}
+.grammar-base:has(.gh-map,.gn-lesson,.gh-studio) .notebook-nav,
+body.grammar-reader > header, body.grammar-group > .top {background-color:#000}
+@media (hover:hover) {
+  .grammar-base .gh-map .gh-level-grid .gh-level:hover {background:#0b0b0e}
+}
+.grammar-base .gn-lesson h1, .grammar-reader #mainTitle {color:var(--lesson-core)}
+.grammar-reader #reader .meaning, .grammar-base .gn-lesson h1+p {
+  color:var(--lesson-core); font-size:clamp(1.08rem,1.01rem + .28vw,1.26rem);
+  line-height:1.65;
+}
+.grammar-reader #reader .g-core-label {
+  margin-inline-end:.6em; font:650 .78rem/1.4 var(--db-sans); padding:.2em .5em;
+  border:1px solid #87535a; border-radius:5px; white-space:nowrap;
+}
+.grammar-reader #reader .rule b, .grammar-group .rule b,
+.grammar-base :is(.gn-lesson,#gs.gh-studio) :is(.gh-rule,.gs-line) strong {color:var(--lesson-join)}
+.grammar-reader #reader .ja, .grammar-base #gs.gh-studio .gs-example .gs-ja,
+.grammar-group .jp-example :is(.jp,summary) {color:var(--lesson-example)}
+.grammar-reader #reader .ja :is(b,strong), .grammar-base #gs.gh-studio .gs-example .gs-ja strong {
+  color:var(--lesson-core);font-weight:700;text-decoration-color:#ff9ba577;
+}
+.grammar-reader #reader .note b, .grammar-group .note b, .grammar-base #gs.gh-studio .gs-trap>b {color:var(--lesson-caution)}
+.grammar-reader #reader .note, .grammar-group .note {border-inline-start:2px solid #b9875e}
+.grammar-reader #reader rt, .grammar-base :is(.gn-lesson,#gs.gh-studio) rt, .grammar-group rt {
+  color:var(--lesson-kana); font-size:max(.55em,.72rem); font-weight:500; letter-spacing:.02em;
+}
+.grammar-reader .compose-bank [lang=ja], .grammar-base #gs.gh-studio .gs-lexemes [lang=ja] {
+  color:var(--lesson-kana);font-family:var(--db-ja);line-height:1.8;
+}
+.grammar-reader .compose-bank small,.grammar-base #gs.gh-studio .gs-lexemes small {
+  color:var(--db-muted);line-height:1.55;
+}

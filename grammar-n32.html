@@ -140,7 +140,7 @@ details{margin-top:18px}
 @media(max-width:360px){.wrap{width:calc(100% - 20px)}nav a{padding:6px 7px;min-width:52px}.foot{padding-inline:10px}.brand{gap:0}.foot button{font-size:.86rem;padding-inline:8px}#reader .rates{grid-template-columns:1fr}.progress .row{gap:6px}#reader{padding-inline:15px}#catalogOpen .meta{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style><style>.group-entry{display:flex;align-items:center;justify-content:space-between;gap:.65rem;margin:.9rem 0;border:1px solid var(--line,#c1c6df);background:var(--tint,#edf0ff);padding:.75rem 1rem;border-radius:15px}.group-entry strong,.group-entry small{display:block}.group-entry small{margin-top:.2rem;font-size:.86rem}.group-entry a{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:98px;border:1px solid var(--accent,#364d8b);color:var(--accentInk,#273d7e);font-weight:750;text-decoration:none;white-space:nowrap;border-radius:9px;padding:.4rem .65rem}.group-entry a:focus-visible{outline:3px solid var(--accent,#364d8b);outline-offset:2px}@media(max-width:480px){.group-entry{padding:.65rem .8rem}}</style><style>.focusLabel{background:#ffe9e1;color:#862a18;font-size:.75rem;display:inline-block;font-weight:750;padding:.18em .55em;margin-left:.45em;border-radius:6px;vertical-align:middle;line-height:1.5}.rule{background:#e8efff!important;color:#254784!important}.ja{color:#1b6044}.note b{color:#8c4a20}@media(prefers-color-scheme:dark){.focusLabel{background:#642d35;color:#ffe1e1}.rule{background:#283857!important;color:#d6e5ff!important}.ja{color:#a7e5c4}.note b{color:#ffd0a7}}</style><link rel="stylesheet" href="grammar-notebook.css?v=6af4b5d280a9"><link rel="stylesheet" href="ui-design-tokens.css?v=6d80d049cb9a"><link rel="stylesheet" href="./grammar-rate.css?v=f0f058b8fe08">
-<link rel="stylesheet" href="./grammar-polish.css?v=4a5a006ae748">
+<link rel="stylesheet" href="./grammar-polish.css?v=1befc60f0083">
 <script defer src="./reader/cache-retire.js?v=a3db8be2e70a"></script></head>
 <body class="grammar-reader" data-view="n3">
 <header><div class="bar wrap">
@@ -410,7 +410,7 @@ function detail(r,answer=false,exercise=null){
  const cross=byId[r.alias||r.related],example=exercise?.refs?.[0]||r.ja;
  const gloss=exercise?.kind==='guided'?exercise.prompt:r.zh;
  const ruby=exercise?.scene?window.BiyoriGrammarUpper.render(exercise.scene,true):example===r.ja?(window.BiyoriN2GrammarRuby?.(r.id,example)??window.BiyoriRuby?.grammar(r.id,example)):window.BiyoriRuby?.reference(example);
- return '<h2 id="mainTitle" lang="ja" class="title">'+enc(r.pattern)+(focusGrammar.has(r.id)?'<small class="focusLabel">建议先练</small>':'')+'</h2><p class="meaning">'+enc(r.meaning)+'</p>'+
+ return '<h2 id="mainTitle" lang="ja" class="title">'+enc(r.pattern)+(focusGrammar.has(r.id)?'<small class="focusLabel">建议先练</small>':'')+'</h2><p class="meaning"><b class="g-core-label">核心意思</b>'+enc(r.meaning)+'</p>'+
  '<div class="rule"><b>接续</b><span>'+enc(r.connection)+'</span></div>'+
  '<div class="row apart"><span class="meta">'+(answer?(exercise?.kind==='open'?'同句型例句':'参考表达'):'例句')+'</span>'+(answer?'':btn('translation',translated?'隐藏中文':'显示中文','text','aria-expanded="'+translated+'"'))+'</div>'+
  '<p class="ja" lang="ja">'+(ruby??enc(example))+'</p>'+((answer||translated)?'<p class="zh">'+enc(gloss)+'</p>':'')+
