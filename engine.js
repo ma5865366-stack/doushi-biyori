@@ -161,7 +161,14 @@ function matches(e,s){
  let parts=[t.p]
  if(['に','へ'].includes(t.p)&&['行く','来る','帰る','向かう'].includes(ts.at(-1).w)&&['dest','dir'].includes(e.id))parts=['に','へ']
  if(e.id==='toward'&&t.p==='に対して')parts.push('にたいして')
+ // These elisions belong only to these reviewed negative-verb prompts,
+ // not to every occurrence of を or で in a learner's sentence.
+ if(e.id==='vx'&&e.ja==='先生に質問をしなかった。'&&t.w==='質問'&&t.p==='を')parts=['を','']
+ if(e.id==='vx'&&e.ja==='実習の後で会社に戻らなかった。'&&t.w==='後'&&t.p==='で')parts=['で','']
  let v=[t.x,t.y,...politeVariants(e,t)]
+ if(e.id==='ix'&&t===e.ts.at(-1)&&t.c===4&&t.f==='x'&&!t.p&&!t.s){
+  for(const plain of [t.x,t.y])if(plain.endsWith('くなかった'))v.push(plain+'です',plain.slice(0,-4)+'ありませんでした')
+ }
  if(numericCounter(t.x)!==t.x)v.push(numericCounter(t.x))
  if(t===ts.at(-1)&&!t.s&&[1,2,3].includes(t.c)){
  const alt={'':'m',t:'mt',x:'mx',n:'mn',m:'',mt:'t',mn:'n',mx:'x'}[t.f]
@@ -182,6 +189,18 @@ function assess(e,input){
  const s=norm(input)
  if(matches(e,s))return {ok:true}
  for(let [bad,good,err,why] of oldErrors)if(s.includes(bad)&&matches(e,s.replace(bad,good)))return {ok:false,err,why,type:err==='ga'?'助词':'变形'}
+ // Distinguish polarity from register for an explicit final past verb.
+ // Match the entire sentence after replacing only its confirmed predicate.
+ const last=e.ts.at(-1);
+ if(last&&!last.s&&!last.p&&[1,2,3].includes(last.c)&&!/[？?「『]/.test(e.ja)){
+  const negative=['x','mx'].includes(last.f),positive=['t','mt'].includes(last.f);
+  if(negative||positive)for(const form of negative?['t','mt']:['x','mx'])for(const hiragana of [false,true]){
+   const suffix=kana(inf(last.w,form,hiragana));
+   if(suffix&&s.endsWith(suffix)&&matches(e,s.slice(0,-suffix.length)+kana(hiragana?last.y:last.x))){
+    return {ok:false,err:'vx',type:'语义',why:'肯否答反了。题目要求过去'+(negative?'否定':'肯定')+'，参考「'+last.x+'」；「'+suffix+'」是过去'+(negative?'肯定':'否定')+'。'};
+   }
+  }
+ }
  for(let t of e.ts){
  if(['x','t','mn','mx','n','mt'].includes(t.f)&&[1,2,3,4].includes(t.c)){
  const f={x:'t',t:'x',mn:'m',mx:'mt',n:'',mt:'mx'}[t.f]

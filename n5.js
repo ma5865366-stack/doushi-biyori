@@ -51,8 +51,8 @@ let prefs={ruby:true,trans:false,auto:false,autoWord:true,autoExample:true,rate:
 // not to that cursor. Keep only today's IDs; a later review starts clean.
 const planKey='n5.plan.v2',spellHints=new Set(),spellPrompts=new Set()
 let spellDay=today()
-function readPlan(){
- const raw=localStorage.getItem(planKey);if(raw===null)return {}
+function readPlan(raw=localStorage.getItem(planKey)){
+ if(raw===null)return {}
  const x=JSON.parse(raw)
  if(!x||typeof x!=='object'||Array.isArray(x)||['prefs','pos'].some(k=>k in x&&(!x[k]||typeof x[k]!=='object'||Array.isArray(x[k]))))throw Error('无法读取 N5 位置')
  return x
@@ -598,17 +598,40 @@ for(const [key,delta] of [['prev',-1],['next',1]])$(key).onclick=()=>{
 }
 let importAttempt=0
 $('settings').onclick=()=>{stop();importAttempt++;pending=null;$('status').textContent='';$('confirm').hidden=true;for(const k of ['ruby','trans','auto','autoWord','autoExample'])$(k).checked=!!prefs[k];$('rate').value=prefs.rate;PagesVoice.settings?.($('prefs'));$('prefs').showModal();$('prefs').scrollTop=0}
-$('prefs').onclose=()=>{importAttempt++;pending=null;const startWord=!prefs.autoWord&&$('autoWord').checked;const changeTrans=prefs.trans!==$('trans').checked;for(const k of ['ruby','trans','auto','autoWord','autoExample'])prefs[k]=$(k).checked;prefs.rate=+$('rate').value;remember();globalThis.N5Groups?.syncStudy(changeTrans);if(id<0)return;planNext()
+$('prefs').onclose=()=>{importAttempt++;pending=null;const startWord=!prefs.autoWord&&$('autoWord').checked;const changeTrans=prefs.trans!==$('trans').checked,before={...prefs};for(const k of ['ruby','trans','auto','autoWord','autoExample'])prefs[k]=$(k).checked;prefs.rate=+$('rate').value;
+ // Saving display preferences in a background shelf must not roll back a different tab's word.
+ const edits=Object.fromEntries(Object.entries(prefs).filter(([k,v])=>before[k]!==v))
+ if(Object.keys(edits).length)BiyoriStudyWrite.transaction(tx=>{
+  const latest=readPlan(tx.read(planKey))
+  tx.set(planKey,{...latest,prefs:{...latest.prefs,...edits},pos:latest.pos||position()})
+ }).catch(()=>{volatile=true})
+ globalThis.N5Groups?.syncStudy(changeTrans);if(id<0)return;planNext()
  if(changeTrans)syncExampleTranslation()
  const exampleLine=document.querySelector('#stage .jp');if(exampleLine)exampleLine.innerHTML=sentenceMarkup(id)
  if(!prefs.autoWord)$('enableSpeech')?.remove()
  if(startWord)queueWord()
  else speakVisibleWord()
 }
-$('export').onclick=()=>{
- const a=document.createElement('a');a.download='N5-673-'+today()+'.json'
- a.href=URL.createObjectURL(new Blob([JSON.stringify({project:'N5-673',record,pos:position(),daily:globalThis.N5Daily?.backup(),groups:globalThis.N5Groups?.snapshot(),notebook:globalThis.N5Notebook?.snapshot()})],{type:'application/json'}))
- a.click();setTimeout(()=>URL.revokeObjectURL(a.href),8000)
+$('export').onclick=async()=>{
+ try{
+  const snapshot=await BiyoriStudyWrite.transaction(tx=>{
+   const record=readRecord(tx.read(key)),pos=readPlan(tx.read(planKey)).pos??position();
+   validateBackupPosition(pos);
+   return {project:'N5-673',record,pos,daily:N5Daily.fromTx(tx,record),
+    groups:N5Groups.validate(JSON.parse(tx.read('biyori.n5.groups.v1')??'{"size":10,"done":[],"active":null}')),
+    notebook:N5Notebook.validate(JSON.parse(tx.read('biyori.n5.notebook.v1')??'{}'))}
+  });
+  const a=document.createElement('a');a.download='N5-673-'+today()+'.json';
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(snapshot)],{type:'application/json'}));
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),8000)
+ }catch{$('status').textContent='无法完整读取最新 N5 记录，本次未导出。原记录没有修改。'}
+}
+function validateBackupPosition(pos){
+ if(!pos||typeof pos!=='object'||Array.isArray(pos))throw Error();
+ const {g:group,filter:f,id:n,mode:m,round:visited=[]}=pos;
+ if(!Number.isInteger(group)||group<0||group>17||![0,1].includes(m)||![0,1,2,3].includes(f)||
+    !(n===-1||all.includes(n)&&(!group||groupOf(n)===group))||
+    !Array.isArray(visited)||visited.length>673||!visited.every(i=>all.includes(i)))throw Error()
 }
 function importResult(message,ready){
  $('status').textContent=message;$('confirm').hidden=!ready
@@ -626,10 +649,7 @@ $('file').onchange=async e=>{
  if(file.size>2000000)throw Error()
  const x=JSON.parse(await file.text())
  if(x.project!=='N5-673'||!validRecord(x.record)||!x.pos||typeof x.pos!=='object'||Array.isArray(x.pos))throw Error()
- const {g:group,filter:f,id:n,mode:m,round:visited=[]}=x.pos
- if(!Number.isInteger(group)||group<0||group>17||![0,1].includes(m)||![0,1,2,3].includes(f)||
-    !(n===-1||all.includes(n)&&(!group||groupOf(n)===group))||
-    !Array.isArray(visited)||visited.length>673||!visited.every(i=>all.includes(i)))throw Error()
+ validateBackupPosition(x.pos)
  if(x.daily)globalThis.N5Daily?.validate(x.daily)
  if(x.groups)globalThis.N5Groups?.validate(x.groups)
  if(x.notebook)globalThis.N5Notebook?.validate(x.notebook)

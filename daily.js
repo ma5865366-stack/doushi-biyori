@@ -42,7 +42,7 @@ globalThis.N5Daily=(()=>{
  }
  function page(title,html,pause=false){
   clear()
-  delete body.dataset.n5Task
+  delete body.dataset.n5Task;delete body.dataset.n5Calendar
   $('dayTitle').textContent=title;$('pause').textContent=pause?'暂停':'关闭'
   body.innerHTML=html
   if(!dlg.open)dlg.showModal()
@@ -130,7 +130,7 @@ globalThis.N5Daily=(()=>{
   }).join('')
   const overdue=due.filter(i=>p.cards[i].due&&p.cards[i].due<d).length
   page('间隔复习','<div class="reviewHero"><strong>'+due.length+'</strong> 词待复习<p>'+(due.length?(overdue?'含 '+overdue+' 个逾期词。':'')+'先补未完成的题，再练到期词。':'今天没有到期词。'+(future.length?'下次复习在 '+short(p.cards[future[0]].due)+'。':'先学几个新词吧。'))+'</p></div>'+(due.length?'<button id="dueNow" class="main wide">开始复习 · '+due.length+' 词</button>':'')+'<h3>未来 7 天</h3><div class="week">'+week+'</div><p>只统计已排期的词。当天没有练完，次日会接着练。</p><details><summary>复习日期怎么算？</summary><p>参考 SM-2 间隔复习。新词标为认识，拼写和语境都一次通过，6 天后再测。熟词每轮只考一项，交替练拼写与语境，连续答对会进一步延长间隔。</p><p>新词标为待复习、拼写前听了提示，或有题答错，明天再测。错题当场重练，订正后仍留在待复习。复习不占新词名额。</p></details>'+scheduleRows([...due,...future]))
-  if(due.length)$('dueNow').onclick=()=>start(true)
+  body.dataset.n5Calendar='1';if(due.length)$('dueNow').onclick=()=>start(true)
  }
  function scheduleRows(ids){
   if(!ids.length)return ''
@@ -417,7 +417,12 @@ globalThis.N5Daily=(()=>{
   if(x&&p.cards[x.id])start(x.review||p.cards[x.id].born!==today())
  }
  if(new URLSearchParams(location.search).get('review')==='due')calendar()
- setInterval(()=>{if(!document.hidden&&day!==today())sync()},30000)
+ window.BiyoriDayChange(()=>{
+  if(dlg.open&&body.dataset.n5Calendar==='1'){
+   const opened=Array.from(body.querySelectorAll('details'),el=>el.open),scroll=dlg.scrollTop;
+   calendar();body.querySelectorAll('details').forEach((el,i)=>{el.open=!!opened[i]});dlg.scrollTop=scroll;
+  }else sync()
+ })
  window.addEventListener('storage',e=>{
   if(!dlg.open&&(e.key===storage||e.key===key||e.key===null)){
    try{record=readRecord();read();sync()}catch{/* Retain the current view on a damaged store. */}

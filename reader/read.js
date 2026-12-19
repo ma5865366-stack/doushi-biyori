@@ -34,7 +34,11 @@ function match(){
   if(human)return {human:human.src,key:human.id,map:word,directory:'word-audio',label:'真人录音'}
   return {map:word,directory:'word-audio',key:written[0].key,label:'AI 单词 · VOICEVOX Nemo'}
  }
- const hit=grammarIndex.get(exact(t))
+ const key=exact(t)
+ // Only a single optional final full stop; preserve internal punctuation and question/intonation.
+ const hit=grammarIndex.has(key)?grammarIndex.get(key):
+   !/[。.!?！？]$/.test(key)?grammarIndex.get(key+'。'):
+    key.endsWith('。')?grammarIndex.get(key.slice(0,-1)):null
  return hit?{map:hit[0],key:hit[1],directory:'grammar-audio',label:'AI 例句 · VOICEVOX Nemo'}:null
 }
 function revoke(){if(blob){URL.revokeObjectURL(blob);blob=''}}
@@ -44,6 +48,16 @@ function stop(){
  if(utter){utter.onstart=utter.onend=utter.onerror=null;utter=null;try{window.speechSynthesis?.cancel()}catch{}}
  sound.pause();sound.onended=sound.onerror=null;go.textContent='朗读'
 }
+// Events from the built-in player also update the main controls after a manual stop.
+sound.addEventListener('playing',()=>{
+ if(!sound.hidden&&!sound.paused&&sound.getAttribute('src')){go.textContent='停止';status('正在播放')}
+})
+sound.addEventListener('pause',()=>{
+ if(!sound.hidden&&sound.paused&&!sound.ended&&go.textContent==='停止'){go.textContent='继续播放';status('已暂停')}
+})
+sound.addEventListener('ended',()=>{
+ if(!sound.hidden&&sound.ended){go.textContent='再听一次';status('播放完毕')}
+})
 function status(s,offers=false){msg.textContent=s;choices.hidden=!offers}
 function reset(){
  stop();revoke()
@@ -113,6 +127,9 @@ async function packed(clip,token){
 }
 go.onclick=()=>{
  if(controller||utter||!sound.paused){stop();status('已停止');return}
+ if(go.textContent==='继续播放'&&!sound.hidden&&sound.getAttribute('src')){
+  sound.play().catch(()=>{go.textContent='重试';status('播放未开始，请重试。')});return
+ }
  stop()
  const token=seq,t=value()
  if(!t)return

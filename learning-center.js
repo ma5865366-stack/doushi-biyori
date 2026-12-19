@@ -154,7 +154,13 @@
       }
     }
   }
-  selector.onchange=()=>{shown=shownDue=batch;paintReview()};
+  selector.onchange=()=>{
+    const url=new URL(location.href);
+    if(selector.value==='all')url.searchParams.delete('scope');else url.searchParams.set('scope',selector.value);
+    url.searchParams.delete('reviewReturn');
+    history.replaceState(history.state,'',url);
+    shown=shownDue=batch;paintReview();
+  };
   $('reviewMore').onclick=()=>{
     const first=$('corrections').children.length;shown+=batch;paintReview();
     $('corrections').children[first]?.querySelector('a')?.focus({preventScroll:true});
@@ -210,6 +216,7 @@
     catch(e){feedback(/^(其他页面|合并未完成|合并中断)/.test(e.message)?e.message:'无法完成合并，请检查本机存储。')}
   };
   if(location.hash==='#backup')$('backup').open=true;
+  window.BiyoriDayChange(paint);
   window.addEventListener('pageshow',paint);
   window.addEventListener('biyori:upper-merged',paint);
   window.addEventListener('biyori:merged',paint);

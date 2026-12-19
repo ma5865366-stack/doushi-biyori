@@ -1239,7 +1239,30 @@ function paint(){
  if($('#spell'))$('#spell').focus({preventScroll:true})
  loadSound(currentWord()*2)
 }
-function openWord(i,edit){
+// List/detail presentation lives in the actual browser history, not just a local button.
+const seasonRoute='biyoriSeasonView';
+function savedList(x){
+ return x&&['all','star','again','known'].includes(x.filter)&&Number.isInteger(x.page)&&x.page>=0&&x.page<4&&
+  Number.isInteger(x.i)&&!!items[x.i]&&Number.isFinite(x.y)&&x.y>=0
+}
+function setSeasonRoute(kind,x,method){
+ history[method+'State']({...history.state,[seasonRoute]:{kind,list:x}},'');
+}
+function restoreList(x){
+ wordListReturn=null;tab=2;filter=x.filter;page=x.page;paint();
+ requestAnimationFrame(()=>{if(tab!==2)return;window.scrollTo({top:x.y,behavior:'instant'});
+  $(`[data-a="open"][data-v="${x.i}"]`)?.focus({preventScroll:true})})
+}
+function fromHistory(){
+ const route=history.state?.[seasonRoute],x=route?.list;if(!savedList(x))return false;
+ if(route.kind==='list'){restoreList(x);return true}
+ if(route.kind==='word'){
+  wordListReturn=x;group=Math.floor(x.i/10);S.i=S.full=x.i;realOnly=false;tab=0;more=show=false;paint();return true
+ }
+ return false
+}
+window.addEventListener('popstate',fromHistory);
+function openWord(i,edit,sourceList){
  if(i>39){
   const showReview=()=>{tab=3;paint()};
   return edit?commitSeason(edit,showReview):showReview();
@@ -1249,6 +1272,10 @@ function openWord(i,edit){
   if(edit)edit(next)
   next.i=target;next[humanOnly?'last':'full']=target;next.completeVoice=true
  },()=>{
+  if(sourceList){
+   wordListReturn=sourceList;
+   if(tab===2){setSeasonRoute('list',sourceList,'replace');setSeasonRoute('word',sourceList,'push')}
+  }
   realOnly=humanOnly
   window.BiyoriResume?.mark('season',{id:target,phase:'read'})
   group=Math.floor(target/10);tab=0;more=show=false;paint()
@@ -1281,6 +1308,9 @@ root.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCod
 root.addEventListener('click',e=>{
  const el=e.target.closest('[data-a]');if(!el||el.disabled||seasonWriting)return
  let {a,v}=el.dataset,n=+v,i=S.i,inp=$('#spell')
+ if(history.state?.[seasonRoute]&&['nav','start','single','retry','one','revisit','mark','next','prev','human','filter','pg'].includes(a)){
+  const state={...history.state};delete state[seasonRoute];history.replaceState(state,'');
+ }
  switch(a){
  case 'unlock':return sound(playable(current)?current:currentWord()*2)
  case 'alternate':return sound(playable(current)?current:currentWord()*2,true)
@@ -1292,15 +1322,11 @@ root.addEventListener('click',e=>{
  case 'nav':if(n!==tab)wordListReturn=null;tab=n;if(tab===2){filter='all';page=Math.floor(i/10)}if(tab===1&&run?.index===run?.keys.length)run=null;break
  case 'prev':return stepBy(-1)
  case 'next':return stepBy(1)
- case 'open':wordListReturn={filter,page,y:window.scrollY,i:n};realOnly=false;return openWord(n)
+ case 'open':realOnly=false;return openWord(n,null,{filter,page,y:window.scrollY,i:n})
  case 'backList':{
-  const saved=wordListReturn;if(!saved)return;wordListReturn=null;
-  tab=2;filter=saved.filter;page=saved.page;paint();
-  requestAnimationFrame(()=>{
-   if(tab!==2)return;
-   window.scrollTo({top:saved.y,behavior:'instant'});
-   $(`[data-a="open"][data-v="${saved.i}"]`)?.focus({preventScroll:true});
-  });
+  if(!wordListReturn)return;
+  if(history.state?.[seasonRoute]?.kind==='word')history.back();
+  else restoreList(wordListReturn);
   return;
  }
  case 'mark':return stepBy(1,next=>{toggle(next.known,i,!!n);toggle(next.again,i,!n)})
@@ -1342,8 +1368,7 @@ const task=/^(sentence|spell|meaning)-(0|[1-9]\d?)$/.exec(retryParam??'');
 const retryItem=task&&items[+task[2]];
 if(retryItem&&task[1]!=='sentence')start([(task[1]==='spell'?'s':'m')+retryItem.i],true);
 else{
- restoreSeason();
- paint();
+ if(!fromHistory()){restoreSeason();paint()}
  if(retryItem)openStudio(100+retryItem.i,retryItem,S.rate,'write');
  else if(window.BiyoriResume?.requested('sentence')){
   const x=BiyoriResume.current('sentence');

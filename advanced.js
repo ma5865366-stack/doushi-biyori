@@ -858,6 +858,13 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){stopSound();if($('answer'))Spelling.cancel($('answer'))}
   else{checkStored();stats();refreshVisibleStatus();audioLabels();markVisibleReadings()}
 });
+window.BiyoriDayChange(()=>{
+  if(blocked)return;
+  if(view==='schedule'){
+    const y=window.scrollY,focus=document.activeElement?.id;
+    review();if(focus)document.getElementById(focus)?.focus({preventScroll:true});window.scrollTo(0,y);
+  }else{stats();if(view==='browse')refreshVisibleStatus()}
+});
 function countToday(){const day=date();return all.filter(i=>p.seen[i]===day).length}
 function due(){
   const today=date();

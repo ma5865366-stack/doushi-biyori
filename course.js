@@ -356,7 +356,7 @@ const SceneSingle=(()=>{
    box((kind==='mix'?'综合练习 · ':'')+q.mode,d.prompt+body)+'<div id="feedback" aria-live="polite"></div>'
   if($('answer'))$('answer').value=state.draft
   if(d.chips)orderDraw()
-  hook();globalThis.BiyoriResume?.mark('legacy',{id});scrollTo(0,0)
+  hook();keepComposeDraft();globalThis.BiyoriResume?.mark('legacy',{id});scrollTo(0,0)
   return true
  }
  function verdict(val){
@@ -383,7 +383,7 @@ const SceneSingle=(()=>{
   const ok=check?null:v==='ok',d=today(),independent=ok===true&&fresh&&!hint
   const readingNote=v==='wrong'&&mode==='造句'&&C.readingIssue?.(c,norm(val))
   const wrongSentence=v==='wrong'&&(mode==='造句'||q.blank)?(q.blank?q.blank.head+norm(val)+q.blank.tail:norm(val)):''
-  const syntaxIssue=wrongSentence&&(C.conditionalToIssue?.(c,wrongSentence)||C.existenceIssue?.(c,wrongSentence))
+  const syntaxIssue=wrongSentence&&(C.conditionalToIssue?.(c,wrongSentence)||C.existenceIssue?.(c,wrongSentence)||(mode==='造句'&&C.polarityIssue?.(c,wrongSentence)))
   const type=readingNote?'拼写':syntaxIssue?syntaxIssue.type:mode==='排序'?'语序':['识别','阅读','辨析'].includes(mode)?'辨义':
    C.isParticle(c.answer)&&id!=='there'?'助词':mode==='接续'?'接续':mode==='造句'?'造句':'拼写'
   const why=readingNote||syntaxIssue?readingNote||syntaxIssue.note:ok?'回答正确':v==='translation'?'意思相近，但目标句型不同。保留待核对，不计错。':
@@ -402,7 +402,7 @@ const SceneSingle=(()=>{
   log.push(entry)
   const next={...db,log,g:{...db.g,[id]:x}};delete next.resume
   if(!save(next))return
-  q.done=true;q.val=val
+  q.done=true;q.val=val;finishComposeDraft()
   C.emit(event);globalThis.BiyoriResume?.clear('legacy')
   if(round){
    round.h.push({exerciseId:c.key,mode,ok,hint})
@@ -421,7 +421,7 @@ const SceneSingle=(()=>{
  }
  function showHint(){
   if(!q?.scene||q.done||!$('scene-hint'))return
-  q.hint=true;remember()
+  q.hint=true;remember();keepComposeDraft()
   $('scene-hint').innerHTML=box('词汇库',hint(q.scene))
  }
  function chip(n,reset=false){
@@ -494,7 +494,7 @@ function historicalQuiz(id,i,idx,kind='',legacy=false){
  if(!save({...db,resume:{id,i,idx:idx??e.i,kind,focusAligned:!legacy,round:round?{id:round.id,h:round.h,retry:round.retry}:null}}))return
  q={id,i:e.i,e,idx,drill,legacy,mode:testModes[i],kind,ans,reading,prompt,step,choices,picks:[],raw:zh(e)+'｜'+testModes[i]+' '+(i===1||i===2?t.w+' '+a.name:'')}
  app.innerHTML=row(link('结束练习','map','blue')+(round?'<small>第 '+(round.h.length+1)+' 题 · 本轮最多 10 题</small>':''))+box((kind==='mix'?'JLPT · ':'')+q.mode,prompt+(choices?grid(choices.map(([c],i)=>btn(c,'pickone '+i)).join('')):i===5?'':input())+extra)+'<div id="feedback" aria-live="polite"></div>'
- hook();scrollTo(0,0);return true
+ hook();keepComposeDraft();scrollTo(0,0);return true
 }
 const mixed={
  u6335:['試験は八時からです。駅から会場まで一時間かかります。',[['出なければ','赶不上，前项需表示如果不出发'],['出たから','已出门的原因与尚未赶上不符'],['出ながら','不能同时出门和赶不上']]],
@@ -515,7 +515,7 @@ function hook(){
  if(!$('form'))return
  const form=$('form'),el=$('answer'),question=q
  form.onsubmit=ev=>{ev.preventDefault();Spelling.submit(el,()=>submit(el.value),()=>{$('feedback').textContent='请先确认日语输入法候选词。'})}
- el.oninput=()=>{$('converted').textContent=/[a-zａ-ｚ]/i.test(el.value)?convertInputKana(el.value):'';if(question===q&&q.scene)SceneSingle.remember()}
+ el.oninput=()=>{$('converted').textContent=/[a-zａ-ｚ]/i.test(el.value)?convertInputKana(el.value):'';if(question===q){keepComposeDraft();if(q.scene)SceneSingle.remember()}}
  if(question.scene){Spelling.watch(form,'#answer',()=>{});return}
  if(question.mode==='造句')Spelling.watch(form,'#answer',()=>{
   if(q===question&&!question.done&&matches(question.e,norm(el.value))){
@@ -575,7 +575,7 @@ function submit(val,automatic=false){
  if(round){round.h.push({...l,ok:foreign?true:ok});if(ok===false&&!foreign)round.retry={i,mode,idx:q.idx,focusAligned:!q.legacy};if(round.h.length>=Math.min(10,size(round.h)))round.done=true}
  if(!save())return
  }
- q.done=true;q.val=val
+ q.done=true;q.val=val;finishComposeDraft()
  let score=collocation&&ok?(corrected?'原题订正正确':'对照练习 · 正确'):ok===null?'待批改':ok?(automatic?'✓ 通过 · 100':'通过 · 100'):foreign?'需订正 · 80':'需订正 · 50'
  let html=box(score,`<div class="${ok?'green success':'orange'}">${esc(why||'回答正确')}</div>`+(ok===false&&!choices&&!free?diff(val,/[一-龥]/.test(val)?ans:reading):'')+'<p class="green jp">'+esc(ans)+'</p><b>核心 · '+a.name+'</b>　'+a.mean+
  (free?row(['核心语法','旧知识','助词','变形','信息还原','词汇'].map((k,j)=>'<small>'+k+' '+(ok===null?'待核':ok?'✓':(type==='词汇'?j===5:type==='助词'?j===2:type==='语义'?j===4:j===3)?'需订正':foreign&&j===0?'未扣分':'—')+'</small>').join('')):'')+
@@ -604,6 +604,31 @@ function next(){
  if(q.kind==='compose')return compose()
  
  quiz(q.id,testModes.indexOf(q.mode))
+}
+function keepComposeDraft(){
+ if(location.hash!=='#compose'||q?.kind!=='compose'||q.done||!$('answer'))return
+ const d={id:q.id,idx:q.scene?0:q.e.i,ja:q.e.ja,draft:$('answer').value.slice(0,240)}
+ if(q.scene)Object.assign(d,{exerciseId:q.exerciseId,seed:q.seed,fresh:!!q.fresh,hint:!!q.hint})
+ try{window.history.replaceState({...window.history.state,biyoriCompose:d},'')}catch{}
+}
+window.addEventListener('pagehide',keepComposeDraft)
+function finishComposeDraft(){
+ if(location.hash!=='#compose'||q?.kind!=='compose'||!window.history.state?.biyoriCompose)return
+ const next={...window.history.state};delete next.biyoriCompose
+ try{window.history.replaceState(next,'')}catch{}
+}
+function enterCompose(){
+ const d=window.history.state?.biyoriCompose
+ if(d&&Object.hasOwn(by,d.id)&&typeof d.draft==='string'&&d.draft.length<=240&&Number.isSafeInteger(d.idx)&&d.idx>=0){
+  const a=by[d.id]
+  if(d.exerciseId){
+   const c=typeof d.exerciseId==='string'&&SceneSingle.find(a,d.exerciseId)
+   if(c&&c.ja===d.ja)return quiz(d.id,4,null,'compose',false,d.exerciseId,{...d,i:4,idx:0,kind:'compose',focusAligned:true})
+  }else if(a.examples[d.idx]?.ja===d.ja){
+   if(quiz(d.id,4,d.idx,'compose')){$('answer').value=d.draft;keepComposeDraft()}return
+  }
+ }
+ return compose()
 }
 function compose(){
  round=null
@@ -1173,7 +1198,7 @@ function route(){
  }
  else if(tab==='four-group')N4Groups.show()
  else if(tab==='four-errors')mistakes(true)
- else if(tab==='compose')compose()
+ else if(tab==='compose')enterCompose()
  else if(tab==='mix')mixedQuiz()
  else map()
  if(!tab.startsWith('four')&&!(tab==='word'&&id?.startsWith('b')))scrollTo(0,0)
