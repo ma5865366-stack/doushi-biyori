@@ -15,7 +15,8 @@ P — Phrase contour with multiple downsteps, not alternative independent word a
 https://accent.u-biq.org/ya.html
 https://bunpro.jp/vocabs/%E5%BD%B9%E3%81%AB%E7%AB%8B%E3%81%A4
 
-S — それで (connective), 0, Sanseido entry as displayed in The Wordsmith Dictionary; also listed in the teaching material by 日本語の晴見.
+J — それで (connective), 0, Japan Foundation Irodori Elementary 1 vocabulary (circle means no pitch fall), with additional teaching sources as cross-checks.
+https://www.irodori.jpf.go.jp/assets/data/wordlist_Y.pdf
 https://asianlighthouse.com/cgi/dictionary.pl?word=%E3%81%9D%E3%82%8C%E3%81%A7
 https://harumi.cc/comp/conj/sorede-sokode/
 

@@ -1113,18 +1113,23 @@ function sentenceButtons(label){
   return btn('readSentence',label,'mini')+btn('slowSentence','慢速 0.68×','mini');
 }
 const answerReading=w=>'<span lang="ja" data-answer-reading="'+w.id+'">'+escape(w.k)+'</span>';
+const studyReading=w=>window.BiyoriAdvancedStudy?.converts(w)
+  ? '<span lang="ja-Hira" data-hiragana-display="1" data-answer-reading="'+w.id+'">'+escape(window.BiyoriAdvancedStudy.visibleReading(w))+'</span>'
+  : answerReading(w);
 function card(w){
   const long=w.w.length>=8?'xlong':w.w.length>=5?'long':'';
   const c=cloze(w),target=c&&c.surface===w.w&&w.k!==w.w&&/\p{Script=Han}/u.test(w.w)?
     '<ruby>'+escape(w.w)+'<rt>'+escape(w.k)+'</rt></ruby>':escape(c?.surface);
   const example=exampleRuby(w,c?.before.length,c?c.before.length+c.surface.length:undefined)??(c?escape(c.before)+'<b>'+target+'</b>'+escape(c.after):escape(w.ex));
   const alts=(w.alts||[]).filter(x=>x!==w.w&&x!==w.k);
-  return '<div class="entry"><div class="term"><div class="kana">'+answerReading(w)+'</div><h2 class="'+long+'" lang="ja">'+escape(w.w)+'</h2>'+
+  return '<div class="entry"><div class="term"><div class="kana">'+(window.BiyoriAdvancedStudy?.converts(w)?'':answerReading(w))+'</div><h2 class="'+long+'" lang="ja">'+escape(w.w)+'</h2>'+
+    (window.BiyoriAdvancedStudy?.converts(w)?'<div class="kana">'+studyReading(w)+'</div>':'')+(window.BiyoriAdvancedStudy?.pitch(w)||'')+
     (ready(w)?'<p>'+escape(writingClue(w))+'</p><small>'+escape(w.pos)+(alts.length?' · 亦作 '+alts.map(escape).join('、'):'')+'</small>'+
       btn('readWord','听单词','speak')+'<small id="speakStatus" class="srOnly"></small>':'<p class="pending">读音或释义待核定</p><small>保留原词，暂不判分。</small>'+(w.note?'<small>'+escape(w.note)+'</small>':''))+
     '</div>'+(media?.art(w)||'')+'</div>'+
     (ready(w)&&text(w.ex)&&text(w.exZh)?'<div class="example"><div class="row"><small>例句</small><div>'+btn('toggleZh',p.trans?'隐藏中文':'显示中文','mini')+sentenceButtons('听例句')+'</div></div><div class="jp" lang="ja">'+example+'</div><p id="translation"'+(p.trans?'':' hidden')+'>'+escape(w.exZh)+'</p></div>':
       ready(w)?'<div class="example"><small>暂无核定双语例句，不出例句题。</small></div>':'')+
+    (window.BiyoriAdvancedStudy?.note(w)||'')+
     (media?.sceneDetails?.(w)||'')+
     (ready(w)&&(w.collocation||w.note)?'<details class="example" data-collocations><summary>搭配与辨析</summary>'+
       (w.collocation?'<div class="jp" lang="ja">'+escape(w.collocation)+'</div>':'')+
@@ -1336,7 +1341,8 @@ const wordDraftIdentity=(deck,which,id,phase,r)=>[deck,which,id,phase,r?.queue.l
 const disclosedReading='[data-answer-reading]';
 function markVisibleReading(reading){
   const w=words[reading.dataset.answerReading];
-  if(document.hidden||!ready(w)||!reading.isConnected||reading.textContent!==w.k||$('prefs').open)return;
+  const expected=reading.dataset.hiraganaDisplay==='1'&&window.BiyoriAdvancedStudy?.converts(w)?window.BiyoriAdvancedStudy.visibleReading(w):w?.k;
+  if(document.hidden||!ready(w)||!reading.isConnected||reading.textContent!==expected||$('prefs').open)return;
   const style=getComputedStyle(reading);
   if(style.visibility!=='visible'||style.opacity==='0'||![...reading.getClientRects()].some(rect=>
     rect.width>0&&rect.height>0&&reading.contains(document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2))))return;
