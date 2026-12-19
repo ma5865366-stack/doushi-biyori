@@ -612,7 +612,7 @@ if(lane==='other')scopeInfo.textContent='补充词汇包含不属于 N3、N2 或
 const indexed=words.map(w=>norm([w.w,w.k,w.z,writingHints.get(w.w)?.[0],...(w.alts||[])].join(' ')).toLowerCase());
 const audible=w=>!!media?.available(w),escape=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const phaseTitle=(w,phase)=>readingPrompt(w,phase)||readingChoice(w,phase)?practiceNames[phase]:Ten.names[phase];
-const readingInstruction='提示里已给出一种日语写法。本题练读音，请用假名作答。';
+const readingInstruction='提示里有日语写法，请用假名作答。';
 function kanaRewrite(field,grade){
   const withoutPunctuation=field.value.normalize('NFKC').trim().replace(/[。！？.!?]+$/u,'');
   if(grade(withoutPunctuation)!=='kana-required')return false;
@@ -1116,7 +1116,7 @@ const answerReading=w=>'<span lang="ja" data-answer-reading="'+w.id+'">'+escape(
 const studyReading=w=>window.BiyoriAdvancedStudy?.converts(w)
   ? '<span lang="ja-Hira" data-hiragana-display="1" data-answer-reading="'+w.id+'">'+escape(window.BiyoriAdvancedStudy.visibleReading(w))+'</span>'
   : answerReading(w);
-function card(w){
+function card(w,controls){
   const long=w.w.length>=8?'xlong':w.w.length>=5?'long':'';
   const c=cloze(w),target=c&&c.surface===w.w&&w.k!==w.w&&/\p{Script=Han}/u.test(w.w)?
     '<ruby>'+escape(w.w)+'<rt>'+escape(w.k)+'</rt></ruby>':escape(c?.surface);
@@ -1126,7 +1126,7 @@ function card(w){
     (window.BiyoriAdvancedStudy?.converts(w)?'<div class="kana">'+studyReading(w)+'</div>':'')+(window.BiyoriAdvancedStudy?.pitch(w)||'')+
     (ready(w)?'<p>'+escape(writingClue(w))+'</p><small>'+escape(w.pos)+(alts.length?' · 亦作 '+alts.map(escape).join('、'):'')+'</small>'+
       btn('readWord','听单词','speak')+'<small id="speakStatus" class="srOnly"></small>':'<p class="pending">读音或释义待核定</p><small>保留原词，暂不判分。</small>'+(w.note?'<small>'+escape(w.note)+'</small>':''))+
-    '</div>'+(media?.art(w)||'')+'</div>'+
+    '</div>'+(media?.art(w)||'')+'</div>'+controls+
     (ready(w)&&text(w.ex)&&text(w.exZh)?'<div class="example"><div class="row"><small>例句</small><div>'+btn('toggleZh',p.trans?'隐藏中文':'显示中文','mini')+sentenceButtons('听例句')+'</div></div><div class="jp" lang="ja">'+example+'</div><p id="translation"'+(p.trans?'':' hidden')+'>'+escape(w.exZh)+'</p></div>':
       ready(w)?'<div class="example"><small>暂无核定双语例句，不出例句题。</small></div>':'')+
     (window.BiyoriAdvancedStudy?.note(w)||'')+
@@ -1332,7 +1332,7 @@ function showWordCorrection(w,phase,ticket){
   activeAid=wordAid.begin(w.id,aidScope('correction')+phase,{resume:true});
   const prev=p.drill?'<a id="resumePausedDrill" class="advanceLink" href="advanced.html?level='+lane+'&amp;continue=drill">'+
     (p.drill.kind==='single'?'继续原单练':'继续原错题重练')+'</a>':'';
-  const head='<div class="head"><span>'+escape(ticket.level)+' · 原题订正 · '+phaseTitle(w,phase)+'</span>'+
+  const head='<div class="head"><span>'+escape(ticket.level)+' · 原题订正'+'</span>'+
     '<div>'+prev+' <a class="advanceLink" href="'+escape(reviewReturnURL())+'">返回复习安排</a></div></div>';
   quiz(head,w,phase,{ids:[w.id]},focused);
   stage.focus({preventScroll:true});revealStage();return true;
@@ -1406,7 +1406,7 @@ document.addEventListener('pointerdown',e=>{
 $('prefs').addEventListener('close',markVisibleReadings);
 $('artViewer').addEventListener('close',markVisibleReadings);
 function study(head,w,r){
-  stage.innerHTML='<div class="sheet">'+head+card(w)+(ready(w)?actions(btn('again',r?'再看一次':'放进错题本','againBtn'),btn('known',r?'认识，下一词':'记为已认读，下一词','main')):'')+'</div>';
+  stage.innerHTML='<div class="sheet">'+head+card(w,ready(w)?'<div class="actions recognitionActions">'+btn('again',r?'再看一次':'放进错题本','againBtn')+btn('known','认识，下一词','main')+'</div>':'')+'</div>';
   // A scrolled example can show the complete reading even when the
   // vocabulary header is off-screen. Distinguish the marked target from
   // unrelated words and partial ruby for an inflected form.
@@ -1442,7 +1442,7 @@ function draw(resumeAid=false){
   let head;
   if(r){
     $('rows').replaceChildren();
-    head=Ten.track(phase,readingPresentation(w,phase)?practiceShort[phase]:undefined)+'<div class="head"><span>'+kinds[r.kind]+' · '+(r.readingProof?.step?'读音补测 · ':'')+phaseTitle(w,phase)+' · 剩 '+r.queue.length+' / '+stageIDs(r).length+'</span>'+btn('pause','暂停')+'</div>';
+    head=Ten.track(phase,readingPresentation(w,phase)?practiceShort[phase]:undefined)+'<div class="head"><span>'+kinds[r.kind]+' · '+(r.readingProof?.step?'读音补测 · ':'')+'剩 '+r.queue.length+' / '+stageIDs(r).length+'</span>'+btn('pause','暂停')+'</div>';
   }else{
     head='<div class="head"><span>第 '+(Math.floor(position.get(id)/p.size)+1)+' 组 · '+(position.get(id)+1)+' / '+all.length+'</span>'+statusHeader(id)+'</div>';
     for(const button of $('modes').querySelectorAll('button')){
@@ -1470,8 +1470,8 @@ function quiz(head,w,phase,r,target){
   const choice=Ten.choice(phase),meaning=phase==='meaning',dict=phase==='dictation',ctx=phase==='context';
   const soundChoice=readingChoice(w,phase),readingOnly=readingPrompt(w,phase);
   const gradeInput=value=>writingVerdict(w,value,phase,readingOnly);
-  let prompt='<div class="prompt"><small>'+phaseTitle(w,phase)+'</small>';
-  if(dict)prompt+='<h2>听读音，写出单词</h2><p>同音词请优先写假名。</p>'+btn('readWord','播放读音','speak')+btn('skipAudio','声音不可用，略过本词听写','mini');
+  let prompt='<div class="prompt">'+(dict?'':'<small>'+phaseTitle(w,phase)+'</small>');
+  if(dict)prompt+='<h2>听读音，写出单词</h2><p>同音词优先写假名。</p>'+btn('readWord','播放读音','speak')+btn('skipAudio','声音不可用，略过本词听写','mini');
   else if(ctx){
     const c=cloze(w);
     prompt+='<h2 lang="ja">'+escape(c.before)+'<mark class="blank">？</mark>'+escape(c.after)+'</h2><p>'+escape(hiddenTarget(w.exZh,w,c))+'</p><small>选择空缺处对应的词条，词形随句子变化。</small>';

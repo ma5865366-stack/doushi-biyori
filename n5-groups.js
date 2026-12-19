@@ -85,7 +85,7 @@ globalThis.N5Groups=(()=>{
   if(typeof bindRecognition==='function')bindRecognition({canStart,recognize});
   $('learnGroupLabel').textContent='自选分组';
   $('focusTenLabel').textContent=a?'继续本组（'+a.ids.length+' 词）':'开始背 10 个词';
-  $('focusTenHint').textContent=a?taskName(a):'先看词卡，再拼写确认';
+  $('focusTenHint').textContent=a?taskName(a):'词卡 → 拼写';
  }
  let writing=false
  // Commit before moving the displayed queue, including the final answer.
@@ -198,6 +198,7 @@ globalThis.N5Groups=(()=>{
   $('groupTip').textContent='';
   body.innerHTML=html;
   const opening=dlg.hidden;
+  $('n5GroupScope').hidden=!!a?.focus;
   $('n5GroupScope').textContent=retryOnly?'N5 · 错题本':!a?'学习小组':
    a.pick?'学习小组 · 按 '+data.size+' 词分组'+(a.ids.length<data.size?' · 本组 '+a.ids.length+' 词':''):
    '学习小组 · 本组 '+a.ids.length+' 词';
@@ -266,7 +267,7 @@ globalThis.N5Groups=(()=>{
   const held=a.dailyHeld?.length||0
   if(a.focus){
    const remaining=all.filter(i=>!state(i)&&!data.done.includes(i)).length;
-   page('这一组背完了','<p>本组 '+a.ids.length+' 词完成拼写确认。'+(a.missed.length?a.missed.length+' 词订正后通过。':'')+(a.ids.length>held?'已安排复习；例句练习留给复习。':'')+'</p>'+(remaining?'<button class="main" id="focusNext">开始下一组 '+Math.min(10,remaining)+' 个词</button>':'')+'<button id="focusDoneReview">查看复习</button>');
+   page('这一组背完了','<p>本组 '+a.ids.length+' 词完成拼写确认。'+(a.missed.length?a.missed.length+' 词订正后通过。':'')+(a.ids.length>held?'已安排复习。':'')+'</p>'+(remaining?'<button class="main" id="focusNext">开始下一组 '+Math.min(10,remaining)+' 个词</button>':'')+'<button id="focusDoneReview">查看复习</button>');
    if(remaining)$('focusNext').onclick=quickTen;
    $('focusDoneReview').onclick=review;return;
   }
@@ -301,7 +302,7 @@ globalThis.N5Groups=(()=>{
   }
   if(a.phase==='study'){
    const i=a.ids[a.cursor],[w,k,z]=bank[i];
-   page(a.pick?'第 '+a.pick+' 组词卡':'本组词卡',(a.focus?'<p class="focusStage">本组认读 → 例句拼写</p>':Ten.track('study'))+'<p>'+ (a.cursor+1) +' / '+a.ids.length+'　先认读，不计入通过</p><div class="entry tenCard"><div class="term">'+n5CardReading(k)+'<h2 lang="ja">'+esc(w)+'</h2>'+n5CardReading(k,true)+(window.BiyoriN5Pitch?.render(i,w,k)||'')+(window.BiyoriWordUsage?.marks(w,k)||'')+'<p>'+esc(z)+'</p><button class="speak" id="groupAudio">'+soundIcon+'听读音</button>'+(bank[i][4]&&PagesVoice.hasWord?.('N5:'+i,bank[i])?'<button type="button" class="legacy-word-voice" id="groupNativeWord">真人录音</button>':'')+'</div>'+art(i)+'</div><p id="groupSentence" class="jp" lang="ja">'+sentenceMarkup(i)+'</p><p id="groupCn" lang="zh-CN" '+(prefs.trans?'':'hidden')+'>'+esc(scenes[i][4])+'</p><div class="row tenCn"><button id="groupTrans" aria-controls="groupCn"></button><button id="tenExample">听例句</button>'+sentenceSpeed()+'</div>'+(window.BiyoriWordUsage?.memory(w,k)||'')+'<div class="row"><button id="groupBack" '+(!a.cursor?'disabled':'')+'>上一词</button><button class="main" id="groupAdvance">'+(a.cursor+1===a.ids.length?(a.focus?'认识，开始拼写':'认识，开始选词'):'认识，下一词')+'</button></div>');
+   page(a.pick?'第 '+a.pick+' 组词卡':'认读词卡',(a.focus?'':Ten.track('study'))+'<p class="focusStage"> '+ (a.cursor+1) +' / '+a.ids.length+'　'+(a.focus?'先认读，不计分':'先认读，不计入通过')+'</p><div class="entry tenCard"><div class="term">'+n5CardReading(k)+'<h2 lang="ja">'+esc(w)+'</h2>'+n5CardReading(k,true)+(window.BiyoriN5Pitch?.render(i,w,k)||'')+(window.BiyoriWordUsage?.marks(w,k)||'')+'<p>'+esc(z)+'</p><button class="speak" id="groupAudio">'+soundIcon+'听读音</button>'+(bank[i][4]&&PagesVoice.hasWord?.('N5:'+i,bank[i])?'<button type="button" class="legacy-word-voice" id="groupNativeWord">真人录音</button>':'')+'</div>'+art(i)+'</div><p id="groupSentence" class="jp" lang="ja">'+sentenceMarkup(i)+'</p><p id="groupCn" lang="zh-CN" '+(prefs.trans?'':'hidden')+'>'+esc(scenes[i][4])+'</p><div class="row tenCn"><button id="groupTrans" aria-controls="groupCn"></button><button id="tenExample">听例句</button>'+sentenceSpeed()+'</div>'+(window.BiyoriWordUsage?.memory(w,k)||'')+'<div class="row"><button id="groupBack" '+(!a.cursor?'disabled':'')+'>上一词</button><button class="main" id="groupAdvance">'+(a.cursor+1===a.ids.length?(a.focus?'认识，开始拼写':'认识，开始选词'):'认识，下一词')+'</button></div>');
    studyIndex=i;translate(prefs.trans);$('groupTrans').onclick=()=>setExampleTranslation(!prefs.trans)
    bindSound(i,true,$('tenExample'));
    if($('groupNativeWord'))$('groupNativeWord').onclick=e=>play(e.currentTarget,clip(i,false,true),'word');
@@ -319,7 +320,7 @@ globalThis.N5Groups=(()=>{
   const reading=!hear&&N5Reading.presentation(phase,bank[i]),supplement=!!a.readingProof?.step
   const scene=phase==='context'?N5Daily.sceneFor(i,'g'):null,task=retryOnly?a.retryTask:scene?.task??(phase==='spelling'?'gspell':phase)
   const showKanaHint=phase==='spelling'&&(!retryOnly||task==='gspell')
-  const focusHead=a.focus?'<p class="focusStage">认读完成 · 例句拼写 · 还剩 '+a.queue.length+' 词</p>':Ten.track(phase,reading?'读音':undefined)
+  const focusHead=a.focus?'<p class="focusStage">剩 '+a.queue.length+' / '+a.ids.length+' 词</p>':Ten.track(phase,reading?'读音':undefined)
   const practice=!!a.practice
   const caution=practice?'<p>旧记录没有可验证的原题。下面是相近复练，不计分，也不修改旧错题。</p>':''
   // Group/shelf tickets never consume a different daily or group phase.
@@ -356,7 +357,7 @@ globalThis.N5Groups=(()=>{
    },()=>result?.finished?finishScreen(result.finished):show(),b=>play(b,clip(i)),b=>play(b,clip(i,true),'sentence'))
    return
   }
-  page((practice?'相近复练 · ':retryOnly?'错题复练 · ':'')+(retryOnly&&phase==='spelling'&&!showKanaHint?(reading?'拼写读音':'单词拼写'):taskName(a)),caution+focusHead+(supplement?'<p>保留旧组进度，只补一次无提示读音核对。</p>':'')+(retryOnly?'':'<p>本组 '+a.ids.length+' 词 · 本轮还剩 '+a.queue.length+' 词</p>')+(!hear?'<div class="clue"><h3>'+esc(z)+'</h3>'+(reading?'<p>'+N5Reading.instruction+'</p>':'')+(showKanaHint?Ten.hint(k):'')+'</div>'+(a.focus?N5Daily.spellingContext(i):''):'<p>听读音写日语，同音词请用假名。</p><button id="groupAudio">播放单词</button>')+'<form id="groupForm"><input id="groupInput" lang="ja" aria-label="本组答案" placeholder="'+(reading?N5Reading.placeholder:'输入假名或日语写法')+'" maxlength="100" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off"><button id="groupCheck" class="main">检查</button></form><button id="groupForget">想不起来</button><div id="groupFeedback" role="status" aria-live="polite"></div>',retryOnly);
+  page((practice?'相近复练 · ':retryOnly?'错题复练 · ':'')+(retryOnly&&phase==='spelling'&&!showKanaHint?(reading?'拼写读音':'单词拼写'):taskName(a)),caution+focusHead+(supplement?'<p>保留旧组进度，只补一次无提示读音核对。</p>':'')+(retryOnly||a.focus?'':'<p>本轮剩 '+a.queue.length+' / '+a.ids.length+' 词</p>')+(!hear?'<div class="clue"><h3>'+esc(z)+'</h3>'+(reading?'<p>'+N5Reading.instruction+'</p>':'')+(showKanaHint?Ten.hint(k):'')+'</div>'+(a.focus?N5Daily.spellingContext(i):''):'<p>听读音写日语，同音词请用假名。</p><button id="groupAudio">播放单词</button>')+'<form id="groupForm"><input id="groupInput" lang="ja" aria-label="本组答案" placeholder="'+(reading?N5Reading.placeholder:'输入假名或日语写法')+'" maxlength="100" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off"><button id="groupCheck" class="main">检查</button></form><button id="groupForget">想不起来</button><div id="groupFeedback" role="status" aria-live="polite"></div>',retryOnly);
   let heard=false;
   if(hear){
    const b=$('groupAudio');

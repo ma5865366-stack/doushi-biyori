@@ -24,7 +24,7 @@ window.BiyoriAdvancedStudy=(()=>{
   if(!enabled(w))return '';
   const n=data[w.id][2], ruby=window.BiyoriStudyNoteRuby;
   if(!n||n[1]!==w.ex)return '';
-  return '<section class="wu-memory advStudyNote" aria-label="用法和记忆技巧"><h3>用法和记忆技巧</h3><strong>'+
+  return '<section class="wu-memory advStudyNote" aria-label="用法和记忆技巧"><h3>用法</h3><strong>'+
    (ruby?.notes('advanced',w.id,n[0])??esc(n[0]))+'</strong><p>'+(ruby?.notes('advanced',w.id,n[2])??esc(n[2]))+'</p></section>';
  }
  return {converts,visibleReading,pitch,note};

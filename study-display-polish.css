@@ -32,3 +32,56 @@ body.foundationN5 #dayDialog:has(.choices)::backdrop {
  background-image:none;
  backdrop-filter:none;
 }
+
+/* One readable note below the example, without making it a second large card. */
+body.foundationN5 .wu-memory,
+#n4Board .wu-memory,
+body.advanced #stage .wu-memory {
+ display:grid;
+ grid-template-columns:max-content minmax(0,1fr);
+ align-items:baseline;
+ column-gap:9px;
+ row-gap:3px;
+ padding:8px 0 7px 11px;
+ border:0;
+ border-inline-start:2px solid #655982;
+ border-radius:0;
+ background:transparent;
+ color:#e8e7ef;
+}
+body.foundationN5 .wu-memory h3,
+#n4Board .wu-memory h3,
+body.advanced #stage .wu-memory h3 {
+ margin:0;
+ color:#c6b6eb;
+ font-size:.82rem;
+ font-weight:650;
+ letter-spacing:0;
+}
+body.foundationN5 .wu-memory strong,
+#n4Board .wu-memory strong,
+body.advanced #stage .wu-memory strong {
+ margin:0;
+ color:#ffc58d;
+ font-size:.97rem;
+ font-weight:680;
+ text-wrap:pretty;
+ overflow-wrap:anywhere;
+}
+body.foundationN5 .wu-memory p,
+#n4Board .wu-memory p,
+body.advanced #stage .wu-memory p {
+ grid-column:2;
+ margin:0;
+ line-height:1.85;
+ font-size:.95rem;
+ text-wrap:pretty;
+}
+@media(max-width:390px){
+ body.foundationN5 .wu-memory,
+ #n4Board .wu-memory,
+ body.advanced #stage .wu-memory {column-gap:7px;padding-inline-start:8px}
+}
+/* A hidden or empty status slot should not stretch the page. */
+body.foundationN5 :is(#tips,#groupTip,#dayTip):empty,
+body.advanced #tips:empty {margin:0;padding:0;min-height:0}

@@ -27,7 +27,7 @@ const N4View=(()=>{
    if(test)return '<div class="n4MaskedRow">'+(test==='spell'?esc(N4Groups.clue(id)):'第 '+(order.indexOf(id)+1)+' 词')+'</div>'
    const [w,k,m]=wordBank[id],tag=bucket(id)
    return '<a href="#word/'+id+'" '+(current===id?'class="selected" aria-current="true"':'')+'><span><b lang="ja">'+esc(w)+'</b><small lang="ja">'+esc(k)+'</small></span><span><small>'+esc(m)+'</small><small class="'+(tag===3?'orange':db.v[id]?.born?'green':'')+'">'+tags[tag]+'</small></span></a>'
-  }).join(''):'<p class="gray">没有符合条件的单词。</p>'
+  }).join(''):'<p class="gray">没有匹配的词。</p>'
   result.scrollTop=reset?0:scroll
   if(keepList&&current){
    const sel=result.querySelector('.selected')
@@ -40,7 +40,7 @@ const N4View=(()=>{
   const {due,fresh,count}=vlist(),pct=Math.min(100,count/db.s.newV*100),weak=order.filter(id=>db.v[id]?.miss).length
   const free=fresh.some(id=>!active(id))&&count<db.s.newV
   const canReview=due.some(id=>!active(id))&&stats().remain
-  s.innerHTML='<div class="fcHeading"><h1><span>N4</span>进阶词汇</h1>'+
+  s.innerHTML='<div class="fcHeading"><h1><span>N4</span>词汇</h1>'+
    '<a class="n4Goal" href="#plan" style="--fillday:'+pct+'%"><strong>'+count+'</strong><span><b>今日新词</b><small>目标 '+db.s.newV+' 词 ›</small></span></a></div>'+
    '<div class="fcQuick n4Tasks" role="group" aria-label="学习任务">'+
    '<button data-act="new" '+(free?'':'disabled')+'><b>'+(free?(count?'继续今日学习':'开始今日学习')+' ›':count>=db.s.newV||!fresh.length?'今日已完成':'本组学习中')+'</b></button>'+
@@ -67,7 +67,7 @@ const N4View=(()=>{
   $('audio').addEventListener('error',hideFailedControl)
   app.innerHTML='<div id="n4Board" class="n4Board"><div id="n4Metrics"></div><div id="n4Setup" hidden></div><div class="n4Workspace"><div id="n4Left"><div class="row n4Toolbar"><span id="n4Title"></span><div id="n4Modes"></div></div><div id="n4Stage"></div></div>'+
    '<aside id="n4Aside" aria-label="N4 词表"><div class="row"><h2>词表 <small id="n4ListCount"></small></h2><button type="button" id="n4Back" class="fcBack">回到练习 ↑</button></div><input id="search" type="search" placeholder="搜索单词、假名或中文" aria-label="搜索词表"><div id="n4Filters" class="n4Tabs">'+Object.entries(states).map(([f,title])=>btn(title,'filter '+f)).join('')+'</div>'+
-   '<div class="row n4Scope"><select id="n4Scope" aria-label="浏览词表分组"><option value="0">全部 '+four.length+' 词</option>'+ Array.from({length:Math.ceil(four.length/step)},(_,i)=>'<option value="'+(i+1)+'">浏览第 '+(i+1)+' 组</option>').join('')+'</select>'+btn('重新打乱','shuffle')+'</div><div id="results" aria-label="词表搜索结果"></div></aside></div>'+
+   '<div class="row n4Scope"><select id="n4Scope" aria-label="词表分组"><option value="0">全部 '+four.length+' 词</option>'+ Array.from({length:Math.ceil(four.length/step)},(_,i)=>'<option value="'+(i+1)+'">第 '+(i+1)+' 组</option>').join('')+'</select>'+btn('重新打乱','shuffle')+'</div><div id="results" aria-label="词表搜索结果"></div></aside></div>'+
    '<div class="fcPlan"><div class="fcOverview" id="n4Overview"></div><div class="fcMore"><a href="#today">今日任务</a><a href="#map">语法地图</a><a href="n5.html">N5 基础</a><a href="advanced.html">N3–N2 词库</a></div></div></div>'
   $('n4Back').onclick=()=>{
    $('n4Left').scrollIntoView({block:'start'})
@@ -141,7 +141,7 @@ const N4View=(()=>{
   const ai=window.PagesVoice?.hasWord?.('N4:'+id.slice(1),four[+id.slice(1)]),native=N4Audio.file(id);
   const addons=window.N4StudyAddons;
   const jp=parts.map(([surface,reading,marked])=>{const x=reading?ruby(surface,reading):esc(surface);return marked?'<strong class="blue">'+x+'</strong>':x}).join('')
-  return '<div class="n4Sheet"><div class="n4Head">'+head+'</div><div class="n4Entry"><div class="n4Term">'+(addons?addons.reading(k):'<div lang="ja" class="n4Kana">'+esc(k)+'</div>')+'<h2 lang="ja" class="'+(w.length>4?'long':'')+'">'+esc(w)+'</h2>'+(addons?.reading(k,true)||'')+(addons?.pitch(id,w,k)||'')+alt+'<p>'+esc(N4Groups.clue(id))+'</p><button '+soundAttrs+' class="n4Speak">'+sound+' '+(ai?'听单词':native[1])+'</button>'+(ai&&native[0]?btn('真人录音','n4native '+id,'legacy-word-voice'):'')+N4Audio.controls()+'</div>'+art(id)+'</div>'+artCaption(id)+
+  return '<div class="n4Sheet">'+(head?'<div class="n4Head">'+head+'</div>':'')+'<div class="n4Entry"><div class="n4Term">'+(addons?addons.reading(k):'<div lang="ja" class="n4Kana">'+esc(k)+'</div>')+'<h2 lang="ja" class="'+(w.length>4?'long':'')+'">'+esc(w)+'</h2>'+(addons?.reading(k,true)||'')+(addons?.pitch(id,w,k)||'')+alt+'<p>'+esc(N4Groups.clue(id))+'</p><button '+soundAttrs+' class="n4Speak">'+sound+' '+(ai?'听单词':native[1])+'</button>'+(ai&&native[0]?btn('真人录音','n4native '+id,'legacy-word-voice'):'')+N4Audio.controls()+'</div>'+art(id)+'</div>'+artCaption(id)+
    '<div class="n4Example"><div class="row"><small>例句</small><div class="n4ExampleTools"><button type="button" id="n4Translate" aria-controls="n4Chinese" aria-expanded="'+showCn+'">'+(showCn?'隐藏中文':'显示中文')+'</button>'+btn(sound+' 朗读','n4example '+id)+btn('慢速 0.68×','n4slow '+id)+N4Audio.controls(true)+'</div></div><div class="jp" lang="ja">'+jp+'</div><p id="n4Chinese" '+(showCn?'':'hidden')+' lang="zh-CN">'+esc(zh)+'</p></div>'+(addons?.memory(id,w,k,parts.map(x=>x[0]).join(''))||'')+'<div class="n4Actions">'+actions+'</div></div>'
  }
  function bindScene(){
@@ -158,22 +158,22 @@ const N4View=(()=>{
   const i=order.indexOf(id),x=db.v[id]
   const offer=!db.n4Group&&!db.n4Done?.includes(id)
   const canStartReading=!study&&canStudyN4(id)&&vlist().count<db.s.newV
-  const startReading=canStartReading?'<a class="n4StudyStart" href="#four-study/'+id+'">开始背这个词</a>':''
-  const join='<button type="button" id="n4Join">从这个词开始 10 词练习 ›</button>'
+  const startReading=canStartReading?'<a class="n4StudyStart" href="#four-study/'+id+'">背这个词</a>':''
+  const join='<button type="button" id="n4Join">从此词开始一组（10 词）</button>'
   keepList=true
   frame(study?'<strong>今日学习</strong>':'<button id="n4Lookup" class="fcLookup" aria-controls="n4Aside">查词</button>',study?link('返回词库','four'):switches(id,'card'),
    card(id,'data-act="n4card '+id+'"','<span>第 '+(Math.floor(i/step)+1)+' 组　·　'+(i+1)+' / '+four.length+'</span><span>'+tags[bucket(id)]+'</span>',
    study?btn('需加强','weak '+id,'n4Again')+'<button id="n4Single" class="main" data-act="confirm '+id+'">认识，拼写确认</button>':
-    btn('‹ 上一词','n4prev')+btn('仅翻到下一词 ›','n4next')+startReading)+
-    (!study?'<p id="n4WordGuide">翻词不会改变掌握度。开始背词后，拼写通过才计入已学。</p>':'')+
-    '<div class="fcExtras">'+(offer?join:'')+(study?btn('换一个','skip '+id):x?.due?'<small>下次复习 '+esc(x.due)+'</small>':'')+'</div>'+
+    btn('‹ 上一词','n4prev')+btn('下一词 ›','n4next')+startReading)+
+    (!study?'<p id="n4WordGuide">翻词不计进度；拼写通过才算已学。</p>':'')+
+    (offer||study||x?.due?'<div class="fcExtras">'+(offer?join:'')+(study?btn('换一个','skip '+id):x?.due?'<small>下次复习 '+esc(x.due)+'</small>':'')+'</div>':'')+
     fold('搭配与语法',related(id)),id)
   courseWordAid.expose(id)
   if(offer)$('n4Join').onclick=()=>N4Groups.recognize(id)
   if(db.s.auto!==false)playN4Card(id)
  }
  function practice(id,hear,body,study=false){
-  frame('<strong>'+(study?'今日拼写':'词库练习')+'</strong>',study?link('返回本词','four-study/'+id)+link('返回词库','four'):switches(id,hear?'hear':'spell'),'<div class="n4Sheet n4Test">'+body+'</div>',null,hear?'hear':'spell')
+  frame('<strong>'+(study?'今日拼写':'单词练习')+'</strong>',study?link('返回本词','four-study/'+id)+link('返回词库','four'):switches(id,hear?'hear':'spell'),'<div class="n4Sheet n4Test">'+body+'</div>',null,hear?'hear':'spell')
   $('answer')?.setAttribute('aria-label',hear?'听写答案':'拼写答案')
   $('feedback')?.setAttribute('aria-live','polite')
  }

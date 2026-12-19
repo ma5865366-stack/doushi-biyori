@@ -1,7 +1,10 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>N5 基础词汇 · 動詞日和</title><link rel="icon" href="logo.svg"><link rel="stylesheet" href="pass.css?v=13"><link rel="stylesheet" href="n5cards.css?v=57c5c3d17fc8"><link rel="stylesheet" href="daily.css?v=23"><link rel="stylesheet" href="ten.css?v=39"><link rel="stylesheet" href="ui-design-tokens.css?v=6d80d049cb9a"><link rel="stylesheet" href="foundation-cards.css?v=b305a6904905"><link rel="stylesheet" href="./grammar-rate.css?v=f0f058b8fe08"><link rel="stylesheet" href="./word-polish.css?v=6b01501df33b"><link rel="stylesheet" href="./daily-spell-page.css?v=9db4870e05ad"><link rel="stylesheet" href="./focus-ten.css?v=65be8eaf4a9f"><link rel="stylesheet" href="./n5-pitch.css?v=aad518cb2c3b"><script defer src="./reader/cache-retire.js?v=a3db8be2e70a"></script><style>.doorLookup{width:min(90vw,30rem);border:1px solid currentColor;border-radius:16px;padding:20px}.doorLookup .row{justify-content:space-between}.doorLookupWord{font-size:1.25rem}.doorLookupWord strong{font-size:1.65rem}#rows [data-door] span{min-width:0}#rows [data-door] small{display:block}</style><link rel="stylesheet" href="./study-display-polish.css?v=96b6ebec7a18"></head>
+<title>N5 基础词汇 · 動詞日和</title><link rel="icon" href="logo.svg"><link rel="stylesheet" href="pass.css?v=13"><link rel="stylesheet" href="n5cards.css?v=57c5c3d17fc8"><link rel="stylesheet" href="daily.css?v=23"><link rel="stylesheet" href="ten.css?v=39"><link rel="stylesheet" href="ui-design-tokens.css?v=6d80d049cb9a"><link rel="stylesheet" href="foundation-cards.css?v=b305a6904905"><link rel="stylesheet" href="./grammar-rate.css?v=f0f058b8fe08"><link rel="stylesheet" href="./word-polish.css?v=6b01501df33b"><link rel="stylesheet" href="./daily-spell-page.css?v=9db4870e05ad"><link rel="stylesheet" href="./focus-ten.css?v=65be8eaf4a9f"><link rel="stylesheet" href="./n5-pitch.css?v=aad518cb2c3b"><script defer src="./reader/cache-retire.js?v=a3db8be2e70a"></script><style>.doorLookup{width:min(90vw,30rem);border:1px solid currentColor;border-radius:16px;padding:20px}.doorLookup .row{justify-content:space-between}.doorLookupWord{font-size:1.25rem}.doorLookupWord strong{font-size:1.65rem}#rows [data-door] span{min-width:0}#rows [data-door] small{display:block}</style><link rel="stylesheet" href="./study-display-polish.css?v=63c21d85bf01"><style>.foundationN5 .hero .fcQuick>.n5SecondaryTask {background:transparent;border-color:transparent;color:var(--sub);box-shadow:none}
+.foundationN5 .hero .fcQuick>.n5SecondaryTask:focus-visible {outline:2px solid var(--blue);outline-offset:2px}
+.foundationN5 #n5GroupScope[hidden] {display:none!important}
+@media(max-width:480px){.foundationN5 .hero .fcQuick>.n5SecondaryTask {min-height:42px;padding-inline:6px}}</style></head>
 <body class="foundationN5">
 <header><nav aria-label="学习导航"><a href="./"><img src="logo.svg" alt="">動詞日和</a><div class="navTools"><a href="read.html">自由朗读</a><button id="settings" aria-label="学习设置与备份">设置</button></div></nav></header>
 <main>
@@ -12,19 +15,19 @@
   <button id="daily" aria-label="修改每日新词目标"><div id="ring"><span id="number">0</span></div><div><b>每日计划</b><div id="today">目标 29 词 ›</div></div></button>
  </div>
  <div class="fcQuick" role="group" aria-label="学习任务">
-  <button id="focusTen" class="main" aria-describedby="focusTenHint"><b id="focusTenLabel">开始背 10 个词</b><span id="focusTenHint">先看词卡，再拼写确认</span></button>
+  <button id="focusTen" class="main" aria-describedby="focusTenHint"><b id="focusTenLabel">开始背 10 个词</b><span id="focusTenHint">词卡 → 拼写</span></button>
   <button id="reviewDay"><b id="dueCount">查看日程</b></button>
-  <button id="learnGroup" aria-describedby="groupHint"><b id="learnGroupLabel">选组练习</b></button>
-  <button id="openN5Notebook"><b>错题本</b></button>
-  <button id="learnDay"><b id="dayAction">每日练习</b></button>
+  <button id="learnGroup" class="n5SecondaryTask" aria-describedby="groupHint"><b id="learnGroupLabel">选组练习</b></button>
+  <button id="openN5Notebook" class="n5SecondaryTask"><b>错题本</b></button>
+  <button id="learnDay" class="n5SecondaryTask"><b id="dayAction">每日练习</b></button>
  </div>
 </section>
 <section class="workspace"><div class="left">
-<p class="n5Scope" id="n5ShelfScope">词库浏览 · 按 40 词分组</p>
+<p class="n5Scope" id="n5ShelfScope">词库浏览</p>
 <div class="row toolbar"><select id="group" aria-label="选择词库浏览分组，每组 40 词"></select><button id="n5Lookup" class="fcLookup" aria-controls="aside" aria-expanded="false">查词</button><div class="tabs" id="modes" role="group" aria-label="学习方式"><button data-m="0">认读词卡</button><button data-m="1">拼写</button></div></div>
 <section id="groupDialog" class="sheet" aria-labelledby="groupTitle" hidden><p class="n5Scope" id="n5GroupScope"></p><div class="head groupHead"><h2 id="groupTitle">N5 分组学习</h2><div class="row"><button id="changeN5Group" hidden>重选分组</button><button id="closeGroup">返回词库</button></div></div><div id="groupBody"></div><div id="groupTip" role="status"></div></section>
 <section id="stage"></section>
-<p class="wordReadGuide">在词卡下方点「认识，下一词」可记下已认读；底部翻词不改状态。</p><p id="tips" role="status"></p><audio id="player" playsinline></audio><div class="row foot"><button id="prev">‹ 上一词</button><button id="undo" disabled>撤销上次</button><button id="next" aria-label="仅浏览下一词，不记录认读">仅翻词 ›</button></div>
+<p id="tips" role="status"></p><audio id="player" playsinline></audio><div class="row foot"><button id="prev">‹ 上一词</button><button id="undo" disabled>撤销上次</button><button id="next" aria-label="仅浏览下一词，不记录认读" title="不记录认读">仅翻词 ›</button></div>
 </div>
 <aside id="aside" aria-label="N5 词表"><div class="row"><h2>词表 <small id="count"></small></h2><button type="button" class="fcBack" id="n5Back">回到练习 ↑</button></div><input type="search" id="search" placeholder="搜索单词、假名或中文" aria-label="搜索词表"><div class="tabs" id="filters"></div><div id="rows"></div></aside>
 </section>
@@ -33,12 +36,11 @@
  <p>今日　<span id="daySteps"></span></p><p>分组　<span id="groupHint"></span></p></section>
  <div class="fcMore"><a href="bunpo.html#today">今日任务</a><a href="bunpo.html#map">语法地图</a><a href="bunpo.html#four">N4 进阶</a><a href="advanced.html">N3–N2 词库</a></div>
 </div>
-<details id="foot"><summary>计划说明和素材来源</summary><p>上方 17 组只是浏览词库的入口；点击「选组练习」可从 673 词中选择每组词数。词卡之后依次选释义、选日语、拼写、默写、听写和语境填空，答错排到当前轮队尾。整组都通过才加入间隔复习。今日统计首次筛查的词。点右上角「今日新词」调整目标。达到目标后自动进入假名拼写和语境练习，未完成的词隔天转入间隔复习。看到纠错提示后拼对仍保留在「待复习」，下次独立拼对可移出。可用「待复习」单独练习，随时在设置中备份本项目。只在当前浏览器保存。</p>
+<details id="foot"><summary>计划说明和素材来源</summary><p>「开始背 10 个词」：词卡认读 → 例句拼写。「自选分组」可练选义、选词、拼写、默写、听写和语境；答错会在本轮末尾重练，完成后安排复习。</p><p>「每日计划」可调整目标；当天未做完的题进入复习。仅翻词不记录认读；提示后拼对仍保留待复习，独立拼对后可移出。</p><p>进度只保存在当前浏览器，请在设置中备份。</p>
 <p>场景图为本项目绘制；其余图标来自 Google Noto Emoji（经 @svgmoji/noto 提取），<a href="n5-license.txt">Apache 2.0 许可及署名</a>。例句为本项目编写的学习示例。首批词性对照 <a href="https://www.edrdg.org/jmdict/j_jmdict.html">JMdict（EDRDG）</a>，按原例句核对后标注。下方列出 Tofugu / WaniKani 的原始录音（<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>），其他来源见对应链接。单词和词卡例句优先播放 AI 录音；未收录的内容可使用设备日语语音。</p><p><a href="./n5-pitch-sources.txt">音调资料来源与许可</a></p><div id="credits"></div></details></main>
 <dialog id="prefs" aria-labelledby="prefsTitle"><form method="dialog"><div class="row"><h2 id="prefsTitle">学习设置</h2><button>完成</button></div></form>
 <label>例句标注假名<input type="checkbox" id="ruby"></label><label>默认显示例句翻译<input type="checkbox" id="trans"></label><label>拼对后自动下一题<input type="checkbox" id="auto"></label><label>词卡自动读单词<input type="checkbox" id="autoWord"></label><label>读完单词接着读例句<input type="checkbox" id="autoExample"></label><label hidden>单词语速<select id="rate"><option value="1">正常</option><option value="0.8">慢速 0.8×</option><option value="0.65">慢速 0.65×</option></select></label>
-<p>词卡默认先读单词，再读例句。普通朗读跟随页面上方的统一语速，慢速固定为 0.68×。听写只读单词。</p>
-<p>单词和词卡例句优先播放 AI 录音。标有「真人录音」的词卡仍可听原声。只有未收录的句子才需设备日语语音。</p>
+<p>朗读跟随统一语速，例句慢速为 0.68×；听写只读单词。未收录录音时使用设备日语语音。</p>
 <h3>N5 独立进度</h3><p>包含 673 词的筛查状态、错词、每日目标、当前分组、错题本、练习结果、复习日期和当前位置。不含「搭配与语法」里的额外练习。换设备请用<a href="learning-center.html#backup">全部记录备份</a>。</p><div class="row"><button id="export">导出进度</button><button id="import">恢复进度</button></div><input type="file" accept=".json,application/json" id="file" hidden><div id="importResult"><p id="status" role="status"></p><button id="confirm" type="button" aria-describedby="status" hidden>确认替换 N5 进度</button></div></dialog>
 
 <dialog id="dayDialog" aria-labelledby="dayTitle"><div class="row"><h2 id="dayTitle">今日计划</h2><button id="pause">关闭</button></div><div id="task"></div><div id="dayTip" role="status"></div></dialog>
@@ -50,5 +52,5 @@
 <script src="./word-voice-map.js?v=e53bdff77bd5"></script><script src="vocab-example-voice-map.js?v=7169efda0dfc"></script>
 <script src="./grammar-rate.js?v=5d0671a1166d"></script>
 <script src="./pages-voice.js?v=d4e3281d18f0"></script>
-<script src="ten.js?v=6ac22bd350cc"></script><script src="link.js?v=4c162d3e9929"></script><script src="pass.js?v=79ce0aff649b"></script><script src="answer-senses.js?v=20261219r2"></script><script src="n5data.js?v=2969a33d7c6f"></script><script src="n5ex.js?v=17"></script><script src="n5-reading.js?v=03876fb6d0e1"></script><script src="door-lookup.js?v=6dabacb1188a"></script><script src="study-note-ruby-data.js?v=74fdb38507ec"></script><script src="study-note-ruby.js?v=7b48992879b7"></script><script src="word-usage.js?v=6fbb49e68ac8"></script>
-<script src="n5-pitch-data.js?v=ef7903980368"></script><script src="n5-pitch.js?v=64c45d6b2268"></script><script src="n5.js?v=0f74b56bdec8"></script><script src="daydata.js?v=19"></script><script src="schedule.js?v=5b9a75cd74a7"></script><script src="day-change.js?v=241219r1"></script><script src="daily.js?v=679062685846"></script><script src="n5-notebook.js?v=d435c76d4ccb"></script><script src="group-picker.js?v=38"></script><script src="n5-groups.js?v=4c6b7e2626bc"></script></body></html>
+<script src="ten.js?v=6ac22bd350cc"></script><script src="link.js?v=4c162d3e9929"></script><script src="pass.js?v=79ce0aff649b"></script><script src="answer-senses.js?v=20261219r2"></script><script src="n5data.js?v=2969a33d7c6f"></script><script src="n5ex.js?v=17"></script><script src="n5-reading.js?v=03876fb6d0e1"></script><script src="door-lookup.js?v=6dabacb1188a"></script><script src="study-note-ruby-data.js?v=74fdb38507ec"></script><script src="study-note-ruby.js?v=7b48992879b7"></script><script src="word-usage.js?v=7d687158af61"></script>
+<script src="n5-pitch-data.js?v=ef7903980368"></script><script src="n5-pitch.js?v=64c45d6b2268"></script><script src="n5.js?v=0f74b56bdec8"></script><script src="daydata.js?v=19"></script><script src="schedule.js?v=5b9a75cd74a7"></script><script src="day-change.js?v=241219r1"></script><script src="daily.js?v=679062685846"></script><script src="n5-notebook.js?v=d435c76d4ccb"></script><script src="group-picker.js?v=38"></script><script src="n5-groups.js?v=133b2594afcc"></script></body></html>

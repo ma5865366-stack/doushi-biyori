@@ -17,7 +17,7 @@ function marks(w,k,pos=''){
 }
 function memory(w,k){
  const id=key(w,k),t=notes[id],ruby=window.BiyoriStudyNoteRuby;if(!t)return '';
- return '<section class="wu-memory" aria-label="记忆技巧"><h3>记忆技巧</h3><strong>'+(ruby?.notes('n5',id,t[0])??esc(t[0]))+'</strong><p lang="ja">'+(ruby?.phrase('n5',id,t[1])??esc(t[1]))+'</p><p>'+(ruby?.notes('n5',id,t[2])??esc(t[2]))+'</p></section>';
+ return '<section class="wu-memory" aria-label="记忆技巧"><h3>用法</h3><strong>'+(ruby?.notes('n5',id,t[0])??esc(t[0]))+'</strong><p>'+(ruby?.notes('n5',id,t[2])??esc(t[2]))+'</p></section>';
 }
 return {marks,memory};
 })();

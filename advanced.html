@@ -10,7 +10,16 @@
 .advanced .otherDecks{flex-wrap:wrap;gap:0 18px}
 .reportLinks{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
 .advanced .advanceLink{display:inline-flex;align-items:center;justify-content:center;padding:0 .5rem;min-height:44px;color:var(--db-accent);font-weight:600}
-</style><link rel="stylesheet" href="./grammar-rate.css?v=f0f058b8fe08"><link rel="stylesheet" href="./word-polish.css?v=6b01501df33b"><script defer src="./reader/cache-retire.js?v=a3db8be2e70a"></script><link rel="stylesheet" href="./study-display-polish.css?v=96b6ebec7a18"><link rel="stylesheet" href="advanced-study.css?v=c4e3fe71948c"></head>
+</style><link rel="stylesheet" href="./grammar-rate.css?v=f0f058b8fe08"><link rel="stylesheet" href="./word-polish.css?v=6b01501df33b"><script defer src="./reader/cache-retire.js?v=a3db8be2e70a"></script><link rel="stylesheet" href="./study-display-polish.css?v=63c21d85bf01"><link rel="stylesheet" href="advanced-study.css?v=c4e3fe71948c"><style>
+/* Keep the recognition action with the word instead of after reference material. */
+.advanced #stage .sheet>.recognitionActions{border-top:1px solid var(--line);margin-block:0 8px;padding-top:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.advanced #stage .recognitionActions #known{flex:0 1 auto;padding-inline:clamp(14px,2vw,24px)}
+.advanced #stage .recognitionActions #again{flex:0 1 auto;background:transparent;border:none;color:var(--sub);min-height:44px;font-size:.93rem}
+.advanced #stage .recognitionActions #again:hover{color:var(--text)}
+.advanced #tips:empty,.advanced #emptyAnswer:empty,.advanced #feedback:empty{margin:0;min-height:0;padding:0}
+.advanced #foot{margin-top:18px}
+.advanced #foot .otherDecks{display:flex;justify-content:flex-start;gap:6px 16px;margin:5px 0}
+</style></head>
 <body class="advanced">
 <header><nav aria-label="进阶词汇导航">
 <a class="backHome" href="./" aria-label="返回今日学习"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>動詞日和</a>
@@ -65,12 +74,12 @@
 <div class="row pager"><button id="earlier">上一页</button><small id="pageInfo"></small><button id="later">下一页</button></div>
 </aside>
 </section>
+<details id="foot"><summary>学习说明、其他词书与资料来源</summary>
+<p id="levelInfo">各级独立保留练习位置，已学、复习和错题按词条保存。</p>
 <div class="otherDecks"><a href="n5.html">N5 基础</a><a href="bunpo.html#four">N4 进阶</a><a href="bunpo.html#today">今日任务</a><a href="learning-center.html">今日小结</a></div>
-<details id="foot"><summary>学习说明与资料来源</summary>
-<p id="levelInfo">各级分别保留练习位置。已学、复习和错题按原词条保存。</p>
-<p>N3 和 N2 分别练习，均沿用原词表顺序及原词编号。其他词保留在补充词汇中。分级参考 Tomoshi 的 <a href="https://github.com/stephenmk/yomitan-jlpt-vocab">Waller／Yomitan 词汇级别数据</a>（CC BY-SA 4.0），并非官方考纲。可选任意组，每组按认读、选词义、选日语、提示拼写、默写、听写、例句选词练习。答错后在本轮末尾再练，整组通过才加入间隔复习。自选单词练习和错题重练独立保存，不顶掉未完成的分组。</p>
-<p>未核定词留在原位置，不参加判分。例句题仅使用有明确填空位置和中文译文的样句。单词和完整例句优先播放 AI 录音，默认语速在页首统一设置。未收录的内容可使用设备日语语音。没有可用声音的词不计为听写通过。自由拼写支持题面词形、假名及所列同词写法。</p>
-<p>记录仅保存在当前浏览器，换设备前请用「设置」导出进度。<a href="advanced-credits.html">词典：JMdict（EDRDG）／Tomoshi（Y1Z）及例句授权</a> · <a href="n5-license.txt">图标许可</a></p>
+<p>分组答错的词本轮末尾再练，整组通过后加入间隔复习。单练和错题重练不会顶掉未完成的分组。未核定的词不判分；没有可用声音的词不计为听写通过。</p>
+<p>学习记录保存在当前浏览器。换设备前在「设置」导出进度。</p>
+<p><a href="advanced-credits.html">词典与例句许可（JMdict／EDRDG、Tomoshi／Y1Z）</a> · <a href="https://github.com/stephenmk/yomitan-jlpt-vocab">参考分级（非官方考纲，CC BY-SA 4.0）</a> · <a href="./advanced-study-sources.txt">N3／N2 音调资料来源与许可</a> · <a href="n5-license.txt">图标许可</a></p>
 </details>
 </main>
 <dialog id="artViewer" aria-labelledby="artTitle">
@@ -100,5 +109,5 @@
 <script src="study-write.js?v=1d8bb64d738d"></script>
 <script src="learning-catalog.js?v=c8653972199d"></script><script src="learning-evidence.js?v=20261219r2"></script>
 <script src="learning-advanced-schedule.js?v=b05116f48391"></script>
-<script src="reading-ruby.js?v=40a972a9787e"></script><script src="advanced-n2-ruby.js?v=ef1e8937ac3d"></script><script src="day-change.js?v=241219r1"></script><script src="advanced-study-data.js?v=c6670afdb644"></script><script src="advanced-study-ruby-data.js?v=d44985d5809a"></script><script src="advanced-study.js?v=cfbc08fa7be2"></script><script src="study-note-ruby.js?v=7b48992879b7"></script><script src="advanced.js?v=a4d4795c53be"></script>
-<footer class="advanced-study-credits"><a href="./advanced-study-sources.txt">N3／N2 音调资料来源与许可</a></footer></body></html>
+<script src="reading-ruby.js?v=40a972a9787e"></script><script src="advanced-n2-ruby.js?v=ef1e8937ac3d"></script><script src="day-change.js?v=241219r1"></script><script src="advanced-study-data.js?v=c6670afdb644"></script><script src="advanced-study-ruby-data.js?v=d44985d5809a"></script><script src="advanced-study.js?v=5e22e6470b19"></script><script src="study-note-ruby.js?v=7b48992879b7"></script><script src="advanced.js?v=404b484358c7"></script>
+</body></html>
