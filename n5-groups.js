@@ -52,6 +52,7 @@ globalThis.N5Groups=(()=>{
   if(!raw||!sizeOK(raw.size)||!idList(raw.done))throw Error('N5 分组数据无效');
   const s=raw.active;
   if(s){
+   if(s.focus===true&&(s.pick!=null||s.ids?.length>10||!['study','recall','ready'].includes(s.phase)||!idList(s.aided??[])||(s.aided??[]).some(i=>!s.ids?.includes(i))))throw Error('N5 快速分组数据无效');
    if(!idList(s.ids)||!s.ids.length||!idList(s.queue)||!idList(s.missed)||(s.pick==null?s.ids.some(i=>raw.done.includes(i)):
        !GroupPicker.valid(s.pick,raw.size,673,s.ids.length)||s.ids.some(i=>Math.floor(i/raw.size)+1!==s.pick))||
       ![...s.queue,...s.missed].every(i=>s.ids.includes(i))||![...Ten.steps,'ready'].includes(s.phase)||
@@ -72,6 +73,7 @@ globalThis.N5Groups=(()=>{
  try{data=read()}catch{data=blank();loadFailed=true}
  let shown=null,studyIndex=null;
  function taskName(a){
+  if(a?.focus&&a.phase==='recall')return '例句拼写';
   if(!a||!a.queue.length)return Ten.names[a?.phase]||'待完成'
   const p=a.phase,i=a.queue[0]
   return (a.readingProof?.step?'读音补测 · ':'')+(needsCheck(i,p)?
@@ -81,7 +83,9 @@ globalThis.N5Groups=(()=>{
   const a=data.active;
   $('groupHint').textContent=a?(a.pick?'第 '+a.pick+' 组 · ':'')+a.ids.length+' 词 · '+taskName(a):'每组 '+data.size+' 词 · 已通过 '+data.done.length+'/673';
   if(typeof bindRecognition==='function')bindRecognition({canStart,recognize});
-  $('learnGroupLabel').textContent=a?'继续本组':'选组练习';
+  $('learnGroupLabel').textContent='自选分组';
+  $('focusTenLabel').textContent=a?'继续本组（'+a.ids.length+' 词）':'开始背 10 个词';
+  $('focusTenHint').textContent=a?taskName(a):'先看词卡，再拼写确认';
  }
  let writing=false
  // Commit before moving the displayed queue, including the final answer.
@@ -119,15 +123,15 @@ globalThis.N5Groups=(()=>{
   try{data=read();loadFailed=false}catch{loadFailed=true}
   refreshButton()
  }
- async function begin(size,seed){
+ async function begin(size,seed,focus=false){
   if(!sizeOK(size)||data.active||!sameSave())return false;
   const done=new Set(data.done);
   const available=all.filter(i=>!done.has(i)&&i!==seed);
   // Keep the existing shuffled order within each tier; prioritize unseen words.
-  const ids=[...(word(seed)?[seed]:[]),...available.filter(i=>!state(i)),...available.filter(i=>state(i)===2),...available.filter(i=>state(i)===1)].slice(0,size);
+  const ids=(focus?available.filter(i=>!state(i)):[...(word(seed)?[seed]:[]),...available.filter(i=>!state(i)),...available.filter(i=>state(i)===2),...available.filter(i=>state(i)===1)]).slice(0,size);
   if(!ids.length)return false;
   const only=word(seed)&&ids.length===1
-  return await save({...data,size,active:{ids,cursor:word(seed)&&!only?1:0,phase:only?'meaning':'study',queue:only?ids.slice():[],missed:[]}})
+  return await save({...data,size:focus?data.size:size,active:{ids,cursor:word(seed)&&!only?1:0,phase:only?'meaning':'study',queue:only?ids.slice():[],missed:[],...(focus?{focus:true,aided:[]}:{} )}})
  }
  async function beginTest(s,phase){
   const next={...s,phase,queue:Ten.shuffle(s.ids,s.ids[s.cursor])}
@@ -138,17 +142,26 @@ globalThis.N5Groups=(()=>{
   if(!canStart(i))return setup()
   if(await begin(10,i))show()
  }
- function scored(s,ok){
+ async function quickTen(){
+  if(loadFailed||data.active)return setup();
+  if(!all.some(i=>!state(i)&&!data.done.includes(i))){
+   page('没有未开始的新词','<p>已认读的词和到期复习还可以继续练。现有记录没有改动。</p><button class="main" id="focusReview">查看复习</button>');
+   $('focusReview').onclick=review;return;
+  }
+  if(await begin(10,undefined,true))show();
+ }
+ function scored(s,ok,helped=false){
   let next={...s,queue:s.queue.slice(),missed:s.missed.slice()}
   const i=next.queue.shift();
   if(!ok){next.queue.push(i);if(!next.missed.includes(i))next.missed.push(i)}
+  if(next.focus&&helped&&ok&&!next.aided.includes(i))next.aided=[...next.aided,i];
   if(!next.queue.length){
-   next=(!next.readingProof.step&&Ten.advance(next,i))||checkNext(next,i)
+   next=next.focus?{...next,phase:'ready'}:(!next.readingProof.step&&Ten.advance(next,i))||checkNext(next,i)
   }
   return next
  }
  function finalize(tx,a){
-  const records=N5Daily.enrollGroup(tx,a.ids,a.missed)
+  const records=a.focus?N5Daily.enrollFocusGroup(tx,a.ids,a.missed,a.aided??[]):N5Daily.enrollGroup(tx,a.ids,a.missed)
   const group={...data,done:[...new Set([...data.done,...a.ids])],active:null}
   return {group,records,finished:{...a,dailyHeld:records.dailyHeld}}
  }
@@ -166,6 +179,7 @@ globalThis.N5Groups=(()=>{
  function showGroup(open){
   dlg.hidden=!open;
   workspace.classList.toggle('group-active',open);
+  if(!open)delete dlg.dataset.focusPhase;
   for(const el of shelf){
    el.hidden=open;
    el.toggleAttribute('inert',open);
@@ -179,6 +193,7 @@ globalThis.N5Groups=(()=>{
  function page(title,html,retryOnly=false){
   stop();shown=null;studyIndex=null;
   const a=retryOnly?null:data.active;
+  if(a?.focus)dlg.dataset.focusPhase=a.phase;else delete dlg.dataset.focusPhase;
   $('groupTitle').textContent=a?.pick&&a.phase!=='study'?'第 '+a.pick+' 组'+(title==='练习'?'':' · ')+title:title;
   $('groupTip').textContent='';
   body.innerHTML=html;
@@ -248,6 +263,12 @@ globalThis.N5Groups=(()=>{
  function finishScreen(a){
   if($('changeN5Group'))$('changeN5Group').hidden=true
   const held=a.dailyHeld?.length||0
+  if(a.focus){
+   const remaining=all.filter(i=>!state(i)&&!data.done.includes(i)).length;
+   page('这一组背完了','<p>本组 '+a.ids.length+' 词完成拼写确认。'+(a.missed.length?a.missed.length+' 词订正后通过。':'')+(a.ids.length>held?'已安排复习；例句练习留给复习。':'')+'</p>'+(remaining?'<button class="main" id="focusNext">开始下一组 '+Math.min(10,remaining)+' 个词</button>':'')+'<button id="focusDoneReview">查看复习</button>');
+   if(remaining)$('focusNext').onclick=quickTen;
+   $('focusDoneReview').onclick=review;return;
+  }
   page('本组已完成','<p>本组 '+(a.ids.length-held)+' 词已加入间隔复习，'+a.missed.length+' 词订正后通过。</p>'+
    (held?'<p>'+held+' 词仍有每日错题，需在每日词汇订正后排期。</p>':'')+'<p lang="ja">'+a.missed.map(i=>esc(bank[i][0])).join('　')+'</p><button class="main" id="groupReview">查看复习任务</button><button id="groupNextSet">开始下一组</button>');
   $('groupReview').onclick=review;$('groupNextSet').onclick=setup;
@@ -260,7 +281,7 @@ globalThis.N5Groups=(()=>{
   let discardDraft;
   const switchGroup=$('changeN5Group')
   if(switchGroup){
-   switchGroup.hidden=retryOnly||a.phase==='ready'
+   switchGroup.hidden=retryOnly||a.focus===true||a.phase==='ready'
    switchGroup.onclick=async()=>{
     if(!data.active||retryOnly||!sameSave())return
     if(!confirm('重选分组会结束当前未完成的练习，不能恢复这组的答题位置。已通过的组、错题本和复习记录都会保留。确定重选吗？'))return
@@ -279,7 +300,7 @@ globalThis.N5Groups=(()=>{
   }
   if(a.phase==='study'){
    const i=a.ids[a.cursor],[w,k,z]=bank[i];
-   page(a.pick?'第 '+a.pick+' 组词卡':'本组词卡',Ten.track('study')+'<p>'+ (a.cursor+1) +' / '+a.ids.length+'　先认读，不计入通过</p><div class="entry tenCard"><div class="term"><div class="kana" lang="ja">'+esc(k)+'</div><h2 lang="ja">'+esc(w)+'</h2>'+(window.BiyoriWordUsage?.marks(w,k)||'')+'<p>'+esc(z)+'</p><button class="speak" id="groupAudio">'+soundIcon+'听读音</button>'+(bank[i][4]&&PagesVoice.hasWord?.('N5:'+i,bank[i])?'<button type="button" class="legacy-word-voice" id="groupNativeWord">真人录音</button>':'')+'</div>'+art(i)+'</div><p id="groupSentence" class="jp" lang="ja">'+sentenceMarkup(i)+'</p><p id="groupCn" lang="zh-CN" '+(prefs.trans?'':'hidden')+'>'+esc(scenes[i][4])+'</p><div class="row tenCn"><button id="groupTrans" aria-controls="groupCn"></button><button id="tenExample">听例句</button>'+sentenceSpeed()+'</div>'+(window.BiyoriWordUsage?.memory(w,k)||'')+'<div class="row"><button id="groupBack" '+(!a.cursor?'disabled':'')+'>上一词</button><button class="main" id="groupAdvance">'+(a.cursor+1===a.ids.length?'认识，开始选词':'认识，下一词')+'</button></div>');
+   page(a.pick?'第 '+a.pick+' 组词卡':'本组词卡',(a.focus?'<p class="focusStage">本组认读 → 例句拼写</p>':Ten.track('study'))+'<p>'+ (a.cursor+1) +' / '+a.ids.length+'　先认读，不计入通过</p><div class="entry tenCard"><div class="term"><div class="kana" lang="ja">'+esc(k)+'</div><h2 lang="ja">'+esc(w)+'</h2>'+(window.BiyoriWordUsage?.marks(w,k)||'')+'<p>'+esc(z)+'</p><button class="speak" id="groupAudio">'+soundIcon+'听读音</button>'+(bank[i][4]&&PagesVoice.hasWord?.('N5:'+i,bank[i])?'<button type="button" class="legacy-word-voice" id="groupNativeWord">真人录音</button>':'')+'</div>'+art(i)+'</div><p id="groupSentence" class="jp" lang="ja">'+sentenceMarkup(i)+'</p><p id="groupCn" lang="zh-CN" '+(prefs.trans?'':'hidden')+'>'+esc(scenes[i][4])+'</p><div class="row tenCn"><button id="groupTrans" aria-controls="groupCn"></button><button id="tenExample">听例句</button>'+sentenceSpeed()+'</div>'+(window.BiyoriWordUsage?.memory(w,k)||'')+'<div class="row"><button id="groupBack" '+(!a.cursor?'disabled':'')+'>上一词</button><button class="main" id="groupAdvance">'+(a.cursor+1===a.ids.length?(a.focus?'认识，开始拼写':'认识，开始选词'):'认识，下一词')+'</button></div>');
    studyIndex=i;translate(prefs.trans);$('groupTrans').onclick=()=>setExampleTranslation(!prefs.trans)
    bindSound(i,true,$('tenExample'));
    if($('groupNativeWord'))$('groupNativeWord').onclick=e=>play(e.currentTarget,clip(i,false,true),'word');
@@ -287,7 +308,7 @@ globalThis.N5Groups=(()=>{
    async function move(delta){
     if(a!==data.active||!sameSave()||a.cursor+delta<0)return
     const cursor=a.cursor+delta
-    if(cursor===a.ids.length?await beginTest(a,'meaning'):await save({...data,active:{...a,cursor}}))show()
+    if(cursor===a.ids.length?await beginTest(a,a.focus?'recall':'meaning'):await save({...data,active:{...a,cursor}}))show()
    }
    $('groupBack').onclick=()=>move(-1)
    $('groupAdvance').onclick=()=>move(1)
@@ -297,6 +318,7 @@ globalThis.N5Groups=(()=>{
   const reading=!hear&&N5Reading.presentation(phase,bank[i]),supplement=!!a.readingProof?.step
   const scene=phase==='context'?N5Daily.sceneFor(i,'g'):null,task=retryOnly?a.retryTask:scene?.task??(phase==='spelling'?'gspell':phase)
   const showKanaHint=phase==='spelling'&&(!retryOnly||task==='gspell')
+  const focusHead=a.focus?'<p class="focusStage">认读完成 · 例句拼写 · 还剩 '+a.queue.length+' 词</p>':Ten.track(phase,reading?'读音':undefined)
   const practice=!!a.practice
   const caution=practice?'<p>旧记录没有可验证的原题。下面是相近复练，不计分，也不修改旧错题。</p>':''
   // Group/shelf tickets never consume a different daily or group phase.
@@ -309,7 +331,7 @@ globalThis.N5Groups=(()=>{
      presentation:scene?.presentation,supplement,ticket:retryOnly?a.retryTicket:undefined
     }).commit
     if(retryOnly)return {report,exposed}
-    const next=scored(a,ok)
+    const next=scored(a,ok,exposed)
     return next.phase==='ready'?{...finalize(tx,next),report,exposed}:{group:{...data,active:next},report,exposed}
    },!retryOnly)
    if(!grade)return
@@ -333,7 +355,7 @@ globalThis.N5Groups=(()=>{
    },()=>result?.finished?finishScreen(result.finished):show(),b=>play(b,clip(i)),b=>play(b,clip(i,true),'sentence'))
    return
   }
-  page((practice?'相近复练 · ':retryOnly?'错题复练 · ':'')+(retryOnly&&phase==='spelling'&&!showKanaHint?(reading?'拼写读音':'单词拼写'):taskName(a)),caution+Ten.track(phase,reading?'读音':undefined)+(supplement?'<p>保留旧组进度，只补一次无提示读音核对。</p>':'')+(retryOnly?'':'<p>本组 '+a.ids.length+' 词 · 本轮还剩 '+a.queue.length+' 词</p>')+(!hear?'<div class="clue"><h3>'+esc(z)+'</h3>'+(reading?'<p>'+N5Reading.instruction+'</p>':'')+(showKanaHint?Ten.hint(k):'')+'</div>':'<p>听读音写日语，同音词请用假名。</p><button id="groupAudio">播放单词</button>')+'<form id="groupForm"><input id="groupInput" lang="ja" aria-label="本组答案" placeholder="'+(reading?N5Reading.placeholder:'输入假名或日语写法')+'" maxlength="100" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off"><button id="groupCheck" class="main">检查</button></form><button id="groupForget">想不起来</button><div id="groupFeedback" role="status" aria-live="polite"></div>',retryOnly);
+  page((practice?'相近复练 · ':retryOnly?'错题复练 · ':'')+(retryOnly&&phase==='spelling'&&!showKanaHint?(reading?'拼写读音':'单词拼写'):taskName(a)),caution+focusHead+(supplement?'<p>保留旧组进度，只补一次无提示读音核对。</p>':'')+(retryOnly?'':'<p>本组 '+a.ids.length+' 词 · 本轮还剩 '+a.queue.length+' 词</p>')+(!hear?'<div class="clue"><h3>'+esc(z)+'</h3>'+(reading?'<p>'+N5Reading.instruction+'</p>':'')+(showKanaHint?Ten.hint(k):'')+'</div>'+(a.focus?N5Daily.spellingContext(i):''):'<p>听读音写日语，同音词请用假名。</p><button id="groupAudio">播放单词</button>')+'<form id="groupForm"><input id="groupInput" lang="ja" aria-label="本组答案" placeholder="'+(reading?N5Reading.placeholder:'输入假名或日语写法')+'" maxlength="100" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off"><button id="groupCheck" class="main">检查</button></form><button id="groupForget">想不起来</button><div id="groupFeedback" role="status" aria-live="polite"></div>',retryOnly);
   let heard=false;
   if(hear){
    const b=$('groupAudio');
@@ -379,7 +401,7 @@ globalThis.N5Groups=(()=>{
    fb.className=ok?'ok':'wrong';
    const sense=ok&&!hear&&AnswerSenses.resolved(w,k,val)
    const typed=Spelling.kana(val),detail=!ok&&!forgot&&/^[ぁ-ゖ一-龯々ー]+$/.test(typed)?errorHint(typed,/[一-龯々]/.test(typed)?w:Spelling.kana(k)):'';
-   fb.innerHTML=Ten.feedback(ok,ok?(result.exposed?'提示后答对':'通过'):retryOnly?'还没答对，可以再试一次。':'已记入错题本，稍后再考这词。')+detail+'<p lang="ja">'+esc(w)+'（'+esc(sense?sense.reading:k+(alt?(hear?'；另读 '+alt+'，本题按录音判定':' / '+alt):''))+'） · '+esc(sense?sense.meaning:z)+'</p>'+(sense?'<p lang="ja">'+AnswerSenses.jp(sense,prefs.ruby)+'</p><small>'+AnswerSenses.credit(sense)+'</small>':'')+'<div class="row"><button id="groupReplay">听单词</button><button id="groupReplayScene">听完整例句</button>'+sentenceSpeed()+'<button class="main" id="groupAfter">'+(retryOnly?retryLabel(ok):result.finished?'查看结果':next!==phase?'开始'+taskName(data.active):'下一题')+'</button></div>';
+   fb.innerHTML=Ten.feedback(ok,ok?(result.exposed?'提示后答对':'通过'):retryOnly?'还没答对，可以再试一次。':'已记入错题本，稍后再考这词。')+detail+'<p lang="ja">'+esc(w)+'（'+esc(sense?sense.reading:k+(alt?(hear?'；另读 '+alt+'，本题按录音判定':' / '+alt):''))+'） · '+esc(sense?sense.meaning:z)+'</p>'+(sense?'<p lang="ja">'+AnswerSenses.jp(sense,prefs.ruby)+'</p><small>'+AnswerSenses.credit(sense)+'</small>':a.focus?N5Daily.spellingContext(i,true):'')+'<div class="row"><button id="groupReplay">听单词</button><button id="groupReplayScene">听完整例句</button>'+sentenceSpeed()+'<button class="main" id="groupAfter">'+(retryOnly?retryLabel(ok):result.finished?'查看结果':next!==phase?'开始'+taskName(data.active):'下一题')+'</button></div>';
    if(practice)fb.insertAdjacentHTML('afterbegin','<p>相近复练 · 没有计分，旧错题仍保留。</p>')
    $('groupReplay').onclick=e=>play(e.currentTarget,sense?sense.word:clip(i))
    bindSentence($('groupReplayScene'),()=>sense?sense.sentence:clip(i,true))
@@ -396,8 +418,9 @@ globalThis.N5Groups=(()=>{
   $('groupForget').onclick=()=>answer(true);
  }
  $('learnGroup').onclick=setup;
+ $('focusTen').onclick=quickTen;
  $('openN5Notebook').onclick=()=>{stop();globalThis.N5Notebook.open()};
- function close(){shown=null;stop();globalThis.N5Notebook?.leaveRetryLink();showGroup(false);$('learnGroup').focus({preventScroll:true});watchShelfAnswer()}
+ function close(){shown=null;stop();globalThis.N5Notebook?.leaveRetryLink();showGroup(false);$('focusTen').focus({preventScroll:true});watchShelfAnswer()}
  $('closeGroup').onclick=()=>{
   close();
   if(word(id))window.BiyoriResume?.mark('n5-card',{id});

@@ -63,10 +63,10 @@ globalThis.N5Daily=(()=>{
   $('number').textContent=n
   $('today').textContent='目标 '+p.goal+' 词 ›'
   $('daySteps').textContent='新词 '+n+'/'+Math.max(n,goal)+'　拼写 '+s+'　语境 '+q
-  $('dayAction').textContent=!goal?'全部已筛 ›':n<goal?(n?'继续今日学习 ›':'开始今日学习 ›'):finished===n?'今日小结 ›':s<n?(s?'继续拼写 ›':'开始拼写 ›'):q<n?'语境练习 ›':'错题重练 ›'
+  $('dayAction').textContent='每日 · '+(!goal?'全部已筛 ›':n<goal?(n?'继续今日学习 ›':'开始今日学习 ›'):finished===n?'今日小结 ›':s<n?(s?'继续拼写 ›':'开始拼写 ›'):q<n?'语境练习 ›':'错题重练 ›')
   $('dueCount').textContent=due.length?due.length+' 词到期 ›':'查看日程 ›'
   $('reviewDay').classList.toggle('due',!!due.length)
-  if(goal&&lastCount>=0&&lastCount<goal&&n>=goal&&finished<n&&!dlg.open&&!$('prefs').open){
+  if(goal&&lastCount>=0&&lastCount<goal&&n>=goal&&finished<n&&!dlg.open&&!$('prefs').open&&$('groupDialog')?.hidden!==false){
    queueMicrotask(()=>{if(!dlg.open&&$('groupDialog')?.hidden!==false&&day===today()&&lists().fresh.length>=goal)start(false)})
   }
   lastCount=n
@@ -426,6 +426,22 @@ globalThis.N5Daily=(()=>{
   }
   tx.set(key,record);stage(tx,p);return {record,daily:p,dailyHeld};
  }
+ function enrollFocusGroup(tx,ids,missed,aided){
+  const record=readRecord(tx.read(key)),p=fromTx(tx,record);
+  const now=today(),tomorrow=Study.plus(now,1),wrong=new Set(missed),helped=new Set(aided),dailyHeld=[];
+  Study.sync(p,record,now);
+  for(const i of ids){
+   const old=p.cards[i];
+   // Preserve any result that was recorded elsewhere while this group was open.
+   if(old&&(old.due||old.s||old.q)){dailyHeld.push(i);continue}
+   if(!record[i])record[i]={s:wrong.has(i)||helped.has(i)?2:1,date:now};
+   Study.sync(p,record,now);
+   const x=p.cards[i];if(!x)continue;
+   x.s=wrong.has(i)?3:1;x.q=0;x.hint=helped.has(i);
+   x.due=tomorrow;x.gap=1;x.n=0;x.last=now;
+  }
+  tx.set(key,record);stage(tx,p);return {record,daily:p,dailyHeld};
+ }
  function retryFromBook(i,task){
   const a=BiyoriEvidence.n5Task(i,task),r=N5Notebook.snapshot()?.[i]?.[task]
   if(a?.lane!=='day'||r?.correctedAt!==null||a.scene&&!contextFor(i,task))return false
@@ -451,5 +467,5 @@ globalThis.N5Daily=(()=>{
    try{record=readRecord();read();sync()}catch{/* Retain the current view on a damaged store. */}
   }
  })
- return {sync,backup:()=>p,validate:Study.load,reload,fromTx,stage,accept,changeMark,enrollGroup,exposeShelf,retry:retryFromBook,contextFor,sceneFor}
+ return {sync,backup:()=>p,validate:Study.load,reload,fromTx,stage,accept,changeMark,enrollGroup,enrollFocusGroup,spellingContext,exposeShelf,retry:retryFromBook,contextFor,sceneFor}
 })()

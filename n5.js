@@ -573,12 +573,16 @@ $('group').innerHTML='<option value="0">全部 17 组</option>'+Array.from({leng
 $('group').onchange=e=>{g=+e.target.value;filter=0;round=[];$('search').value='';show(first())}
 $('search').oninput=list
 function focusN5Card(){
+ delete document.body.dataset.wordLookup
+ $('n5Lookup').setAttribute('aria-expanded','false')
  const target=(mode?$('answer'):$('audio'))||$('group')
  const top=$('modes').closest('.toolbar')
  top.scrollIntoView({block:'start'})
  target.focus({preventScroll:true})
 }
 $('n5Lookup').onclick=()=>{
+ document.body.dataset.wordLookup='open'
+ $('n5Lookup').setAttribute('aria-expanded','true')
  $('aside').scrollIntoView({block:'start'})
  $('search').focus({preventScroll:true})
 }
@@ -588,7 +592,7 @@ $('modes').onclick=e=>{if(e.target.dataset.m!=null){if(mode===+e.target.dataset.
 $('rows').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.door!==undefined)return previewDoorFromLookup(Number(b.dataset.door),b);
- if(b.dataset.i!==undefined){round=[];show(+b.dataset.i);if(innerWidth<781)focusN5Card()}
+ if(b.dataset.i!==undefined){round=[];show(+b.dataset.i);if(document.body.dataset.wordLookup==='open'||innerWidth<781)focusN5Card()}
 }
 $('undo').onclick=()=>{
  const previous=undo.at(-1);if(!previous)return
