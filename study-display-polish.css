@@ -1,0 +1,16 @@
+/* Shared display-only refinements for the vocabulary lanes. */
+.wu-memory .noteJapanese ruby { ruby-align:center; }
+.wu-memory .noteJapanese rt { color:#c1caff;font-weight:600;font-size:.68em; }
+.wu-memory p { line-height:1.9;overflow-wrap:anywhere; }
+#dayDialog:has(.choices) :is(.choices),
+#groupDialog .tenOpts,
+#n4Board .tenOpts,
+#stage .choices:has([data-choice]) {grid-template-columns:minmax(0,1fr);gap:10px;}
+:is(#dayDialog,#groupDialog,#n4Board,#stage) :is(.choices,.tenOpts)>button {min-width:0;white-space:normal;overflow-wrap:anywhere;}
+@media(orientation:landscape) and (min-width:700px){
+ #dayDialog:has(.choices):not([data-full-spelling]) {width:min(94vw,1040px);max-width:94vw;}
+ #dayDialog:has(.choices) .choices,
+ #groupDialog .tenOpts,
+ #n4Board .tenOpts,
+ #stage .choices:has([data-choice]) {grid-template-columns:repeat(4,minmax(0,1fr));}
+}

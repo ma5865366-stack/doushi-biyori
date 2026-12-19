@@ -202,6 +202,7 @@ globalThis.N5Groups=(()=>{
    a.pick?'学习小组 · 按 '+data.size+' 词分组'+(a.ids.length<data.size?' · 本组 '+a.ids.length+' 词':''):
    '学习小组 · 本组 '+a.ids.length+' 词';
   showGroup(true);
+  if(a?.focus&&['study','recall'].includes(a.phase)){dlg.scrollTop=0;return;}
   const top=dlg.getBoundingClientRect().top,header=document.querySelector('header').getBoundingClientRect().bottom;
   if(opening||top<header)window.scrollBy(0,top-header-8);
  }

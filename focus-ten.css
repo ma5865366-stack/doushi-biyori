@@ -51,3 +51,34 @@
 .foundationN5 #groupDialog[data-focus-phase="recall"] .daySpellContext p[lang=ja] {font-size:clamp(1.22rem,3vw,1.8rem);line-height:1.8}
 .foundationN5 #groupDialog[data-focus-phase="recall"] .daySpellBlank {color:#c2caff;white-space:nowrap}
 .foundationN5 #groupDialog[data-focus-phase="recall"] .daySpellContext strong {color:#b1ebca}
+/* The ten-word study deck fills the screen as soon as recognition starts. */
+.foundationN5:has(#groupDialog[data-focus-phase="study"]:not([hidden])) {overflow:hidden}
+.foundationN5:has(#groupDialog[data-focus-phase="study"]:not([hidden])) :is(header,main>.hero,main>.fcPlan,main>#foot) {visibility:hidden}
+.foundationN5 #groupDialog[data-focus-phase="study"]:not([hidden]) {
+ position:fixed;inset:0;z-index:12;width:100%;height:100dvh;max-width:none;max-height:none;
+ margin:0;border:0;border-radius:0;background:#000;overflow:auto;overscroll-behavior:contain;
+ padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+}
+.foundationN5 #groupDialog[data-focus-phase="study"] > :is(.groupHead,#n5GroupScope,#groupBody,#groupTip){
+ width:min(1480px,100%);margin-inline:auto;
+}
+.foundationN5 #groupDialog[data-focus-phase="study"] .groupHead {border-bottom:1px solid #333748}
+.foundationN5 #groupDialog[data-focus-phase="study"] #groupBody {padding-bottom:95px}
+.foundationN5 #groupDialog[data-focus-phase="study"] .row:has(#groupAdvance) {
+ inset-inline:max(12px,calc((100% - 1480px) / 2));
+ justify-content:space-between; background:#14151d; border-color:#414355;
+}
+.foundationN5 #groupDialog[data-focus-phase="study"] #groupAdvance {margin-left:auto;min-width:min(52%,24rem);min-height:48px}
+@media(max-width:699px){
+ .foundationN5 #groupDialog[data-focus-phase="study"] .tenCard > .art {max-height:clamp(170px,38dvh,340px);}
+}
+@media(orientation:landscape) and (min-width:700px){
+ .foundationN5 #groupDialog[data-focus-phase="study"] .tenCard {padding-block:4px;align-items:center}
+ .foundationN5 #groupDialog[data-focus-phase="study"] .tenCard > .art {
+  flex:0 0 62%;width:62%;max-width:940px;height:clamp(220px,65dvh,640px);
+  max-height:none;aspect-ratio:auto;
+ }
+ .foundationN5 #groupDialog[data-focus-phase="study"] .tenCard > .term h2 {
+  font-size:clamp(35px,6vw,70px);overflow-wrap:anywhere
+ }
+}
