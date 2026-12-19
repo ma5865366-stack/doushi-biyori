@@ -66,3 +66,41 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+N2 speech-phrase notes:
+- どうぞよろしく — Japan Foundation Irodori Starter, separate contours for どうぞ and よろしく.
+  https://www.irodori.jpf.go.jp/assets/data/wordlist_X.pdf#page=10
+- おかけください — separate units in the cited learning table, not alternative counts for one unit.
+  https://www7a.biglobe.ne.jp/nifongo/data/noryoku.html
+- 元気でね — Bunpro display shows the fall in 元気 followed by an utterance-final lift on ね.
+  https://bunpro.jp/vocabs/%E5%85%83%E6%B0%97%E3%81%A7%E3%81%AD
+- ウェートレス and synonymous-spelling しーん (where displayed as a secondary reading): exact Tokyo pitch unavailable in the consulted resources; no figure inferred from a different spelling or from the movie term シーン.
+
+Other N2 matched forms and variants:
+9|ぜひとも [0, 1]: https://github.com/mifunetoshiro/kanjium/blob/9ebca4589565c696e7c39e089e2e928ad65f678c/data/source_files/raw/accents.txt ; https://www7a.biglobe.ne.jp/nifongo/data/noryoku.html
+182|しょうがない [4]: https://japanese.upstory.biz/archives/4926 ; https://en.wiktionary.org/wiki/%E3%81%97%E3%82%87%E3%81%86%E3%81%8C%E3%81%AA%E3%81%84
+282|おきのどくに [0]: https://www7a.biglobe.ne.jp/nifongo/data/noryoku.html ; https://bunpro.jp/ja/vocabs/1142
+305|ダイアモンド [4]: https://github.com/mifunetoshiro/kanjium/blob/9ebca4589565c696e7c39e089e2e928ad65f678c/data/source_files/raw/accents.txt ; https://accent.u-biq.org/ta.html
+376|いってらっしゃい [6]: https://www7a.biglobe.ne.jp/nifongo/data/noryoku.html ; https://en.wiktionary.org/wiki/%E8%A1%8C%E3%81%A3%E3%81%A6%E3%82%89%E3%81%A3%E3%81%97%E3%82%83%E3%81%84
+501|レクリェーション [4]: https://clrd.ninjal.ac.jp/unidic/
+501|レクレーション [3]: https://clrd.ninjal.ac.jp/unidic/
+610|おまたせしました [6]: https://www.irodori.jpf.go.jp/assets/data/wordlist_Z.pdf#page=15
+650|おかげさまで [0]: https://www.irodori.jpf.go.jp/assets/data/wordlist_Y.pdf#page=3 ; https://accent.u-biq.org/o.html
+756|みかづき [0]: https://github.com/mifunetoshiro/kanjium/blob/9ebca4589565c696e7c39e089e2e928ad65f678c/data/source_files/raw/accents.txt ; https://bunpro.jp/vocabs/%E4%B8%89%E6%97%A5%E6%9C%88
+1033|バツ [0, 1]: https://clrd.ninjal.ac.jp/unidic/
+1116|はじめに [0]: https://www.irodori.jpf.go.jp/assets/data/wordlist_X.pdf
+1121|おかけください [6]: https://www7a.biglobe.ne.jp/nifongo/data/noryoku.html
+1442|やむをえない [4]: https://bunpro.jp/ja/vocabs/%E3%82%84%E3%82%80%E3%82%92%E5%BE%97%E3%81%AA%E3%81%84 ; https://www7a.biglobe.ne.jp/nifongo/data/noryoku.html
+1509|ひにく [0, 1]: https://github.com/mifunetoshiro/kanjium/blob/9ebca4589565c696e7c39e089e2e928ad65f678c/data/source_files/raw/accents.txt ; https://clrd.ninjal.ac.jp/unidic/
+1582|おでかけ [0]: https://www.irodori.jpf.go.jp/assets/data/wordlist_ZZ.pdf
+1669|はじめに [0]: https://www.irodori.jpf.go.jp/assets/data/wordlist_X.pdf
+1672|ごめんください [5]: https://www.irodori.jpf.go.jp/assets/data/wordlist_Y.pdf#page=53
+1702|すまない [2]: https://accent.u-biq.org/su.html
+1794|きをつける [4]: https://www.irodori.jpf.go.jp/assets/data/wordlist_ZZ.pdf#page=101
+2296|おじゃまします [5]: https://www.irodori.jpf.go.jp/assets/data/wordlist_Y.pdf#page=53
+2402|いってまいります [7]: https://bunpro.jp/vocabs/%E8%A1%8C%E3%81%A3%E3%81%A6%E3%81%BE%E3%81%84%E3%82%8A%E3%81%BE%E3%81%99 ; https://www7a.biglobe.ne.jp/nifongo/data/noryoku.html
+2416|おねがいします [6]: https://www.irodori.jpf.go.jp/assets/data/wordlist_Z.pdf#page=11
+2430|おさきに [0]: https://www7a.biglobe.ne.jp/nifongo/data/noryoku.html ; https://www.irodori.jpf.go.jp/assets/data/wordlist_X.pdf
+2950|かしこまりました [6]: https://www.irodori.jpf.go.jp/assets/data/wordlist_Z.pdf#page=10 ; https://www.irodori.jpf.go.jp/assets/data/wordlist_ZZ.pdf#page=96
+3083|おんなのひと [6]: https://accent.u-biq.org/o.html
+3369|そういえば [4]: https://www.irodori.jpf.go.jp/assets/data/wordlist_ZZ.pdf

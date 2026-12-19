@@ -14,3 +14,21 @@
  #n4Board .tenOpts,
  #stage .choices:has([data-choice]) {grid-template-columns:repeat(4,minmax(0,1fr));}
 }
+
+/* Only make the canvas black. Preserve artwork and all content/control colors. */
+html:has(>body:is(.foundationN5,.advanced,:has(#n4Board))),
+body:is(.foundationN5,.advanced,:has(#n4Board)),
+body.foundationN5 :is(#stage .fcStudy,#groupDialog[data-focus-phase],#dayDialog:has(.choices)),
+body:has(#n4Board) :is(#n4Board,#n4Board .n4Sheet),
+body.advanced :is(#stage,#stage .sheet:has(.entry)) {
+ background-color:#000;
+ background-image:none;
+}
+html:has(>body:is(.foundationN5,.advanced,:has(#n4Board))),
+body:is(.foundationN5,.advanced,:has(#n4Board)) { min-height:100%; }
+body.foundationN5 #groupDialog[data-focus-phase="study"] .row:has(#groupAdvance),
+body.foundationN5 #dayDialog:has(.choices)::backdrop {
+ background-color:#000;
+ background-image:none;
+ backdrop-filter:none;
+}

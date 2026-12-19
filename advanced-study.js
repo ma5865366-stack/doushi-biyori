@@ -15,9 +15,9 @@ window.BiyoriAdvancedStudy=(()=>{
  }
  function pitch(w){
   if(!enabled(w))return '';
-  const [,readings,,compound]=data[w.id], [main,...alts]=readings;
-  return '<div class="advStudyAccent"><span class="advStudyAccentLabel">'+(compound?'例词音调':'东京式音调')+'</span>'+
-   (compound?'<span class="advStudyAccentChip"><ruby>'+esc(compound[0])+'<rt>'+esc(compound[1])+'</rt></ruby></span>'+row([compound[1],compound[2],compound[3]],false):row(main,false))+
+  const [,readings,,compound,prosody]=data[w.id], [main,...alts]=readings;
+  return '<div class="advStudyAccent"><span class="advStudyAccentLabel">'+(compound?'例词音调':prosody?'短语读法':'东京式音调')+'</span>'+
+   (prosody?'<span class="advStudyAccentChip" lang="ja">'+esc(prosody[0])+'</span>':compound?'<span class="advStudyAccentChip"><ruby>'+esc(compound[0])+'<rt>'+esc(compound[1])+'</rt></ruby></span>'+row([compound[1],compound[2],compound[3]],false):row(main,false))+
    (alts.length?'<div class="advStudyAccentExtra" aria-label="其他读音的音调">'+alts.map(r=>row(r,true)).join('')+'</div>':'')+'</div>';
  }
  function note(w){
