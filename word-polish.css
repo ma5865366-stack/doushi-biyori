@@ -49,10 +49,47 @@ body:is(.foundationN5,.advanced,:has(#n4Board)) [data-grammar-rate] {
 body:is(.foundationN5,.advanced,:has(#n4Board)) [data-grammar-rate] :is(label,small) {color:#b9bac5}
 body.advanced #learnGroup :is(#groupAction,#groupHint),
 body.foundationN5 #learnGroup :is(#learnGroupLabel,#groupHint) {color:#111527}
-body.foundationN5 .fcStudy .actions,
+body.foundationN5 #stage .fcStudy+.actions,
 body.advanced:not(.inExercise) .sheet>.actions:has(#known):not(:has(#skip)),
 #n4Board .n4Actions:has(.n4StudyStart,#n4Single) {
   position:sticky; bottom:0; z-index:2; background:#000;
   padding-block:8px max(8px,env(safe-area-inset-bottom));
   border-block-start:1px solid #383841;
 }
+/* The first screen must expose the four book links and current card action. */
+@media(max-width:640px) {
+  .desk > .deskVocabEntry {display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+  .desk > .deskVocabEntry .deskLevels {width:100%;min-width:0;margin:0}
+}
+body.foundationN5 #stage .fcStudy+.actions,
+body.advanced:not(.inExercise):not(.viewList) .sheet>.actions:has(#known):not(:has(#skip)),
+#n4Board .n4Actions:has(.n4StudyStart,#n4Single) {
+  position:fixed;
+  z-index:4;
+  inset-inline:max(12px,calc((100% - 900px)/2));
+  bottom:max(8px,env(safe-area-inset-bottom));
+  margin:0;
+  width:auto;
+  padding:8px;
+  border:1px solid #383841;
+  border-radius:15px;
+  box-shadow:0 -4px 24px #000c;
+}
+body.foundationN5:has(.fcStudy) main,
+body.advanced:not(.inExercise):has(#known) main,
+body:has(#n4Board .n4Actions:is(:has(.n4StudyStart),:has(#n4Single))) main {
+  padding-bottom:max(110px,calc(90px + env(safe-area-inset-bottom)));
+}
+.foundationN5 .wu-marks {display:flex;gap:7px;flex-wrap:wrap;margin:5px 0 9px}
+.foundationN5 .wu-chip {padding:3px 8px;border-radius:7px;border:1px solid currentColor;font-size:.85rem;font-weight:650}
+.foundationN5 .wu-vi {color:#a4e2b7}
+.foundationN5 .wu-vt {color:#b6c7ff}
+.foundationN5 .wu-note {color:#ffc387}
+.foundationN5 .wu-memory {
+  background:#000;color:#e7e7ef;margin:12px 0 8px;padding:14px 16px;
+  border:1px solid #403845;border-inline-start:3px solid #d6b8f4;border-radius:11px;
+}
+.foundationN5 .wu-memory h3 {font-size:1rem;margin:0 0 6px;color:#d6b8f4}
+.foundationN5 .wu-memory strong {color:#ffc387;font-size:.92rem}
+.foundationN5 .wu-memory p {margin:6px 0 0;line-height:1.65}
+.foundationN5 .wu-memory p[lang=ja] {color:#a4e2b7;font-size:1.13rem}
