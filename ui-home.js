@@ -84,13 +84,14 @@ const BiyoriHome = (() => {
         <div class="deskGreeting">${greetingHTML(context)}</div>
         ${document.getElementById('deskLandscape').innerHTML}
       </div>
-      <details class="deskSubjects"><summary><strong>找专项</strong><span>分级词汇 · 语法 · 朗读与拼写</span></summary>
-      <div class="deskRoutes">
-        <section class="deskLine" aria-label="按级别学词汇">
-          <h2>词汇</h2><div class="deskLevels">
+      <section class="deskLine deskVocabEntry" aria-label="按级别学词汇">
+          <h2>开始背词</h2><p>选词书，进认读词卡。</p><div class="deskLevels">
             ${['n5','n4','n3','n2'].map(id => anchor(id, id.toUpperCase())).join('')}
           </div>
         </section>
+      <details class="deskSubjects"><summary><strong>找专项</strong><span>分级词汇 · 语法 · 朗读与拼写</span></summary>
+      <div class="deskRoutes">
+        
         <section class="deskLine" aria-label="语法学习">
           <h2>语法</h2><div class="deskLevels deskGrammar">
             ${anchor('grammar', 'N5 / N4')}${anchor('grammar3', 'N3')}${anchor('grammar2', 'N2')}${anchor('groups', '分组')}

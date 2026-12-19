@@ -1008,7 +1008,7 @@ function syncBrowseScope(items){
   const at=items.indexOf(id);
   $('browseScope').hidden=!filtered||mode!=='card'||view!=='browse';
   $('browseSummary').textContent=!items.length?'没有匹配，保留当前词卡':at<0?'匹配 '+items.length+' 词，未切换词卡':'筛选结果　'+(at+1)+' / '+items.length;
-  if($('known')&&view==='browse')$('known').textContent=items.some(i=>i!==id)?'已认读，下一词':'标记已认读';
+  if($('known')&&view==='browse')$('known').textContent=items.some(i=>i!==id)?'记为已认读，下一词':'标记已认读';
 }
 function clearRefinements(){
   // Clearing visible filters is read-only. Save the browsing preference
@@ -1400,7 +1400,7 @@ document.addEventListener('pointerdown',e=>{
 $('prefs').addEventListener('close',markVisibleReadings);
 $('artViewer').addEventListener('close',markVisibleReadings);
 function study(head,w,r){
-  stage.innerHTML='<div class="sheet">'+head+card(w)+(ready(w)?actions(btn('again',r?'再看一次':'放进错题本','againBtn'),btn('known',r?'认识，下一词':'已认读，下一词','main')):'')+'</div>';
+  stage.innerHTML='<div class="sheet">'+head+card(w)+(ready(w)?actions(btn('again',r?'再看一次':'放进错题本','againBtn'),btn('known',r?'认识，下一词':'记为已认读，下一词','main')):'')+'</div>';
   // A scrolled example can show the complete reading even when the
   // vocabulary header is off-screen. Distinguish the marked target from
   // unrelated words and partial ruby for an inflected form.

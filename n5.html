@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>N5 基础词汇 · 動詞日和</title><link rel="icon" href="logo.svg"><link rel="stylesheet" href="pass.css?v=13"><link rel="stylesheet" href="n5cards.css?v=57c5c3d17fc8"><link rel="stylesheet" href="daily.css?v=23"><link rel="stylesheet" href="ten.css?v=39"><link rel="stylesheet" href="ui-design-tokens.css?v=6d80d049cb9a"><link rel="stylesheet" href="foundation-cards.css?v=b305a6904905"><link rel="stylesheet" href="./grammar-rate.css?v=f0f058b8fe08"><script defer src="./reader/cache-retire.js?v=a3db8be2e70a"></script><style>.doorLookup{width:min(90vw,30rem);border:1px solid currentColor;border-radius:16px;padding:20px}.doorLookup .row{justify-content:space-between}.doorLookupWord{font-size:1.25rem}.doorLookupWord strong{font-size:1.65rem}#rows [data-door] span{min-width:0}#rows [data-door] small{display:block}</style></head>
+<title>N5 基础词汇 · 動詞日和</title><link rel="icon" href="logo.svg"><link rel="stylesheet" href="pass.css?v=13"><link rel="stylesheet" href="n5cards.css?v=57c5c3d17fc8"><link rel="stylesheet" href="daily.css?v=23"><link rel="stylesheet" href="ten.css?v=39"><link rel="stylesheet" href="ui-design-tokens.css?v=6d80d049cb9a"><link rel="stylesheet" href="foundation-cards.css?v=b305a6904905"><link rel="stylesheet" href="./grammar-rate.css?v=f0f058b8fe08"><link rel="stylesheet" href="./word-polish.css?v=d6d07c1df015"><script defer src="./reader/cache-retire.js?v=a3db8be2e70a"></script><style>.doorLookup{width:min(90vw,30rem);border:1px solid currentColor;border-radius:16px;padding:20px}.doorLookup .row{justify-content:space-between}.doorLookupWord{font-size:1.25rem}.doorLookupWord strong{font-size:1.65rem}#rows [data-door] span{min-width:0}#rows [data-door] small{display:block}</style></head>
 <body class="foundationN5">
 <header><nav aria-label="学习导航"><a href="./"><img src="logo.svg" alt="">動詞日和</a><div class="navTools"><a href="read.html">自由朗读</a><button id="settings" aria-label="学习设置与备份">设置</button></div></nav></header>
 <main>
@@ -20,10 +20,10 @@
 </section>
 <section class="workspace"><div class="left">
 <p class="n5Scope" id="n5ShelfScope">词库浏览 · 按 40 词分组</p>
-<div class="row toolbar"><select id="group" aria-label="选择词库浏览分组，每组 40 词"></select><button id="n5Lookup" class="fcLookup" aria-controls="aside">查词</button><div class="tabs" id="modes" role="group" aria-label="学习方式"><button data-m="0">词卡</button><button data-m="1">拼写</button></div></div>
+<div class="row toolbar"><select id="group" aria-label="选择词库浏览分组，每组 40 词"></select><button id="n5Lookup" class="fcLookup" aria-controls="aside">查词</button><div class="tabs" id="modes" role="group" aria-label="学习方式"><button data-m="0">认读词卡</button><button data-m="1">拼写</button></div></div>
 <section id="groupDialog" class="sheet" aria-labelledby="groupTitle" hidden><p class="n5Scope" id="n5GroupScope"></p><div class="head groupHead"><h2 id="groupTitle">N5 分组学习</h2><div class="row"><button id="changeN5Group" hidden>重选分组</button><button id="closeGroup">返回词库</button></div></div><div id="groupBody"></div><div id="groupTip" role="status"></div></section>
 <section id="stage"></section>
-<p id="tips" role="status"></p><audio id="player" playsinline></audio><div class="row foot"><button id="prev">‹ 上一词</button><button id="undo" disabled>撤销上次</button><button id="next">下一词 ›</button></div>
+<p class="wordReadGuide">在词卡下方点「认识，下一词」可记下已认读；底部翻词不改状态。</p><p id="tips" role="status"></p><audio id="player" playsinline></audio><div class="row foot"><button id="prev">‹ 上一词</button><button id="undo" disabled>撤销上次</button><button id="next" aria-label="仅浏览下一词，不记录认读">仅翻词 ›</button></div>
 </div>
 <aside id="aside" aria-label="N5 词表"><div class="row"><h2>词表 <small id="count"></small></h2><button type="button" class="fcBack" id="n5Back">回到练习 ↑</button></div><input type="search" id="search" placeholder="搜索单词、假名或中文" aria-label="搜索词表"><div class="tabs" id="filters"></div><div id="rows"></div></aside>
 </section>

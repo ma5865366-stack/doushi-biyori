@@ -156,12 +156,15 @@ const N4View=(()=>{
   if(!id){mount();id=pool()[0]||order[0]}
   const i=order.indexOf(id),x=db.v[id]
   const offer=!db.n4Group&&!db.n4Done?.includes(id)
+  const canStartReading=!study&&canStudyN4(id)&&vlist().count<db.s.newV
+  const startReading=canStartReading?'<a class="n4StudyStart" href="#four-study/'+id+'">开始背这个词</a>':''
   const join='<button type="button" id="n4Join">从这个词开始 10 词练习 ›</button>'
   keepList=true
   frame(study?'<strong>今日学习</strong>':'<button id="n4Lookup" class="fcLookup" aria-controls="n4Aside">查词</button>',study?link('返回词库','four'):switches(id,'card'),
    card(id,'data-act="n4card '+id+'"','<span>第 '+(Math.floor(i/step)+1)+' 组　·　'+(i+1)+' / '+four.length+'</span><span>'+tags[bucket(id)]+'</span>',
    study?btn('需加强','weak '+id,'n4Again')+'<button id="n4Single" class="main" data-act="confirm '+id+'">认识，拼写确认</button>':
-    btn('‹ 上一词','n4prev')+btn('下一词 ›','n4next','main'))+
+    btn('‹ 上一词','n4prev')+btn('仅翻到下一词 ›','n4next')+startReading)+
+    (!study?'<p id="n4WordGuide">翻词不会改变掌握度。开始背词后，拼写通过才计入已学。</p>':'')+
     '<div class="fcExtras">'+(offer?join:'')+(study?btn('换一个','skip '+id):x?.due?'<small>下次复习 '+esc(x.due)+'</small>':'')+'</div>'+
     fold('搭配与语法',related(id)),id)
   courseWordAid.expose(id)
