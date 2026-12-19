@@ -1,0 +1,50 @@
+/* N5 daily spelling is a dedicated full-viewport screen, not a floating card. */
+#dayDialog[data-full-spelling][open] {
+  position:fixed; inset:0; margin:0; border:0; border-radius:0; box-shadow:none;
+  width:100%; max-width:none; height:100vh; min-height:0; max-height:none;
+  height:100dvh; background:#000; color:#f3f3f8; color-scheme:dark; overflow:auto;
+  overscroll-behavior:contain;
+  padding:max(12px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
+}
+#dayDialog[data-full-spelling]::backdrop {background:#000;backdrop-filter:none;-webkit-backdrop-filter:none}
+#dayDialog[data-full-spelling] > .row,
+#dayDialog[data-full-spelling] :is(#task,#dayTip) {width:min(1040px,100%);margin-inline:auto}
+#dayDialog[data-full-spelling] > .row {min-height:56px;border-bottom:1px solid #343441}
+#dayDialog[data-full-spelling] #dayTitle {font-size:clamp(1.15rem,3vw,1.6rem)}
+#dayDialog[data-full-spelling] #pause {min-height:44px;color:#ccd5ff;background:#141420;padding-inline:16px}
+#dayDialog[data-full-spelling] #task {margin-block:18px}
+#dayDialog[data-full-spelling] .meter {height:9px;background:#27283a;margin-block:9px 22px}
+#dayDialog[data-full-spelling] .meter i {background:#b7bfff}
+#dayDialog[data-full-spelling] small {color:#b8bbcd}
+#dayDialog[data-full-spelling] .daySpellBody {max-width:800px;margin:clamp(18px,4dvh,52px) auto 12px}
+#dayDialog[data-full-spelling] .clue {gap:8px;flex-wrap:wrap;align-items:center;min-height:46px}
+#dayDialog[data-full-spelling] .clue h3 {font-size:clamp(1.4rem,3.6vw,2.4rem);overflow-wrap:anywhere;color:#f4f4f9}
+#dayDialog[data-full-spelling] :is(.clue .mini,#giveUp) {color:#c6ceff;background:#171827;padding:8px 14px;min-height:44px}
+#dayDialog[data-full-spelling] .daySpellContext {margin:18px 0 14px;border-block:1px solid #373748;padding:14px 0}
+#dayDialog[data-full-spelling] .daySpellCaption {font-weight:650;font-size:.9rem;color:#b9c3fa;display:block}
+#dayDialog[data-full-spelling] .daySpellContext p[lang=ja] {
+  font-family:"Hiragino Sans","Yu Gothic","Noto Sans CJK JP",sans-serif;
+  font-size:clamp(1.26rem,3.4vw,2.05rem);line-height:1.8;color:#eef0fa; overflow-wrap:anywhere;margin:7px 0 3px;
+}
+#dayDialog[data-full-spelling] .daySpellBlank {color:#c2caff;white-space:nowrap}
+#dayDialog[data-full-spelling] .daySpellContext strong {color:#b1ebca}
+#dayDialog[data-full-spelling] .daySpellGloss {font-size:clamp(.98rem,2.2vw,1.16rem);color:#b8bbcd}
+#dayDialog[data-full-spelling] #dayForm {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin:12px 0}
+#dayDialog[data-full-spelling] #dayInput {
+  width:100%;min-width:0;min-height:54px;padding:12px 14px;font-size:clamp(1.08rem,2.6vw,1.4rem);
+  color:#f6f6fb;background:#12131c;border:1px solid #5a5b72;border-radius:12px;scroll-margin-bottom:30px;
+}
+#dayDialog[data-full-spelling] #dayInput:focus-visible {outline:2px solid #c1caff}
+#dayDialog[data-full-spelling] #dayForm button {min-width:72px;min-height:52px;padding-inline:17px}
+#dayDialog[data-full-spelling] #result {max-width:800px;margin-inline:auto}
+#dayDialog[data-full-spelling] #result .explain {background:#12131b;color:#eceef8}
+@media(max-width:480px) {
+  #dayDialog[data-full-spelling] {padding-inline:max(16px,env(safe-area-inset-left))}
+  #dayDialog[data-full-spelling] .daySpellBody {margin-top:17px}
+}
+@media(max-height:540px) {
+  #dayDialog[data-full-spelling] #task {margin-top:10px}
+  #dayDialog[data-full-spelling] .daySpellBody {margin-top:8px}
+  #dayDialog[data-full-spelling] .meter {margin-bottom:10px}
+  #dayDialog[data-full-spelling] .daySpellContext {margin-block:9px;padding-block:6px}
+}

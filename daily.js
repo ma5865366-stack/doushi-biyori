@@ -40,7 +40,8 @@ globalThis.N5Daily=(()=>{
   clearTimeout(auto);clearTimeout(live);stop();cur=null
   $('dayTip').textContent=volatile?'退出前请记得导出进度。':''
  }
- function page(title,html,pause=false){
+ function page(title,html,pause=false,fullSpelling=false){
+  dlg.toggleAttribute('data-full-spelling',fullSpelling)
   clear()
   delete body.dataset.n5Task;delete body.dataset.n5Calendar
   $('dayTitle').textContent=title;$('pause').textContent=pause?'暂停':'关闭'
@@ -205,6 +206,18 @@ globalThis.N5Daily=(()=>{
   const [l,r]=cur.scene.parts,[w,k]=bank[i]
   return '<div class="situation" lang="ja">'+l+(blank?'<span class="blank">　？　</span>':'<b>'+(prefs.ruby&&/[一-龥々]/.test(w)?'<ruby>'+w+'<rt>'+k+'</rt></ruby>':w)+'</b>')+r+'</div>'
  }
+ function spellingContext(i,show=false){
+  const parts=scenes[i]?.slice(2),[w,k,zh,alt]=bank[i];
+  if(!parts||!parts[2]||!parts[0]&&!parts[1])return '';
+  // The same spelling grader accepts some alternate readings. Do not pair
+  // an alternate with a canonical sentence that may express a different sense.
+  if(alt&&alt!==k||N5Reading.presentation('spelling',bank[i]))return '';
+  const plain=s=>s.replace(/<rt>.*?<\/rt>|<[^>]+>/g,'');
+  const frame=plain(parts[0]+parts[1]);
+  if(!show&&[w,k].some(a=>a.length>1&&frame.includes(a)))return '';
+  const slot=show?'<strong>'+w+'</strong>':'<span class="daySpellBlank" aria-label="这里填目标词">＿＿＿</span>';
+  return '<div class="daySpellContext"><span class="daySpellCaption">'+(show?'完整例句':'把单词填进例句')+'</span><p lang="ja">'+parts[0]+slot+parts[1]+'</p><p class="daySpellGloss">'+parts[2]+'</p></div>';
+ }
  function question(target=null){
   if(!target&&batch.some(i=>!p.cards[i]))return dlg.close()
   const now=today(),preview=Study.load(p),item=target?{i:target.i,k:target.k,retry:true,target}:Study.next(preview,batch,now)
@@ -234,9 +247,9 @@ globalThis.N5Daily=(()=>{
   const caution=item.legacy?'<p>旧记录没有可验证的原题，本题是相近复练。完成后可继续日程，但不会标记旧题已订正。</p>':''
   const info=caution+'<div class="row"><small>'+instruction+'</small><small>'+(retry?'待订正 '+left:(total-left+1)+' / '+total)+'</small></div><div class="meter"><i style="width:'+100*(total-left)/total+'%"></i></div>'
   cur=item
-  const content=spell?'<div class="row clue"><h3>'+z+'</h3>'+audio(i)+'</div><form id="dayForm"><input id="dayInput" lang="ja" placeholder="'+(reading?N5Reading.placeholder:'输入假名或日语写法')+'" aria-label="今日拼写" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off"><button class="main">检查</button></form><button class="mini" id="giveUp">想不起来</button>':
+  const content=spell?'<div class="daySpellBody"><div class="row clue"><h3>'+z+'</h3>'+audio(i)+'</div>'+spellingContext(i)+'<form id="dayForm"><input id="dayInput" lang="ja" placeholder="'+(reading?N5Reading.placeholder:'输入假名或日语写法')+'" aria-label="今日拼写" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off"><button class="main">检查</button></form><button class="mini" id="giveUp">想不起来 · 看答案</button></div>':
     sentence(i,true)+'<p class="gloss">'+item.zh+'</p><div class="choices">'+options(i,chooseReading,item.scene).map(j=>'<button lang="ja" data-choice="'+j+'">'+(chooseReading?view.label(bank[j]):bank[j][0])+'</button>').join('')+'</div>'
-  page(title,info+content+'<div id="result" aria-live="polite"></div>',true)
+  page(title,info+content+'<div id="result" aria-live="polite"></div>',true,spell)
   cur=item
   noteN5Test('n5-day')
   const token=target?'n5-retry':'n5-day',meta=target?{id:i,phase:k==='s'?'spelling':'context',sub:item.task}:{id:i,review}
@@ -363,7 +376,7 @@ globalThis.N5Daily=(()=>{
   if(item.target&&ok)window.BiyoriResume?.clear(item.token,item.meta)
   else if(!next&&!item.target)window.BiyoriResume?.clear('n5-day')
   const label=item.target?(ok?'返回错题本':'再试这道题'):!next?'查看小结':next.retry&&!retry?'重练错题':k!==next.k&&!next.retry?'开始语境练习':'下一题'
-  $('result').innerHTML=(ok&&item.legacy?Spelling.badge('相近复练完成 · 已继续排期'):lead)+'<div class="explain">'+full+'</div>'+(el?'':sentence(i,false)+'<div class="row"><small>'+cur.zh+'</small>'+audio(i,true)+'</div>')+'<p class="when">'+outcome+'</p><button class="main wide" id="nextTask">'+label+'</button>'
+  $('result').innerHTML=(ok&&item.legacy?Spelling.badge('相近复练完成 · 已继续排期'):lead)+'<div class="explain">'+full+'</div>'+(el?(sense?'':spellingContext(i,true)):sentence(i,false)+'<div class="row"><small>'+cur.zh+'</small>'+audio(i,true)+'</div>')+'<p class="when">'+outcome+'</p><button class="main wide" id="nextTask">'+label+'</button>'
   if(sense){
    stop()
    const head=$('listenDay');head.innerHTML=soundIcon+' '+(sense.native?'真人读音':'合成读音');head.onclick=()=>play(head,sense.word)
