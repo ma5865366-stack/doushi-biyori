@@ -6,36 +6,38 @@ function stop(){
  const a=$('audio');a.onended=a.onerror=null;a.n4Sentence=false;a.pause();a.hidden=true;$('soundbar').hidden=true
 }
 $('stop').onclick=stop
-function playWrittenSense(sense,sentence=false,slow=false){
+function playWrittenSense(sense,sentence=false,slow=false,after){
  stop();const a=$('audio'),bar=$('soundbar'),msg=$('status'),n=playNum
  a.src=sentence?sense.sentence:sense.word;a.hidden=false;bar.hidden=false
  msg.textContent=sentence||!sense.native?'合成语音':'词库录音'
  a.defaultPlaybackRate=a.playbackRate=slow ? .68 : N4Audio.rate(sentence);a.preservesPitch=true
+ a.onended=()=>{if(n===playNum)after?.()}
  a.onerror=()=>{if(n===playNum)msg.textContent='音频暂未载入，请重试。'}
  a.play().catch(()=>{if(n===playNum&&!a.error)msg.textContent='点播放重试。'})
 }
-function playN4Card(id){return speak(wordBank[id][1],id,false,db.s.auto!==false)}
+function playN4Card(id,chain=db.s.auto!==false){return speak(wordBank[id][1],id,false,chain,false,undefined,false,true)}
 function sayLocally(text,rate,after,grammar=false,headword,wordIdentity,voiceOptions={}){
  const n=playNum,host=$('status'); host.textContent='';$('soundbar').hidden=false
  return PagesVoice.play(text,{...voiceOptions,rate,host,grammar,headword,wordIdentity,onEnd(){
    if(n!==playNum)return
    $('soundbar').hidden=true;after?.()
- },onError(error){if(n===playNum){host.textContent=error;$('soundbar').hidden=!error}}})
+ },onError(error,reason){if(n===playNum){host.textContent=error;$('soundbar').hidden=!error;voiceOptions.onError?.(error,reason)}}})
 }
 // Index vocabulary audio by the full printed sentence, not the headword or its kana.
-function playN4Example(id,slow=false,after){
+function playN4Example(id,slow=false,after,options={}){
  stop()
- const [ja,,,parts]=N4Scenes[+id.slice(1)]
+ const i=+id.slice(1),[ja,,,parts]=N4Scenes[i]
  const rate=slow ? .68 : N4Audio.rate(true)
  const fallbackText=parts.map(([w,k])=>k||w).join('')
  // Missing index is an outage, not an invitation to download a local voice.
- if(!PagesVoice.hasExample?.(ja)&&PagesVoice.exampleIndexReady?.()!==false)return sayLocally(fallbackText,rate,after)
- return sayLocally(ja,rate,after,false,undefined,undefined,{vocabExample:true,fallbackText})
+ const study=PagesVoice.hasStudyExample?.(i,ja,'N4')?{studyLevel:'N4',studyProsody:i}:{};
+ if(!study.studyLevel&&!PagesVoice.hasExample?.(ja)&&PagesVoice.exampleIndexReady?.()!==false)return sayLocally(fallbackText,rate,after,false,undefined,undefined,options)
+ return sayLocally(ja,rate,after,false,undefined,undefined,{...options,...study,vocabExample:true,fallbackText})
 }
 function playGrammarClip(text,rate=.9){
  stop();sayLocally(text,rate,undefined,true);return true
 }
-function speak(text,id,usage=false,sequence=false,skipGrammar=false,after,preferNative=false){
+function speak(text,id,usage=false,sequence=false,skipGrammar=false,after,preferNative=false,studyProsody=false){
  if(usage&&id?.startsWith('b'))return playN4Example(id,false,after)
  if(!id&&!skipGrammar&&playGrammarClip(text))return
  stop();let n=playNum,a=$('audio'),msg=$('status');$('soundbar').hidden=false
@@ -43,11 +45,12 @@ function speak(text,id,usage=false,sequence=false,skipGrammar=false,after,prefer
  const play=(src,name)=>{msg.textContent=name;a.src=src;a.hidden=false;a.defaultPlaybackRate=a.playbackRate=window.BiyoriGrammarRate?.rate()??.9;a.preservesPitch=true;a.onerror=()=>msg.textContent='音频加载失败';a.play().catch(()=>{if(n===playNum)msg.textContent='点播放继续'})}
  if(id?.startsWith('b')){
   const headword='N4:'+id.slice(1),wordIdentity=four[+id.slice(1)].slice(0,2)
-  if(!preferNative&&PagesVoice.hasWord?.(headword,wordIdentity)){
+  const study=studyProsody&&PagesVoice.hasStudyWord?.(headword,wordIdentity)?{studyLevel:'N4',studyProsody:+id.slice(1)}:{};
+  if(!preferNative&&(study.studyLevel||PagesVoice.hasWord?.(headword,wordIdentity))){
    return sayLocally(text,N4Audio.rate(),()=>{
     if(n===playNum)after?.()
     if(sequence&&n===playNum&&db.s.auto!==false)speak(N4Scenes[+id.slice(1)][0],id,true,true)
-   },false,headword,wordIdentity)
+   },false,headword,wordIdentity,study)
   }
   const [src,name]=N4Audio.file(id)
   if(!src){
@@ -778,7 +781,7 @@ function spell(id,kind,resume=false){
    id[0]==='a'&&window.N5Reading?.copyable(clue,w,k,bank[+id.slice(1)][3]))
  q={word:id,kind,ans:k,raw:clue,readingOnly};const content=box(hear?'听写':readingOnly?'拼写读音':'拼写',
    `<h2>${hear?'听读音，写出假名或日语写法':esc(clue)}</h2>`+(hear?btn('重听','sound '+id):'')+
-   (readingOnly?'<p id="wordReadingHelp">'+esc(Ten.readingInstruction)+'</p>':'')+input())+
+   (readingOnly?'<p id="wordReadingHelp">'+esc(Ten.readingInstruction)+'</p>':'')+(!hear&&id[0]==='b'?N4Groups.context(id):'')+input())+
    '<div id="feedback" aria-live="polite"></div>'
  if(id.startsWith('b')){
   if(kind==='new')setN4StudyRoute(id,true)
@@ -857,9 +860,14 @@ function scoreV(val){
   $('resultExampleAudio').onclick=()=>playWrittenSense(sense,true)
   $('resultSlowAudio').onclick=()=>playWrittenSense(sense,true,true)
  }else if(isN4)$('feedback').insertAdjacentHTML('beforeend',row(btn('听完整例句','n4example '+id)+btn('慢速 0.68×','n4slow '+id)))
- if(isN4&&ok&&dailyWord(q.kind)){
-  const at=playNum
-  Spelling.proceed($('feedback').querySelector('[data-act="next"]'),()=>playNum===at)
+ if(isN4&&!hear&&val.trim()){
+  const question=q,host=$('feedback');
+  if(!sense)host.insertAdjacentHTML('beforeend',N4Groups.context(id,true));
+  const nextButton=ok&&dailyWord(q.kind)?host.querySelector('[data-act="next"]'):null;
+  const after=nextButton?()=>{const at=playNum;Spelling.proceed(nextButton,()=>q===question&&at===playNum&&host.isConnected)}:undefined;
+  if(sense)playWrittenSense(sense,true,false,after);else playN4Example(id,false,after);
+ }else if(isN4&&ok&&dailyWord(q.kind)){
+  const at=playNum;Spelling.proceed($('feedback').querySelector('[data-act="next"]'),()=>playNum===at)
  }
 }
 // The shared N5 word card is not an N4 daily word. Open the actual
@@ -1197,12 +1205,13 @@ function route(){
  else if(tab==='today')todayPage()
  else if(tab==='wrong')mistakes()
  else if(tab==='plan')plan()
- else if(tab==='four')fourPage()
+ else if(tab==='four')N4View.landing()
+ else if(tab==='four-library')fourPage()
  else if(tab==='n5-errors')mistakes(false,true)
  else if(tab==='n5-retry'||tab==='n5-due')linkedN5(tab,id,i)
  else if(tab==='four-due'){
   const ids=vlist().due
-  if(!ids.length)fourPage()
+  if(!ids.length)app.innerHTML='<h1>N4 到期听写</h1><p role=status>今天没有到期的词。</p>'+row(link('返回背词入口','four')+link('查看词库','four-library'))
   else if(ids.every(i=>db.n4Group?.ids.includes(i)))N4Groups.show()
   else if(!stats().remain)todayPage()
   else nextV('due')
@@ -1249,7 +1258,7 @@ app.onclick=async ev=>{
    ?sayLocally(text,rate,undefined,false,undefined,undefined,{vocabExample:true,fallbackText})
    :sayLocally(fallbackText,rate)
  }
- case 'n4card':return playN4Card(id)
+ case 'n4card':return playN4Card(id,false)
  case 'n4native':return speak(wordBank[id][1],id,false,false,false,undefined,true)
  case 'n5native':return speak(wordBank[id][1],id,false,false,false,undefined,true)
  case 'n4example':return speak(N4Scenes[+id.slice(1)][0],id,true)

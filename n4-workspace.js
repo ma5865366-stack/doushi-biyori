@@ -3,6 +3,16 @@ const N4View=(()=>{
  let current,mode='all',scope=0,keepList=false,test=null,browseSearch=''
  const sound='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"><path d="M3 9H7L13 4V20L7 15H3Z" fill="currentColor"/><path d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/></svg>'
  const states={all:'全部',fresh:'未学',known:'已学',miss:'易错'},step=40
+ const shelfKey='biyori.n4.shelfView.v1';
+ const readShelf=()=>{try{return JSON.parse(sessionStorage.getItem(shelfKey))||{}}catch{return {}}};
+ function writeShelf(){
+  if(!$('search')||test)return;
+  const old=readShelf();try{sessionStorage.setItem(shelfKey,JSON.stringify({...old,mode,scope,q:$('search').value.slice(0,160),offset:$('results').scrollTop}))}catch{}
+ }
+ function saveCardFolds(){
+  if(!/^#word\/b\d+$/.test(location.hash)||!$('n4Stage'))return;
+  try{window.history.replaceState({...window.history.state,n4Open:[...$('n4Stage').querySelectorAll('details')].map((el,i)=>el.open?i:-1).filter(i=>i>=0)},'')}catch{}
+ }
  const active=id=>db.n4Group?.ids.includes(id)
  function pool(){
   const term=kana($('search')?.value||'')
@@ -53,7 +63,7 @@ const N4View=(()=>{
    '<p>已学 '+(four.length-fresh.length)+'　未学 '+fresh.length+'　易错 '+weak+'</p>'+
    '<p>分组　'+(db.n4Group?N4Groups.groupPhaseName(db.n4Group)+' · ':'')+'已通过 '+(db.n4Done?.length||0)+' / '+four.length+'</p>'+
    '<div class="n4AudioBar"><button id="n4AutoAudio" type="button" aria-pressed="'+(db.s.auto!==false)+'">自动朗读 · '+(db.s.auto!==false?'开':'关')+'</button><a href="credits.html#n4">读音来源</a></div>'
-  $('n4AutoAudio').onclick=()=>{if(!save({...db,s:{...db.s,auto:db.s.auto===false}}))return;update();if(db.s.auto){$('n4Stage').querySelector('.n4Speak')?.click()}else stop()}
+  $('n4AutoAudio').onclick=()=>{if(!save({...db,s:{...db.s,auto:db.s.auto===false}}))return;update();if(db.s.auto){const cue=$('n4Stage').querySelector('.n4Speak');if(cue?.dataset.studyWordId)playN4Card(cue.dataset.studyWordId);else cue?.click()}else stop()}
   const toggle=$('n4SetupToggle')
   if(toggle)toggle.onclick=()=>{const el=$('n4Setup');el.hidden=!el.hidden;toggle.setAttribute('aria-expanded',String(!el.hidden));if(!el.hidden)el.scrollIntoView?.({block:'nearest'})}
  }
@@ -65,8 +75,8 @@ const N4View=(()=>{
  function mount(){
   if($('n4Board'))return
   $('audio').addEventListener('error',hideFailedControl)
-  app.innerHTML='<div id="n4Board" class="n4Board"><div id="n4Metrics"></div><div id="n4Setup" hidden></div><div class="n4Workspace"><div id="n4Left"><div class="row n4Toolbar"><span id="n4Title"></span><div id="n4Modes"></div></div><div id="n4Stage"></div></div>'+
-   '<aside id="n4Aside" aria-label="N4 词表"><div class="row"><h2>词表 <small id="n4ListCount"></small></h2><button type="button" id="n4Back" class="fcBack">回到练习 ↑</button></div><input id="search" type="search" placeholder="搜索单词、假名或中文" aria-label="搜索词表"><div id="n4Filters" class="n4Tabs">'+Object.entries(states).map(([f,title])=>btn(title,'filter '+f)).join('')+'</div>'+
+  app.innerHTML='<div id="n4Board" class="n4Board"><div id="n4Metrics"></div><section id="n4Entry" class="focusEntry" aria-labelledby="n4EntryTitle" hidden></section><div id="n4Setup" hidden></div><div class="n4Workspace"><div id="n4Left"><div class="row n4Toolbar"><span id="n4Title"></span><div id="n4Modes"></div></div><div id="n4Stage"></div></div>'+
+   '<aside id="n4Aside" aria-label="N4 词表"><div class="row"><h2>词表 <small id="n4ListCount"></small></h2><button type="button" id="n4Back" class="fcBack">回到练习 ↑</button><a class="btn" href="#four">返回背词入口</a></div><input id="search" type="search" placeholder="搜索单词、假名或中文" aria-label="搜索词表"><div id="n4Filters" class="n4Tabs">'+Object.entries(states).map(([f,title])=>btn(title,'filter '+f)).join('')+'</div>'+
    '<div class="row n4Scope"><select id="n4Scope" aria-label="词表分组"><option value="0">全部 '+four.length+' 词</option>'+ Array.from({length:Math.ceil(four.length/step)},(_,i)=>'<option value="'+(i+1)+'">第 '+(i+1)+' 组</option>').join('')+'</select>'+btn('重新打乱','shuffle')+'</div><div id="results" aria-label="词表搜索结果"></div></aside></div>'+
    '<div class="fcPlan"><div class="fcOverview" id="n4Overview"></div><div class="fcMore"><a href="#today">今日任务</a><a href="#map">语法地图</a><a href="n5.html">N5 基础</a><a href="advanced.html">N3–N2 词库</a></div></div></div>'
   $('n4Back').onclick=()=>{
@@ -74,14 +84,21 @@ const N4View=(()=>{
    const target=$('answer')||$('n4Left').querySelector('.n4Speak,#n4Modes a,#n4Modes button')
    target?.focus({preventScroll:true})
   }
-  $('search').oninput=()=>listings(true)
+  const cached=readShelf();
+  scope=Number.isInteger(cached.scope)&&cached.scope>=0&&cached.scope<=Math.ceil(four.length/step)?cached.scope:0;
+  mode=Object.hasOwn(states,cached.mode)?cached.mode:'all';
+  browseSearch=typeof cached.q==='string'?cached.q.slice(0,160):'';$('search').value=browseSearch;
+  $('search').oninput=()=>{listings(true);writeShelf()};
+  $('results').addEventListener('scroll',()=>{if(location.hash==='#four-library')writeShelf()},{passive:true});
+  if(!window.__biyoriN4CardPagehide){window.__biyoriN4CardPagehide=true;addEventListener('pagehide',saveCardFolds)}
+  $('n4Stage').addEventListener('toggle',e=>{if(e.target.matches('details'))saveCardFolds()},true);
   $('results').addEventListener('click',e=>{
    if(e.target.closest('a[href^="#word/"]')&&window.matchMedia('(max-width: 780px)').matches)
     $('n4Left').scrollIntoView({block:'start'})
   })
   $('n4Scope').value=scope
   $('n4Scope').onchange=e=>{
-   scope=+e.target.value;listings(true)
+   scope=+e.target.value;listings(true);writeShelf()
    // The form is rendered before the user chooses a shelf. Follow the current
    // 40-word shelf, not the one that happened to exist during initial render.
    if(!db.n4Group&&+$('groupSize')?.value===step&&$('groupPick')){
@@ -92,6 +109,7 @@ const N4View=(()=>{
  }
  function frame(title,modes,content,id,testing=null){
   mount();current=id
+  $('n4Board').classList.remove('focusLanding','focusTest','focusGroup','focusShelf');$('n4Entry').hidden=true
   const search=$('search')
   if(testing!==test){
    if(!test)browseSearch=search.value
@@ -107,7 +125,7 @@ const N4View=(()=>{
   }
   $('n4Stage').innerHTML=content
   const setup=$('n4Setup');setup.hidden=true;setup.innerHTML=N4Groups.panel();N4Groups.bind()
-  update();listings();N4Audio.bind();bindScene()
+  update();listings();N4Audio.bind();bindScene();arrange()
  }
  const tab=(label,on)=>'<span class="'+(on?'active':'')+'" '+(on?'aria-current="step"':'')+'>'+label+'</span>'
  function switches(id,selected){
@@ -141,7 +159,7 @@ const N4View=(()=>{
   const ai=window.PagesVoice?.hasWord?.('N4:'+id.slice(1),four[+id.slice(1)]),native=N4Audio.file(id);
   const addons=window.N4StudyAddons;
   const jp=parts.map(([surface,reading,marked])=>{const x=reading?ruby(surface,reading):esc(surface);return marked?'<strong class="blue">'+x+'</strong>':x}).join('')
-  return '<div class="n4Sheet">'+(head?'<div class="n4Head">'+head+'</div>':'')+'<div class="n4Entry"><div class="n4Term">'+(addons?addons.reading(k):'<div lang="ja" class="n4Kana">'+esc(k)+'</div>')+'<h2 lang="ja" class="'+(w.length>4?'long':'')+'">'+esc(w)+'</h2>'+(addons?.reading(k,true)||'')+(addons?.pitch(id,w,k)||'')+alt+'<p>'+esc(N4Groups.clue(id))+'</p><button '+soundAttrs+' class="n4Speak">'+sound+' '+(ai?'听单词':native[1])+'</button>'+(ai&&native[0]?btn('真人录音','n4native '+id,'legacy-word-voice'):'')+N4Audio.controls()+'</div>'+art(id)+'</div>'+artCaption(id)+
+  return '<div class="n4Sheet">'+(head?'<div class="n4Head">'+head+'</div>':'')+'<div class="n4Entry"><div class="n4Term">'+(addons?addons.reading(k):'<div lang="ja" class="n4Kana">'+esc(k)+'</div>')+'<h2 lang="ja" class="'+(w.length>4?'long':'')+'">'+esc(w)+'</h2>'+(addons?.reading(k,true)||'')+(addons?.pitch(id,w,k)||'')+alt+'<p>'+esc(N4Groups.clue(id))+'</p><button '+soundAttrs+' data-study-word-id="'+esc(id)+'" class="n4Speak">'+sound+' '+(ai?'听单词':native[1])+'</button>'+(ai&&native[0]?btn('真人录音','n4native '+id,'legacy-word-voice'):'')+N4Audio.controls()+'</div>'+art(id)+'</div>'+artCaption(id)+
    '<div class="n4Example"><div class="row"><small>例句</small><div class="n4ExampleTools"><button type="button" id="n4Translate" aria-controls="n4Chinese" aria-expanded="'+showCn+'">'+(showCn?'隐藏中文':'显示中文')+'</button>'+btn(sound+' 朗读','n4example '+id)+btn('慢速 0.68×','n4slow '+id)+N4Audio.controls(true)+'</div></div><div class="jp" lang="ja">'+jp+'</div><p id="n4Chinese" '+(showCn?'':'hidden')+' lang="zh-CN">'+esc(zh)+'</p></div>'+(addons?.memory(id,w,k,parts.map(x=>x[0]).join(''))||'')+'<div class="n4Actions">'+actions+'</div></div>'
  }
  function bindScene(){
@@ -152,6 +170,35 @@ const N4View=(()=>{
    try{localStorage.setItem('biyori-n4-show-cn',showCn?'1':'0')}catch{}
   }
  }
+ function arrange(){
+  const card=$('n4Stage').querySelector('.n4Sheet:has(>.n4Entry)'),entry=card?.querySelector('.n4Entry');
+  const term=entry?.querySelector('.n4Term'),art=entry?.querySelector('.n4Art'),heading=term?.querySelector('h2');
+  if(!art||!heading)return;
+  const create=className=>Object.assign(document.createElement('div'),{className});
+  const media=create('focusMedia'),picture=create('focusPicture'),context=create('focusContext'),meta=create('focusWordControls');
+  while(heading.nextSibling)meta.append(heading.nextSibling);
+  term.append(meta);picture.append(art);
+  const caption=card.querySelector('.fcCaption');if(caption)picture.append(caption);
+  for(const child of card.querySelectorAll(':scope > .n4Example,:scope > .wu-memory'))context.append(child);
+  media.append(picture,context);entry.append(media);card.classList.add('focusCard');
+ }
+ function landing(){
+  mount();
+  const board=$('n4Board'),entry=$('n4Entry');
+  board.classList.remove('focusTest','focusGroup','focusShelf');board.classList.add('focusLanding');
+  $('n4Stage').replaceChildren();$('n4Setup').hidden=true;entry.hidden=false;
+  entry.innerHTML='<h1 id="n4EntryTitle">N4 词汇</h1><p>背一组词，或到词库查找单词。</p><div class="focusEntryActions">'+
+   (db.n4Group?link('继续本组','four-group','btn main'):'<button type="button" id="n4Quick" class="main">开始背词</button>')+
+   link('查看词库','four-library','btn')+'</div><div id="n4QuickSetup" hidden></div><details class="focusSecondary"><summary>复习和错题</summary><div class="focusEntryActions">'+
+   link('到期听写','four-due')+link('错题本','four-errors')+'</div></details>';
+  if($('n4Quick'))$('n4Quick').onclick=()=>{
+   const setup=$('n4QuickSetup');setup.hidden=false;
+   setup.innerHTML='<label for="n4QuickSize">这组背几个词？</label><select id="n4QuickSize">'+[5,10,15,20].map(n=>'<option '+(n===10?'selected':'')+'>'+n+'</option>').join('')+'</select><button type="button" id="n4QuickStart" class="main">开始本组</button><p id="n4QuickStatus" role="status"></p>';
+   $('n4QuickSize').focus();
+   $('n4QuickStart').onclick=()=>{if(!N4Groups.quick(+$('n4QuickSize').value))$('n4QuickStatus').textContent='没有可开始的新词组，可到词库或复习练习。'};
+  };
+  update();window.scrollTo(0,0);
+ }
  function browse(id,study=false){
   if(id)window.BiyoriResume?.mark('n4-card',{id,phase:study?'new':'card'})
   if(!id){mount();id=pool()[0]||order[0]}
@@ -161,7 +208,7 @@ const N4View=(()=>{
   const startReading=canStartReading?'<a class="n4StudyStart" href="#four-study/'+id+'">背这个词</a>':''
   const join='<button type="button" id="n4Join">从此词开始一组（10 词）</button>'
   keepList=true
-  frame(study?'<strong>今日学习</strong>':'<button id="n4Lookup" class="fcLookup" aria-controls="n4Aside">查词</button>',study?link('返回词库','four'):switches(id,'card'),
+  frame(study?'<strong>今日学习</strong>':'<button id="n4Lookup" class="fcLookup" aria-controls="n4Aside">查词</button>',study?link('返回词库','four-library'):switches(id,'card'),
    card(id,'data-act="n4card '+id+'"','<span>第 '+(Math.floor(i/step)+1)+' 组　·　'+(i+1)+' / '+four.length+'</span><span>'+tags[bucket(id)]+'</span>',
    study?btn('需加强','weak '+id,'n4Again')+'<button id="n4Single" class="main" data-act="confirm '+id+'">认识，拼写确认</button>':
     btn('‹ 上一词','n4prev')+btn('下一词 ›','n4next')+startReading)+
@@ -170,10 +217,17 @@ const N4View=(()=>{
     fold('搭配与语法',related(id)),id)
   courseWordAid.expose(id)
   if(offer)$('n4Join').onclick=()=>N4Groups.recognize(id)
-  if(db.s.auto!==false)playN4Card(id)
+  const isShelf=location.hash==='#four-library';
+  $('n4Board').classList.toggle('focusShelf',isShelf);
+  if(isShelf){$('results').scrollTop=Number(readShelf().offset)||0;$('n4Aside').scrollIntoView({block:'start'});}
+  else if(Array.isArray(window.history.state?.n4Open)){
+    [...$('n4Stage').querySelectorAll('details')].forEach((el,i)=>el.open=window.history.state.n4Open.includes(i));
+  }
+  if(!isShelf&&db.s.auto!==false)playN4Card(id)
  }
  function practice(id,hear,body,study=false){
-  frame('<strong>'+(study?'今日拼写':'单词练习')+'</strong>',study?link('返回本词','four-study/'+id)+link('返回词库','four'):switches(id,hear?'hear':'spell'),'<div class="n4Sheet n4Test">'+body+'</div>',null,hear?'hear':'spell')
+  frame('<strong>'+(study?'今日拼写':'单词练习')+'</strong>',study?link('返回本词','four-study/'+id)+link('返回词库','four-library'):switches(id,hear?'hear':'spell'),'<div class="n4Sheet n4Test">'+body+'</div>',null,hear?'hear':'spell')
+  $('n4Board').classList.toggle('focusTest',!hear)
   $('answer')?.setAttribute('aria-label',hear?'听写答案':'拼写答案')
   $('feedback')?.setAttribute('aria-live','polite')
  }
@@ -181,8 +235,14 @@ const N4View=(()=>{
   const expected=g.queue[0],label=expected&&N4Groups.needsReading(expected)&&
    ({spelling:'提示读音',recall:'默写读音'}[g.phase])
   const inside=Ten.choice(g.phase)?cardHtml:cardHtml.replace('class="n4Sheet">','class="n4Sheet">'+Ten.track(g.phase,label)).replace('class="n4Sheet n4Test">','class="n4Sheet n4Test">'+Ten.track(g.phase,label))
-  frame(retryOnly?'<strong>错题复测</strong>':'<strong>分组学习 · '+g.ids.length+' 词</strong>',retryOnly?'<button id="n4RetryBack">返回错题本</button>':'<button type="button" id="changeN4Group">重选分组</button>'+link('返回词库','four'),inside,id,g.phase==='study'?null:['spelling','recall'].includes(g.phase)?'spell':'hear')
-  $('n4Left').scrollIntoView?.({block:'start'})
+  frame(retryOnly?'<strong>错题复测</strong>':'<strong>分组学习 · '+g.ids.length+' 词</strong>',retryOnly?'<button id="n4RetryBack">返回错题本</button>':'<button type="button" id="changeN4Group">重选分组</button>'+(g.focus?link('暂停','four'):link('返回词库','four-library')),inside,id,g.phase==='study'?null:['spelling','recall'].includes(g.phase)?'spell':'hear')
+  $('n4Board').classList.toggle('focusGroup',g.phase==='study')
+  $('n4Board').classList.toggle('focusTest',['spelling','recall'].includes(g.phase))
+  if(g.phase==='study'){
+   const head=$('n4Stage').querySelector('.n4Head');
+   if(head){const controls=document.createElement('span');controls.className='focusHeadNav';controls.append(...$('n4Modes').childNodes);head.append(controls)}
+   window.scrollTo(0,0)
+  }else $('n4Left').scrollIntoView?.({block:'start'})
  }
  function change(delta){
   const ids=pool();if(!ids.length)return
@@ -190,6 +250,6 @@ const N4View=(()=>{
   if(location.hash==='#word/'+id)return browse(id)
   location.hash='word/'+id
  }
- function filter(f){mode=f;listings(true)}
- return {update,listings,browse,practice,group,change,filter,card,sound}
+ function filter(f){mode=f;listings(true);writeShelf()}
+ return {update,listings,landing,browse,practice,group,change,filter,card,sound}
 })()

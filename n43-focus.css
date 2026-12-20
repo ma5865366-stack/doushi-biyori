@@ -1,0 +1,125 @@
+/* N5-style reading frame, for N4 and focus-book lanes only. */
+.focusEntry[hidden],#focusBookQuickSetup[hidden],#n4QuickSetup[hidden] {display:none!important}
+#n4Board.focusLanding > :is(#n4Metrics,#n4Setup,.n4Workspace),
+.advanced.focusBook.focusLanding :is(#workspace,#plan,#daily,#showPlan) {display:none!important}
+#n4Board.focusLanding,.advanced.focusBook.focusLanding main {padding-top:1.25rem}
+.focusEntry {
+  max-width:min(100%,760px);margin:0 auto 1rem;padding:clamp(18px,4vw,34px);
+  border:1px solid var(--line,#333);border-radius:23px;
+}
+.focusEntry :is(h1,h2) {margin:0 0 .5rem;font-size:clamp(1.75rem,4vw,2.45rem)}
+.focusEntry p {margin:0 0 .8rem}
+.focusEntryActions,.focusEntry [id$=QuickSetup] {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.focusEntry :is(.focusEntryActions,[id$=QuickSetup]) :is(.btn,button,select) {
+  display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:7px 14px;
+}
+.focusEntry [id$=QuickSetup] {padding-top:1rem}
+.focusEntry [role=status] {flex-basis:100%;margin:0}
+.focusEntry [role=status]:empty {display:none}
+.focusSecondary {margin-top:1.08rem}
+.focusSecondary summary {cursor:pointer;display:list-item;min-height:44px;padding-block:.62rem}
+#n4Board .focusCard>.n4Entry,.advanced.focusBook #stage .focusCard>.entry {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-height:0;
+  width:min(100%,1020px);margin-inline:auto;padding:6px clamp(12px,2vw,24px) 8px;
+}
+#n4Board .focusCard .n4Entry .n4Term,.advanced.focusBook #stage .focusCard .entry .term {
+  display:block;min-width:0;text-align:center;margin:0;padding:0;
+}
+#n4Board .focusCard .n4Entry .n4Term h2,.advanced.focusBook #stage .focusCard .entry .term h2[lang] {
+  font-size:clamp(1.95rem,4vw,3.2rem);line-height:1.1;margin:2px 0 4px;overflow-wrap:anywhere;
+}
+#n4Board .focusCard .n4Entry .n4Term .n4Kana,.advanced.focusBook #stage .focusCard .entry .term .kana {font-size:1.08rem;line-height:1.25}
+#n4Board .focusCard .n4Entry .focusWordControls,.advanced.focusBook #stage .focusCard .focusWordControls {
+  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 9px;
+}
+#n4Board .focusCard .focusWordControls > *,.advanced.focusBook #stage .focusCard .focusWordControls > * {
+  margin:0;font-size:.94rem;line-height:1.35;
+}
+#n4Board .focusCard .focusWordControls button,.advanced.focusBook #stage .focusCard .focusWordControls button {min-height:44px}
+:is(#n4Board,.advanced.focusBook) .focusMedia {display:grid;align-items:center;gap:8px}
+:is(#n4Board,.advanced.focusBook) :is(.focusPicture,.focusContext) {min-width:0}
+:is(#n4Board,.advanced.focusBook) .focusPicture {text-align:center}
+#n4Board .focusCard .n4Entry .n4Art,.advanced.focusBook #stage .focusCard .entry .advArt {
+  width:min(100%,290px,34svh);max-width:100%;height:auto;max-height:none;
+  margin-inline:auto;aspect-ratio:1!important;background:#000;
+}
+#n4Board .focusCard .n4Art img,.advanced.focusBook #stage .focusCard .entry .advArt img {
+  width:100%;height:100%;object-fit:contain!important;filter:none;opacity:1;mask-image:none;
+}
+:is(#n4Board,.advanced.focusBook) .focusContext :is(.example,.n4Example) {border:0;margin:0;padding:0;min-width:0}
+:is(#n4Board,.advanced.focusBook) .focusContext :is(.example,.n4Example) .jp {
+  font-size:clamp(1.05rem,2vw,1.45rem);line-height:1.65;overflow-wrap:anywhere;margin:0;
+}
+:is(#n4Board,.advanced.focusBook) .focusContext .wu-memory {margin:5px 0 0;padding:0;min-width:0}
+:is(#n4Board,.advanced.focusBook) .focusContext .wu-title {margin:0 0 4px;font-size:.9rem}
+:is(#n4Board,.advanced.focusBook) .focusContext .wu-row {padding:.2rem .5rem}
+:is(#n4Board,.advanced.focusBook) .focusContext .wu-row dd {font-size:.87rem;line-height:1.43}
+#n4Board .focusCard .focusContext ruby,.advanced.focusBook #stage .focusCard .focusContext ruby {font-size:inherit;line-height:inherit}
+#n4Board .focusCard .focusContext ruby rt,.advanced.focusBook #stage .focusCard .focusContext ruby rt {font-size:.59em;line-height:1.05}
+#n4Board .focusCard>.n4Actions,#n4Board .focusCard>.n4Actions:has(.n4StudyStart,#n4Single),
+.advanced.focusBook #stage .focusCard>.recognitionActions,
+.advanced.focusBook:not(.inExercise):not(.viewList) #stage .focusCard>.recognitionActions:has(#known):not(:has(#skip)) {
+  position:static;inset:auto;z-index:auto;margin:8px 0 0;padding:0 12px 10px;
+  background:transparent;box-shadow:none;flex-wrap:wrap;
+}
+#n4Board .focusCard>.n4Actions :is(a,button),.advanced.focusBook #stage .focusCard>.recognitionActions button {min-height:44px}
+#n4Board:is(.focusTest,.focusGroup) .n4Workspace {display:block;max-width:1040px;margin-inline:auto}
+#n4Board:is(.focusGroup,.focusTest) :is(#n4Aside,#n4Metrics),#n4Board.focusGroup :is(.tenTrack,.n4Toolbar) {display:none}
+#n4Board:is(.focusGroup,.focusTest) .n4Toolbar {margin:2px 0;padding-block:2px}
+#n4Board .focusHeadNav {display:inline-flex;gap:5px;flex-wrap:wrap}
+#n4Board .focusHeadNav :is(a,button) {min-height:44px;padding:3px 7px;display:inline-flex;align-items:center}
+#n4Board.focusTest .n4Sheet.n4Test :is(h2,input) {font-size:clamp(1.2rem,2.5vw,1.85rem)}
+#n4Board.focusTest .n4Sheet.n4Test :is(#answer,#groupInput) {min-height:52px}
+.advanced.focusBook #workspace:not(.testing):not(.listOpen),.advanced.focusBook #workspace.listOpen {display:block}
+.advanced.focusBook #workspace:not(.listOpen) #aside,.advanced.focusBook #workspace.listOpen .left {display:none}
+.advanced.focusBook #workspace.listOpen #aside {display:block;position:static;max-width:850px;margin:auto}
+.advanced.focusBook #workspace:not(.testing) #openList {display:inline-flex}
+.advanced.focusBook .workspace.testing .left {max-width:1040px}
+:is(#n4Board,.advanced.focusBook) .focusSpellContext {margin:.55rem 0;padding:.65rem .85rem;border:1px solid var(--line,#333);border-radius:12px}
+:is(#n4Board,.advanced.focusBook) .focusSpellContext p {margin:.18rem 0}
+:is(#n4Board,.advanced.focusBook) .focusSpellContext p[lang=ja] {font-size:1.15rem;line-height:1.7}
+:is(#n4Board,.advanced.focusBook) .focusBlank {color:#cbbbf2}
+body:has(#n4Board:is(.focusGroup,.focusTest)) > [data-grammar-rate],
+.advanced.focusBook:has(.focusCard) main > [data-grammar-rate] {display:none!important}
+@media(orientation:landscape) and (min-width:745px){
+  #app:has(#n4Board.focusGroup),.advanced.focusBook:has(#stage .focusCard) main {width:min(1180px,calc(100% - 32px))}
+  #n4Board .focusCard>.n4Head,.advanced.focusBook #stage .focusCard>.head {padding-block:3px;font-size:.85rem}
+  .advanced.focusBook.inExercise #workspace:has(.focusCard) {margin-top:5px}
+}
+@media(orientation:landscape) and (min-width:745px){
+  :is(#n4Board,.advanced.focusBook) .focusMedia {
+    grid-template-columns:minmax(150px,1fr) minmax(0,1.76fr);
+    width:min(100%,900px);margin-inline:auto;gap:clamp(9px,2.1vw,22px);
+  }
+  #n4Board .focusCard .n4Entry .n4Art,.advanced.focusBook #stage .focusCard .entry .advArt {
+    width:min(100%,clamp(130px,27svh,290px));
+  }
+  :is(#n4Board,.advanced.focusBook) .focusMedia:has(.wu-memory) {align-items:center;row-gap:4px}
+  :is(#n4Board,.advanced.focusBook) .focusMedia:has(.wu-memory) .focusContext {display:contents}
+  :is(#n4Board,.advanced.focusBook) .focusMedia:has(.wu-memory) .focusPicture {grid-area:1/1}
+  :is(#n4Board,.advanced.focusBook) .focusMedia:has(.wu-memory) :is(.example,.n4Example) {grid-area:2/1;text-align:center}
+  #n4Board .focusMedia:has(.wu-memory) .n4Example .row,.advanced.focusBook #stage .focusMedia:has(.wu-memory) .example .row {
+    justify-content:center;gap:0 6px;margin:0;flex-wrap:wrap;
+  }
+  #n4Board .focusMedia:has(.wu-memory) .wu-memory,.advanced.focusBook #stage .focusMedia:has(.wu-memory) .wu-memory {
+    grid-area:1/2/span 2/auto;align-self:center;margin:0;padding:0;
+  }
+  #n4Board .focusCard .focusMedia .wu-row,.advanced.focusBook #stage .focusCard .focusMedia .wu-row {padding-block:.14rem}
+  #n4Board .focusCard .focusMedia .wu-row dd,.advanced.focusBook #stage .focusCard .focusMedia .wu-row dd {
+    line-height:1.42;font-size:.86rem;text-wrap:wrap;
+  }
+  #n4Board .focusCard :is(.n4ExampleTools,.n4Term) .n4Rate {margin:0}
+  #n4Board .focusCard .n4ExampleTools {justify-content:center}
+  #n4Board .focusCard .n4ExampleTools button {min-height:36px}
+  #n4Board.focusGroup .focusCard .n4ExampleTools .n4Rate {display:none}
+  .advanced.focusBook.inExercise #workspace:has(.focusCard) .controlLine {display:none}
+}
+
+/* A direct library entry shows the searchable shelf, not a single card first. */
+@media(max-width:739px){
+.advanced.focusBook #workspace.listOpen #aside{display:flex;flex-direction:column}
+.advanced.focusBook #workspace.listOpen #rows{min-height:110px;overflow-y:auto}
+}
+#n4Board.focusShelf #n4Left,#n4Board.focusShelf #n4Metrics,#n4Board.focusShelf #n4Back{display:none!important}
+#n4Board.focusShelf .n4Workspace{display:block!important}
+#n4Board.focusShelf #n4Aside{width:100%;max-width:none;max-height:none}

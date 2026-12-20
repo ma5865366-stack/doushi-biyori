@@ -401,14 +401,16 @@ function nextStage(r,last,shuffle){
   const proof=r.readingProof;
   if(!proof?.step){
     for(let i=STEPS.indexOf(r.phase)+1;i<STEPS.length;i++){
+      if(r.focus&&STEPS[i]!=='recall')continue;
       const p=STEPS[i],ids=stageIDs(r,p);
       if(ids.length){
         r.phase=p;r.queue=shuffle(ids,last);
+        if(r.focus&&r.held?.length){const held=new Set(r.held);r.queue.sort((a,b)=>Number(held.has(b))-Number(held.has(a)))}
         return true;
       }
     }
   }
-  if(proof){
+  if(proof&&!r.focus){
     if(proof.step)delete proof.pending[proof.step];
     const step=readingSteps.find(phase=>proof.pending[phase]?.length);
     if(step){
@@ -489,7 +491,9 @@ function valid(p,words){
     const kinds={active:['group','daily'],drill:['single','errors'],review:['review']};
     if(!obj(r)||!kinds[slot].includes(r.kind)||!STEPS.includes(r.phase)||!['ids','queue','audio','examples','missed'].every(k=>
       Array.isArray(r[k])&&r[k].length<=words.length&&new Set(r[k]).size===r[k].length&&r[k].every(isID)))return false;
+    if(r.focus===true&&(slot!=='active'||r.kind!=='group'||r.ids.length>20||!['study','recall'].includes(r.phase)))return false;
     const all=new Set(r.ids),proof=r.readingProof;
+    if(r.focus===true&&r.held!==undefined&&(!Array.isArray(r.held)||new Set(r.held).size!==r.held.length||r.held.some(i=>!all.has(i))))return false;
     if(proof!==undefined&&(!obj(proof)||!obj(proof.pending)||
       !(proof.step===null||readingSteps.includes(proof.step)&&proof.step===r.phase&&Object.hasOwn(proof.pending,proof.step))||
       !Object.entries(proof.pending).every(([phase,ids])=>readingSteps.includes(phase)&&Array.isArray(ids)&&
@@ -589,6 +593,8 @@ const every=words.map(w=>w.id);
 const missingExamples=words.some(w=>ready(w)&&!cloze(w));
 const requested=new URLSearchParams(location.search).get('level');
 const lane=partition&&['n3','n2','other'].includes(requested)&&partition[requested].length?requested:'all';
+const focusBook=lane==='n3';
+document.body.classList.toggle('focusBook',focusBook);
 const labels={all:'全部进阶词汇',n3:'N3 词汇',n2:'N2 词汇',other:'补充词汇'};
 const all=lane==='all'?every:partition[lane],pool=all.filter(i=>ready(words[i])),position=new Map(all.map((i,n)=>[i,n]));
 const scopeInfo=$('levelInfo');
@@ -659,7 +665,7 @@ function planOpen(yes){
   $('showPlan').textContent=yes?'收起计划':'学习计划';
 }
 function showList(yes,selected=false){
-  if(yes&&(!compact.matches||view!=='browse'||mode!=='card'||$('aside').hidden))return;
+  if(yes&&((!focusBook&&!compact.matches)||view!=='browse'||mode!=='card'||$('aside').hidden))return;
   const workspace=$('workspace');
   const was=workspace.classList.contains('listOpen');
   if(yes===was)return;
@@ -678,7 +684,7 @@ function showList(yes,selected=false){
     $('rows').scrollTop=listOffset;
     const current=$('rows').querySelector('[aria-current=true]');
     if(current&&listAnchor!==id)centerRow(current);
-  }else if(compact.matches){
+  }else if(focusBook||compact.matches){
     window.scrollTo(0,selected?0:returnY);
     (selected?stage:$('openList')).focus({preventScroll:true});
   }
@@ -763,9 +769,10 @@ let raw=null,damaged=false,canonical=fresh(),p=laneView(canonical,lane,all),bloc
 const readAutoKey='biyori.advanced.voice.v2';
 try{play=localStorage.getItem(readAutoKey)==='yes'}catch{}
 const persistAuto=()=>{try{localStorage.setItem(readAutoKey,play?'yes':'no')}catch{}};
-let roundToken=0,pageToken=0,soundToken=0,locked=false,playing=false,imported=null,groupSize=0,lastReady=null;
+let roundToken=0,pageToken=0,soundToken=0,locked=false,playing=false,imported=null,groupSize=0,lastReady=null,answerClip=null;
 function stopSound(){
   soundToken++;playing=false;media?.stop();
+  if(answerClip){answerClip.pause();answerClip.onended=answerClip.onerror=null;answerClip=null}
 }
 function reset(){
   roundToken++;stopSound();locked=false;
@@ -920,21 +927,31 @@ function audioLabels(){
   if($('speakStatus'))$('speakStatus').textContent=media?.label(w)||'暂无语音';
   if($('skipAudio'))$('skipAudio').hidden=enabled&&lastReady!==false;
 }
-function sound(which='card',rate){
+function sound(which='card',rate,after,sense){
   const sentence=which==='sentence';
   // Never use a delayed card event to read the answer to a new exercise.
   if(which==='card'&&stage.dataset.phase!=='study'||sentence&&
-    !(stage.dataset.phase==='study'||stage.dataset.phase==='context'&&locked))return;
+    !(stage.dataset.phase==='study'||locked&&(stage.dataset.phase==='context'||focusBook&&['spelling','recall'].includes(stage.dataset.phase))))return;
   const w=words[id],token=++soundToken;
   media?.stop();
+  if(answerClip){answerClip.pause();answerClip=null}
   const fail=message=>{
     if(token!==soundToken)return;
     playing=false;lastReady=false;say(message||'无法播放，请再试一次。');audioLabels();
   };
+  if(sentence&&sense){
+    const audio=answerClip=new Audio(sense.sentence);
+    audio.playsInline=true;audio.playbackRate=window.BiyoriGrammarRate?.rate(rate)??(rate||.9);audio.preservesPitch=true;
+    playing=true;lastReady=null;say('正在朗读…');
+    audio.onended=()=>{if(token===soundToken){playing=false;answerClip=null;say('');after?.()}};
+    audio.onerror=()=>fail('例句未载入，请点「听完整例句」重试。');
+    audio.play().catch(()=>fail('自动播放受限，请点「听完整例句」。'));
+    return;
+  }
   if(sentence?!media?.sentenceAvailable?.(w):!audible(w))return fail('暂时没有可用的日语声音，请检查设备语音。');
   const method=sentence?'speakSentence':which==='card'&&p.chain&&w.ex?'speakCard':'speakWord';
   playing=true;lastReady=null;audioLabels();say('正在朗读…');
-  const started=media[method](w,{rate:window.BiyoriGrammarRate?.rate(rate)??(rate||.9),onEnd:()=>{if(token===soundToken){playing=false;lastReady=true;say(stage.dataset.phase==='dictation'?'播放完毕，可以作答。':'');audioLabels()}},onError:fail});
+  const started=media[method](w,{studyProsody:focusBook&&stage.dataset.phase==='study',rate:window.BiyoriGrammarRate?.rate(rate)??(rate||.9),onEnd:()=>{if(token===soundToken){playing=false;lastReady=true;say(stage.dataset.phase==='dictation'?'播放完毕，可以作答。':'');audioLabels();after?.()}},onError:fail});
   if(!started&&playing)fail();
 }
 if(window.speechSynthesis?.addEventListener)window.speechSynthesis.addEventListener('voiceschanged',audioLabels);
@@ -1049,11 +1066,14 @@ function setFilter(next){
 }
 function openBrowse(i){
   const scope=$('group').value;
+  const fromShelf=focusBook&&view==='browse'&&mode==='card'&&['library','card'].includes(new URL(location.href).searchParams.get('view'));
+  if(fromShelf)rememberShelf();
   const index=scope&&range(p.size,scope).includes(i)?Number(scope):null;
   if(!position.has(i)||!write(q=>{q.last=i;q.scope=index}))return false;
   slot='';view='browse';id=i;
   if(scope&&index===null)$('group').value='';
   if(!ready(words[i]))mode='card';
+  if(fromShelf)navigateBook('card',i);
   showList(false,true);
   window.BiyoriResume?.mark('adv',{lane,id,phase:mode,slot:'browse'});
   draw();
@@ -1076,6 +1096,7 @@ function shift(d){
 function shell(name,testing){
   window.BiyoriResume?.unpin('adv');
   reset();view=name;lastReady=null;
+  if(focusBook){$('focusBookEntry').hidden=true;document.body.classList.remove('focusLanding')}
   const browsing=view==='browse';
   if(testing){showList(false);$('browseScope').hidden=true}
   if(!browsing)planOpen(false);
@@ -1105,6 +1126,28 @@ function panel(title,body,ident='panel'){
   on('pause',home);stage.focus({preventScroll:true});revealStage();
 }
 function home(){slot='';view='browse';mode='card';id=p.last;draw();revealStage()}
+function focusBookLanding(){
+  shell('browse',false);
+  const entry=$('focusBookEntry');entry.hidden=false;
+  $('focusBookTitle').textContent=labels[lane];
+  document.body.classList.add('focusLanding');
+  $('focusBookQuick').textContent=p.active?'继续本组':'开始背词';
+  $('focusBookQuickSetup').hidden=true;window.scrollTo(0,0);
+}
+function quickFocusBook(){
+  if(blocked)return;
+  if(p.active)return resume('active');
+  const setup=$('focusBookQuickSetup');setup.hidden=false;
+  setup.innerHTML='<label for="focusBookQuickSize">这组背几个词？</label><select id="focusBookQuickSize">'+[5,10,15,20].map(n=>'<option '+(n===10?'selected':'')+'>'+n+'</option>').join('')+'</select><button type="button" id="focusBookQuickStart" class="main">开始本组</button><p id="focusBookQuickStatus" role="status"></p>';
+  $('focusBookQuickSize').focus();
+  on('focusBookQuickStart',()=>{
+    const size=+$('focusBookQuickSize').value;
+    if(![5,10,15,20].includes(size))return;
+    const ids=pool.filter(i=>!p.cards[i]).slice(0,size);
+    if(!ids.length){$('focusBookQuickStatus').textContent='没有未完成的新词，可到词库或复习练习。';return}
+    start('active',ids,'group',size,true);
+  });
+}
 function actions(...buttons){return '<div class="actions">'+buttons.join('')+'</div>'}
 function exampleRuby(w, from, to){
   return window.BiyoriRuby?.word(w.id,w.ex,from,to) ??
@@ -1137,9 +1180,9 @@ function card(w,controls){
       (w.additionalCollocation?'<div class="jp" lang="ja">'+escape(w.additionalCollocation)+'</div>':'')+
       (w.note?'<p>'+escape(w.note)+'</p>':'')+'</details>':'');
 }
-function bindAudio(){
-  on('readWord',()=>sound('word'));on('readSentence',()=>sound('sentence'));
-  on('slowSentence',()=>sound('sentence',.68));
+function bindAudio(sense){
+  on('readWord',()=>sound('word'));on('readSentence',()=>sound('sentence',undefined,undefined,sense));
+  on('slowSentence',()=>sound('sentence',.68,undefined,sense));
   on('toggleZh',()=>{
     if(!write(q=>{q.trans=!q.trans}))return;
     $('translation').hidden=!p.trans;$('toggleZh').textContent=p.trans?'隐藏中文':'显示中文';
@@ -1407,8 +1450,31 @@ document.addEventListener('pointerdown',e=>{
 });
 $('prefs').addEventListener('close',markVisibleReadings);
 $('artViewer').addEventListener('close',markVisibleReadings);
+function arrangeFocusBook(){
+  const sheet=stage.querySelector('.sheet'),entry=sheet?.querySelector('.entry'),term=entry?.querySelector('.term'),
+    art=entry?.querySelector('.advArt'),heading=term?.querySelector('h2');
+  if(!art||!heading)return;
+  const create=className=>Object.assign(document.createElement('div'),{className});
+  const media=create('focusMedia'),picture=create('focusPicture'),context=create('focusContext'),meta=create('focusWordControls');
+  while(heading.nextSibling)meta.append(heading.nextSibling);
+  term.append(meta);picture.append(art);
+  for(const child of sheet.querySelectorAll(':scope > .example:not(details),:scope > .wu-memory'))context.append(child);
+  media.append(picture,context);entry.append(media);sheet.classList.add('focusCard');
+}
+function spellingContextFocusBook(w,revealed=false){
+  if(!w.ex||!w.exZh)return '';
+  const c=cloze(w);
+  if(!revealed&&(!c||readingPrompt(w,'recall')))return '';
+  const jp=revealed?(exampleRuby(w)??escape(w.ex)):
+    escape(c.before)+'<span class="focusBlank" aria-label="目标词">＿＿＿</span>'+escape(c.after);
+  // A Chinese translation can contain an accepted Japanese spelling verbatim.
+  const spellings=[w.w,w.k,...(w.alts||[])].map(v=>v.normalize('NFKC'));
+  const kanaForms=spellings.filter(v=>isReading(norm(v))).flatMap(v=>[norm(v),norm(v).replace(/[ぁ-ゖ]/gu,c=>String.fromCharCode(c.charCodeAt(0)+96))]);
+  const zh=revealed?w.exZh:hiddenTarget(w.exZh.normalize('NFKC'),{...w,alts:[...spellings,...kanaForms]},c);
+  return '<div class="focusSpellContext"><small>'+(revealed?'完整例句':'把单词填进例句')+'</small><p lang="ja">'+jp+'</p><p lang="zh-CN">'+escape(zh)+'</p></div>';
+}
 function study(head,w,r){
-  stage.innerHTML='<div class="sheet">'+head+card(w,ready(w)?'<div class="actions recognitionActions">'+btn('again',r?'再看一次':'放进错题本','againBtn')+btn('known','认识，下一词','main')+'</div>':'')+'</div>';
+  stage.innerHTML='<div class="sheet">'+head+card(w,ready(w)?'<div class="actions recognitionActions">'+btn('again',r?(focusBook?'待复习':'再看一次'):(focusBook?'待复习':'放进错题本'),'againBtn')+btn('known','认识，下一词','main')+'</div>':'')+'</div>';
   // A scrolled example can show the complete reading even when the
   // vocabulary header is off-screen. Distinguish the marked target from
   // unrelated words and partial ruby for an inflected form.
@@ -1416,6 +1482,7 @@ function study(head,w,r){
     if(reading.parentElement.firstChild?.textContent===w.w&&reading.textContent===w.k)
       reading.dataset.answerReading=String(w.id);
   }
+  if(focusBook)arrangeFocusBook();
   observeReadings();
   attachArtViewer(w);
   if(!r)syncBrowseScope(matching());
@@ -1425,8 +1492,8 @@ function study(head,w,r){
     if(details.open&&details.isConnected&&evidence)for(const phrase of [w.collocation,w.additionalCollocation].filter(text))evidence.append({source:'advanced',kind:'word',level:evidence.levelFor(w.id),id:w.id,
       exerciseId:exerciseKey(w,phrase),mode:'搭配',result:'read'});
   };
-  on('known',()=>submit(true,''));
-  on('again',()=>{if(locked)return;if(r)submit(false,'');else if(write(q=>record(q,id,'recall',false,'手动收藏',new Date()))){
+  on('known',e=>submit(true,'',null,false,e.detail===0));
+  on('again',e=>{if(locked)return;if(r)submit(false,'',null,r.focus===true,e.detail===0);else if(write(q=>record(q,id,'recall',false,'手动收藏',new Date()))){
     stats();list(true);say('已加入错题本，可随时重练。');$('again').disabled=true;
   }});
   if(play&&ready(w))sound();
@@ -1444,7 +1511,7 @@ function draw(resumeAid=false){
   let head;
   if(r){
     $('rows').replaceChildren();
-    head=Ten.track(phase,readingPresentation(w,phase)?practiceShort[phase]:undefined)+'<div class="head"><span>'+kinds[r.kind]+' · '+(r.readingProof?.step?'读音补测 · ':'')+'剩 '+r.queue.length+' / '+stageIDs(r).length+'</span>'+btn('pause','暂停')+'</div>';
+    head=(r.focus?'':Ten.track(phase,readingPresentation(w,phase)?practiceShort[phase]:undefined))+'<div class="head"><span>'+(r.focus?(phase==='study'?'认读词卡':'例句拼写'):kinds[r.kind])+' · '+(r.readingProof?.step?'读音补测 · ':'')+'剩 '+r.queue.length+' / '+stageIDs(r).length+'</span>'+btn('pause','暂停')+'</div>';
   }else{
     head='<div class="head"><span>第 '+(Math.floor(position.get(id)/p.size)+1)+' 组 · '+(position.get(id)+1)+' / '+all.length+'</span>'+statusHeader(id)+'</div>';
     for(const button of $('modes').querySelectorAll('button')){
@@ -1466,7 +1533,7 @@ function draw(resumeAid=false){
   if(phase==='study')study(head,w,r);
   else{activeAid=wordAid.begin(w.id,aidScope(slot||'browse')+phase,{hold:!!r,resume:resumeAid===true});quiz(head,w,phase,r)}
   syncStatusHeader();
-  on('pause',home);
+  on('pause',r?.focus?focusBookLanding:home);
 }
 function quiz(head,w,phase,r,target){
   const choice=Ten.choice(phase),meaning=phase==='meaning',dict=phase==='dictation',ctx=phase==='context';
@@ -1481,6 +1548,7 @@ function quiz(head,w,phase,r,target){
     escape(meaning?(soundChoice?recognitionSpelling(w):w.w):soundChoice?w.k:writingClue(w))+'</h2>'+
     (readingOnly?'<p>'+readingInstruction+'</p>':'')+(phase==='spelling'?Ten.hint(w.k):'');
   prompt+='</div>';
+  if(focusBook&&['spelling','recall'].includes(phase))prompt+=spellingContextFocusBook(w);
   let task;
   if(choice){
     const presentation=choicePresentation(w,phase);
@@ -1553,7 +1621,7 @@ function skipAudio(){
   if(p[slot])draw();else finish({...r,audio:r.audio.filter(i=>i!==id)});
   say('该词未参加听写，不记为听写通过。');
 }
-async function submit(ok,input,selected){
+async function submit(ok,input,selected,hold=false,keepFocus=false){
   if(blocked||locked||!['round','browse','correction'].includes(view)||$('prefs').open)return;
   const r=slot?p[slot]:null,phase=stage.dataset.phase,w=words[id];
   const target=view==='correction'?focused:null;
@@ -1570,7 +1638,11 @@ async function submit(ok,input,selected){
   locked=true;stopSound();
   if(field){Spelling.cancel(field);field.readOnly=true}
   const saved=await saveWordScore((q,now)=>{
-    if(r)grade(q,slot,ok,input,Ten.shuffle,now);
+    if(hold&&r?.focus&&phase==='study'){
+      const round=q[slot];
+      round.queue.shift();round.held=[...new Set([...(round.held||[]),id])];
+      if(!round.queue.length)nextStage(round,id,Ten.shuffle);
+    }else if(r)grade(q,slot,ok,input,Ten.shuffle,now);
     else if(phase==='study'){if(ok&&!q.seen[w.id])q.seen[w.id]=date(now)}
     else record(q,w.id,phase,ok,input,now);
   },now=>{
@@ -1589,7 +1661,8 @@ async function submit(ok,input,selected){
   stats();
   if(phase==='study'){
     if(r){draw();revealStage()}else if(ok)shift(1);
-    if(!ok)say('已排到本轮末尾。');
+    if(focusBook&&keepFocus)($('answer')||$(hold?'again':'known'))?.focus({preventScroll:true});
+    if(!ok)say(hold?'已排到本组拼写前面。':'已排到本轮末尾。');
     return;
   }
   say('');
@@ -1605,14 +1678,18 @@ async function submit(ok,input,selected){
   const label=target?(ok?'返回复习安排':'再试原题'):done?'查看本组结果':lastInView?'返回词卡':!r&&!ok?'再试一次':nextPhase&&nextPhase!==phase?'开始'+phaseTitle(words[p[slot].queue[0]],nextPhase):'下一题';
   const message=ok?(target?'已订正，不计独立答对':exposed?'提示后答对':'答对了'):r?'已记入错题本，排到本轮末尾':'已记入错题本，请再试一次';
   const result=$('feedback');
+  const focusBookSpelling=focusBook&&['spelling','recall'].includes(phase);
+  const sense=focusBookSpelling&&ok&&typeof AnswerSenses!=='undefined'?AnswerSenses.resolved(w.w,w.k,input):null;
+  const pronounce=focusBookSpelling&&!!String(input||'').trim()&&!!(sense||w.ex&&w.exZh);
   result.innerHTML=Ten.feedback(ok,message)+
-    '<p class="'+(ok?'passText':'keep')+'"><strong lang="ja">'+escape(w.w)+'</strong>（'+answerReading(w)+'） · '+escape(writingClue(w))+'</p>'+
+    '<p class="'+(ok?'passText':'keep')+'"><strong lang="ja">'+escape(w.w)+'</strong>（'+(sense?escape(sense.reading):answerReading(w))+'） · '+escape(sense?sense.meaning:writingClue(w))+'</p>'+
     (!ok&&input?'<small>你的答案：'+escape(input)+'</small>':
-     ok&&phase!=='dictation'&&!Ten.choice(phase)&&Spelling.writtenReading(input,w.k)!==w.k?
+     ok&&!sense&&phase!=='dictation'&&!Ten.choice(phase)&&Spelling.writtenReading(input,w.k)!==w.k?
      '<small>本次读音：'+escape(Spelling.writtenReading(input,w.k))+'；上方为词卡常用读音。</small>':'')+
     (phase==='context'?'<p lang="ja">'+(exampleRuby(w)??escape(w.ex))+'</p><p>'+escape(w.exZh)+'</p>'+sentenceButtons('听完整例句'):'')+
+    (focusBookSpelling?(sense?'<div class="focusSpellContext"><small>本次读音的完整例句</small><p lang="ja">'+AnswerSenses.jp(sense)+'</p><p>'+escape(sense.zh)+'</p></div>':spellingContextFocusBook(w,true))+(sense||w.ex&&w.exZh?sentenceButtons('听完整例句'):''):'')+
     (! $('readWord')?btn('readWord','听单词','mini'):'')+actions(btn('after',label,'main'));
-  bindAudio();result.scrollIntoView?.({block:'nearest'});observeReadings();
+  bindAudio(sense);if(sense){$('readSentence').disabled=false;$('slowSentence').disabled=false}result.scrollIntoView?.({block:'nearest'});observeReadings();
   on('after',()=>{
     if(turn!==roundToken||blocked)return;
     if(target){
@@ -1626,7 +1703,8 @@ async function submit(ok,input,selected){
     revealStage();
     if($('answer'))$('answer').focus({preventScroll:true});
   });
-  if(!target&&ok&&p.auto&&!done&&!lastInView)Spelling.proceed($('after'),()=>generation===pageToken&&turn===roundToken&&!blocked&&!playing&&!$('prefs').open&&p.auto);
+  const after=!target&&ok&&p.auto&&!done&&!lastInView?()=>Spelling.proceed($('after'),()=>generation===pageToken&&turn===roundToken&&!blocked&&!playing&&!$('prefs').open&&p.auto):undefined;
+  if(pronounce)sound('sentence',undefined,after,sense);else after?.();
 }
 function clearRoundBookmark(which){
   const resume=window.BiyoriResume;
@@ -1646,24 +1724,25 @@ function finish(r){
   const complete=r.kind!=='single'&&r.kind!=='errors';
   const next=complete?[...new Set(r.ids.map(i=>p.cards[i]?.due))].sort()[0]:null;
   panel('本组完成','<p>'+kinds[r.kind]+' · '+r.ids.length+' 词全部完成，'+r.missed.length+' 词曾重练。</p>'+
-    '<p>听写 '+r.audio.length+' / '+r.ids.length+' 词 · 例句选词 '+r.examples.length+' / '+r.ids.length+' 词。没有可用读音或核定例句的对应题目不计入通过数。</p>'+
+    (r.focus?'<p>已完成认读和例句拼写。听写、选词等题型可在复习中练习。</p>':'<p>听写 '+r.audio.length+' / '+r.ids.length+' 词 · 例句选词 '+r.examples.length+' / '+r.ids.length+' 词。没有可用读音或核定例句的对应题目不计入通过数。</p>')+
     (complete?'<p>已加入间隔复习，最近一次在 '+escape(next)+'。</p>':'<p>本次为独立练习，没有改动分组或复习日期。</p>')+
     actions(btn('reviewNotes','查看错题本'),btn('continueGroup','选择下一组','main'))+'<div class="reportLinks"><a class="advanceLink" href="learning-center.html">今日小结</a><a class="advanceLink" href="./">返回今日学习</a></div>','finished');
-  on('reviewNotes',()=>notebook());on('continueGroup',groupSetup);
+  on('reviewNotes',()=>notebook());on('continueGroup',r.focus?()=>{focusBookLanding();quickFocusBook()}:groupSetup);
 }
 function resume(which){
   if(!p[which])return;
   if(!p[which].readingProof&&!write(q=>primeReadingRound(q[which],words)))return;
   slot=which;draw();stage.focus({preventScroll:true});revealStage();
 }
-function start(which,ids,kind,size){
+function start(which,ids,kind,size,focus=false){
   if(p[which])return resume(which);
   const r=createRound(ids,kind,words,audible);
   if(!r){say('没有可练习的词条。');return}
+  if(focus)r.focus=true;
   if(write(q=>{q[which]=r;if(size&&size!==q.size){q.size=size;q.scope=null}})){
     wordAid.clear(aidScope(which));
     resume(which);
-    if(!r.audio.length)say('本组暂时没有可用的日语读音，将跳过听写。');
+    if(!focus&&!r.audio.length)say('本组暂时没有可用的日语读音，将跳过听写。');
   }
 }
 function groupSetup(){
@@ -1853,6 +1932,64 @@ on('confirm',async()=>{
   }finally{$('confirm').disabled=false}
 });
 $('prefs').onclose=()=>{importSequence++;imported=null};
+// Book navigation is tab-local and separate from progress, scores and backups.
+function shelfState(){
+  return {lane,query:$('search').value.slice(0,160),filter,page,group:$('group').value,offset:$('rows').scrollTop,
+    expanded:[...stage.querySelectorAll('details')].map((el,i)=>el.open?i:-1).filter(i=>i>=0)};
+}
+function bookURL(kind,word=id){
+  const u=new URL(location.href);
+  for(const k of ['view','word','continue','review','retry','retryMode','retrySource','notebook','transfer','resume'])u.searchParams.delete(k);
+  if(kind!=='landing')u.searchParams.set('view',kind);
+  if(kind==='card')u.searchParams.set('word',String(word));
+  return u
+}
+function rememberShelf(){
+  if(!focusBook||view!=='browse'||mode!=='card'||!['library','card'].includes(new URL(location.href).searchParams.get('view')))return;
+  try{history.replaceState({...history.state,biyoriShelf:shelfState()},'')}catch{}
+}
+function navigateBook(kind,word=id){
+  if(!focusBook)return;
+  const u=bookURL(kind,word);
+  if(u.href===location.href)return;
+  const snapshot=shelfState();
+  history.pushState({...history.state,biyoriShelf:snapshot},'',u)
+}
+function restoreBook(){
+  if(!focusBook)return false;
+  const u=new URL(location.href),kind=u.searchParams.get('view');
+  if(!['library','card'].includes(kind))return false;
+  const st=history.state?.biyoriShelf,good=st?.lane===lane;
+  slot='';mode='card';view='browse';
+  const key=u.searchParams.get('word');
+  id=kind==='card'&&/^\d{1,5}$/.test(key||'')&&position.has(+key)?+key:p.last;
+  showList(false);draw();
+  $('search').value=good?String(st.query||'').slice(0,160):'';
+  setFilter(good&&Object.hasOwn(filterNames,st.filter)?st.filter:'all');
+  if(good&&[...$('group').options].some(x=>x.value===st.group))$('group').value=st.group;
+  page=good&&Number.isInteger(st.page)?Math.max(0,st.page):0;list();
+  if(kind==='library'){showList(true);$('rows').scrollTop=good&&Number.isFinite(st.offset)?Math.max(0,st.offset):0}
+  else if(good&&Array.isArray(st.expanded)){
+    [...stage.querySelectorAll('details')].forEach((el,i)=>el.open=st.expanded.includes(i))
+  }
+  return true;
+}
+if(focusBook){
+  on('focusBookQuick',quickFocusBook);
+  on('focusBookReview',review);on('focusBookNotebook',()=>notebook());on('focusBookFullGroup',groupSetup);
+  $('focusBookEntryBack').hidden=false;
+  on('focusBookEntryBack',()=>{rememberShelf();navigateBook('landing');showList(false);focusBookLanding()});
+  on('focusBookLibrary',()=>{navigateBook('library');home();showList(true);rememberShelf()});
+  window.addEventListener('pagehide',rememberShelf);
+  document.addEventListener('toggle',e=>{if(stage.contains(e.target))rememberShelf()},true);
+  let scrollSave; $('rows').addEventListener('scroll',()=>{clearTimeout(scrollSave);if(document.body.classList.contains('viewList'))scrollSave=setTimeout(()=>{if(document.body.classList.contains('viewList'))rememberShelf()},160)},{passive:true});
+  window.addEventListener('popstate',()=>{
+    if(restoreBook())return;
+    const u=new URL(location.href);
+    if(!['continue','transfer','review','retry','notebook','resume'].some(k=>u.searchParams.has(k))){showList(false);focusBookLanding()}
+    else location.reload();
+  });
+}
 on('settings',prefs);on('daily',prefs);on('learnGroup',groupSetup);on('newDay',daily);on('reviewDay',review);
 on('openNotebook',()=>notebook());on('single',()=>start('drill',[id],'single'));
 on('prev',()=>shift(-1));on('next',()=>shift(1));
@@ -1877,9 +2014,9 @@ $('filters').innerHTML=Object.entries(filterNames).filter(([k])=>k!=='pending'||
 $('filters').onclick=e=>{
   const b=e.target.closest('[data-filter]');if(!b)return;
   setFilter(b.dataset.filter);
-  list();
+  list();rememberShelf();
 };
-$('search').oninput=()=>{page=0;list()};
+$('search').oninput=()=>{page=0;list();rememberShelf()};
 $('search').onkeydown=e=>{
   if(e.key!=='Enter'||e.isComposing||e.keyCode===229)return;
   const first=$('rows').querySelector('[data-id]');
@@ -1888,15 +2025,15 @@ $('search').onkeydown=e=>{
 on('clearList',clearRefinements);
 on('resetBrowse',clearRefinements);
 on('showPlan',()=>planOpen(!$('plan').classList.contains('isOpen')));
-on('openList',()=>showList(true));
-on('closeList',()=>showList(false));
+on('openList',()=>{if(focusBook)navigateBook('library');showList(true);rememberShelf()});
+on('closeList',()=>{rememberShelf();if(focusBook)navigateBook('card');showList(false)});
 on('closeArt',()=>$('artViewer').close());
 $('artViewer').onclose=()=>{$('largeArt').removeAttribute('src');$('largeArt').alt='';$('artCaption').textContent='';$('artTitle').textContent=''};
 document.addEventListener('keydown',e=>{
   if(e.defaultPrevented||e.isComposing||e.keyCode===229||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||$('prefs').open||$('artViewer').open)return;
   if(e.key==='Escape'&&$('workspace').classList.contains('listOpen')){
     if(e.target===$('search')&&$('search').value)return;
-    e.preventDefault();showList(false);return;
+    e.preventDefault();$('closeList').click();return;
   }
   if(e.key==='Escape'&&$('plan').classList.contains('isOpen')){planOpen(false);$('showPlan').focus();return}
   if(view!=='browse'||mode!=='card'||document.body.classList.contains('viewList')||e.target.closest?.('input,select,textarea,button,summary,a,[contenteditable]'))return;
@@ -1905,13 +2042,14 @@ document.addEventListener('keydown',e=>{
   }
 });
 $('rows').onclick=e=>{const b=e.target.closest('[data-id]');if(b){openBrowse(+b.dataset.id);revealStage()}};
-on('earlier',()=>{page--;list()});on('later',()=>{page++;list()});
+on('earlier',()=>{page--;list();rememberShelf()});on('later',()=>{page++;list();rememberShelf()});
 $('goal').max=String(all.length);
 id=p.last;
 const params=new URLSearchParams(location.search),fromDaily=params.get('continue'),reviewId=params.get('transfer');
 const retryId=params.get('retry'),retrySource=params.get('retrySource'),retryMode=params.get('retryMode');
 const retryRequest=retryId===null?null:{exerciseId:retryId,source:retrySource,mode:retryMode};
 const openSchedule=params.get('review')==='group';
+const openLibrary=focusBook&&params.get('view')==='library';
 const pinnedAdv=window.BiyoriResume?.pinned('adv');
 const requestedAdv=(reviewId===null&&!fromDaily&&!openSchedule?pinnedAdv:null)||
   (window.BiyoriResume?.requested('adv')?window.BiyoriResume.current('adv',{lane,slot:'browse'}):null);
@@ -1919,12 +2057,17 @@ if(!blocked&&requestedAdv?.lane===lane&&requestedAdv.slot==='browse'&&position.h
  ['card','spell'].includes(requestedAdv.phase)){
   id=requestedAdv.id;mode=requestedAdv.phase;
 }
-const activeSlot=slots.includes(fromDaily)?fromDaily:(!fromDaily&&reviewId===null&&pinnedAdv?.lane===lane&&slots.includes(pinnedAdv.slot)?pinnedAdv.slot:null);
-if(!blocked&&params.get('notebook')==='1')notebook();
+const activeSlot=slots.includes(fromDaily)?fromDaily:(!openLibrary&&!fromDaily&&reviewId===null&&pinnedAdv?.lane===lane&&slots.includes(pinnedAdv.slot)?pinnedAdv.slot:null);
+if(!blocked&&focusBook&&reviewId===null&&!fromDaily&&!openSchedule&&params.get('notebook')!=='1'&&!(pinnedAdv?.lane===lane&&(slots.includes(pinnedAdv.slot)&&p[pinnedAdv.slot]||pinnedAdv.slot==='browse'&&pinnedAdv.phase==='spell'))&&restoreBook()){}
+else if(!blocked&&params.get('notebook')==='1')notebook();
 else if(!blocked&&openSchedule)review();
 else if(!blocked&&activeSlot&&p[activeSlot])resume(activeSlot);
 else if(reviewId===null||!/^\d{1,4}$/.test(reviewId)||!transfer(Number(reviewId),retryRequest)){
   draw(!!(requestedAdv?.lane===lane&&requestedAdv.slot==='browse'&&requestedAdv.id===id&&requestedAdv.phase==='spell'));
   if(!blocked&&(reviewId!==null||fromDaily))say('上次练习已结束或记录已变动，可以从当前词卡继续。');
+  if(!blocked&&focusBook&&reviewId===null&&!fromDaily){
+    if(openLibrary){if(mode!=='card'){mode='card';draw()}showList(true)}
+    else if(!requestedAdv&&!params.has('view'))focusBookLanding();
+  }
 }
 })();

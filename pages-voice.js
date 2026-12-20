@@ -67,15 +67,17 @@ window.PagesVoice=(()=>{
        ![0,1].every(i=>norm(expected[i])&&norm(expected[i])===norm(actual[i])))return null;
     return clips[key];
   };
-  const studyMap=()=>window.BiyoriN5StudyVoice;
+  const studyMap=level=>level==='N5'?window.BiyoriN5StudyVoice:
+    level==='N2'?window.BiyoriN2StudyVoice:['N4','N3'].includes(level)?window.BiyoriN43StudyVoice:null;
+  const studyRowID=(level,id)=>level==='N5'?String(id):level+':'+id;
   const studyWord=(key,expected)=>{
-    const id=/^N5:(0|[1-9][0-9]*)$/.exec(key||'')?.[1];
-    const row=id==null?null:studyMap()?.words?.[id];
+    const match=/^(N[2-5]):(0|[1-9][0-9]*)$/.exec(key||'');
+    const row=match?studyMap(match[1])?.words?.[studyRowID(match[1],match[2])]:null;
     const same=(v,w)=>typeof v==='string'&&v.normalize('NFC').trim()===w;
     return row&&Array.isArray(expected)&&same(expected[0],row[0])&&same(expected[1],row[1])?row[2]:null;
   };
-  const studyExample=(id,text)=>{
-    const row=Number.isSafeInteger(id)&&id>=0?studyMap()?.sentences?.[id]:null;
+  const studyExample=(id,text,level='N5')=>{
+    const row=Number.isSafeInteger(id)&&id>=0?studyMap(level)?.sentences?.[studyRowID(level,id)]:null;
     return row&&typeof text==='string'&&text.normalize('NFC').trim()===row[0]?row[1]:null;
   };
   const advancedWordKey=(id,expected)=>Number.isSafeInteger(id)&&id>=0?
@@ -162,8 +164,10 @@ window.PagesVoice=(()=>{
     const fromWord=!!options.headword,fromExample=options.vocabExample===true;
     const scope=fromWord?'单词':'例句';
     const requested=Number.isSafeInteger(options.studyProsody)&&options.studyProsody>=0;
-    const study=requested&&(fromWord&&options.headword==='N5:'+options.studyProsody?studyWord(options.headword,options.wordIdentity):
-      fromExample&&!options.grammar?studyExample(options.studyProsody,text):null);
+    const studyLevel=options.studyLevel??'N5';
+    const study=requested&&(fromWord&&options.headword===studyLevel+':'+options.studyProsody?studyWord(options.headword,options.wordIdentity):
+      fromExample&&!options.grammar?studyExample(options.studyProsody,text,studyLevel):null);
+    const studyAccent=study&&fromWord?studyMap(studyLevel)?.words?.[studyRowID(studyLevel,options.studyProsody)]?.[3]:null;
     if(fromExample&&!study&&!exampleIndexReady())return fail('例句录音索引未加载，请刷新后重试。','example-index-unavailable');
     if(fromExample&&(fromWord||options.grammar))return fail('请分别播放单词和例句。');
     const clip=study||(fromWord?wordRecord(options.headword,options.wordIdentity):
@@ -172,8 +176,8 @@ window.PagesVoice=(()=>{
       if(!Array.isArray(clip)||!(clip.length===3||fromExample&&clip.length===4&&clip[3]==='grammar-audio'))
         return fail('当前'+scope+'的录音索引无效。');
       const [pack,offset,bytes]=clip;
-      const map=study?studyMap():fromWord?window.WordVoiceMap:fromExample?window.VocabExampleVoiceMap:window.GrammarVoiceMap;
-      const directory=study?'n5-study-audio':fromWord?'word-audio':fromExample&&clip.length===3?'vocab-example-audio':'grammar-audio';
+      const map=study?studyMap(studyLevel):fromWord?window.WordVoiceMap:fromExample?window.VocabExampleVoiceMap:window.GrammarVoiceMap;
+      const directory=study?(studyLevel==='N5'?'n5-study-audio':studyLevel==='N2'?'n2-study-audio':'n43-study-audio'):fromWord?'word-audio':fromExample&&clip.length===3?'vocab-example-audio':'grammar-audio';
       const info=map.packs?.[pack];
       const [name,size]=Array.isArray(info)?info:[];
       if(!/^p[0-9]{3,}-[0-9a-f]{24}\.mp3$/.test(name||'')||
@@ -200,10 +204,17 @@ window.PagesVoice=(()=>{
       }};
       timer=setTimeout(()=>{controller.abort();showFailure()},15000);
       message('正在加载 AI '+scope+'录音…',[['取消',abandon]]);
-      fetch('./'+directory+'/'+name,{headers:{Range:'bytes='+offset+'-'+end},signal:controller.signal})
+      const remoteAsset=study&&studyLevel!=='N5'&&
+        /^https:\/\/raw\.githubusercontent\.com\/ma5865366-stack\/doushi-biyori\/[0-9a-f]{40}\/(?:n43|n2)-study-audio\/$/.test(map.assetBase||'')&&
+        map.assetBase.endsWith('/'+directory+'/')?map.assetBase:null;
+      fetch((remoteAsset||'./'+directory+'/')+name,{headers:{Range:'bytes='+offset+'-'+end},signal:controller.signal})
        .then(async response=>{
          if(response.status===206){
-           if(response.headers.get('Content-Range')!=='bytes '+offset+'-'+end+'/'+size)throw Error('range');
+           const wanted='bytes '+offset+'-'+end+'/'+size;
+           const actual=response.headers.get('Content-Range');
+           // Raw's Content-Range is not CORS exposed. Exact digest below
+           // checks the returned clip as well as expected byte length.
+           if(actual!==wanted&&!(remoteAsset&&actual===null))throw Error('range');
            const data=await response.arrayBuffer();
            if(data.byteLength!==bytes)throw Error('clip length');
            return data;
@@ -216,7 +227,16 @@ window.PagesVoice=(()=>{
          }
          controller.abort();
          throw Error('clip unavailable');
-       }).then(data=>{
+       }).then(async data=>{
+         if(!active()||controller.signal.aborted)return;
+         if(remoteAsset){
+           const rowID=studyRowID(studyLevel,options.studyProsody);
+           const expected=fromWord?map.words?.[rowID]?.[4]:map.sentences?.[rowID]?.[2];
+           if(!/^[a-f0-9]{64}$/.test(expected||'')||!globalThis.crypto?.subtle)throw Error('missing published clip digest');
+           const hash=new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',data));
+           const hex=Array.from(hash,b=>b.toString(16).padStart(2,'0')).join('');
+           if(hex!==expected)throw Error('incorrect published clip');
+         }
          if(!active()||controller.signal.aborted)return;
          clearTimeout(timer);
          const expectedSeconds=fromExample||fromWord?recordedSeconds(data,fromWord):0;
@@ -235,7 +255,7 @@ window.PagesVoice=(()=>{
              audio.currentTime+.12<expectedSeconds))return showFailure();
            done();
          };
-         audio.onplaying=()=>{if(active()){playing();if(active())message(study?(fromWord?'AI 单词 · 东京式音调':'AI 例句 · 整句语调')+' · VOICEVOX Nemo / 女声1':
+         audio.onplaying=()=>{if(active()){playing();if(active())message(study?(fromWord?(Number.isInteger(studyAccent)?'AI 单词 · 东京式音调':'AI 单词 · 自然朗读'):'AI 例句 · 整句语调')+' · VOICEVOX Nemo / 女声1':
            'AI '+scope+'朗读 · VOICEVOX Nemo / 女声1',[['停止',abandon]])}};
          const attempt=()=>{if(active())audio.play()?.catch(e=>{
            if(!active())return;
@@ -270,5 +290,5 @@ window.PagesVoice=(()=>{
   device(); // Ask the browser for its voice list; do not start speech or downloads.
   window.addEventListener('pagehide',stop);
   return Object.freeze({available,label,play,stop,reading,auto,settings,hasClip:text=>!!recorded(text),exampleIndexReady,hasExample:text=>exampleRecord(text)!==null,hasWord:(key,expected)=>!!wordRecord(key,expected),hasStudyWord:(key,expected)=>!!studyWord(key,expected),
-    hasStudyExample:(id,text)=>!!studyExample(id,text),advancedWordKey});
+    hasStudyExample:(id,text,level)=>!!studyExample(id,text,level),advancedWordKey});
 })();

@@ -404,8 +404,10 @@ const readings={"こんにちは":"こんにちわ","こんばんは":"こんば
   const available=w=>w&&w.status!=='ready'?false:!!keyOf(w)||baseAvailable();
   const label=w=>keyOf(w)?'AI 单词录音 · VOICEVOX Nemo':baseLabel();
   const sentenceReady=w=>w?.status==='ready'&&!!w.ex?.trim();
-  const sentenceAvailable=w=>sentenceReady(w)&&(!PagesVoice.exampleIndexReady?.()||PagesVoice.hasExample(w.ex)||baseAvailable());
-  const sentenceLabel=w=>!sentenceReady(w)?'暂无核定例句':!PagesVoice.exampleIndexReady?.()?'录音索引未加载，请刷新':PagesVoice.hasExample(w.ex)?'AI 例句录音 · VOICEVOX Nemo':baseLabel();
+  const calibratedExampleLevel=w=>['N3','N2'].find(l=>PagesVoice.hasStudyExample?.(w.id,w.ex,l));
+  const calibratedWordLevel=w=>['N3','N2'].find(l=>PagesVoice.hasStudyWord?.(l+':'+w.id,identity(w)));
+  const sentenceAvailable=w=>sentenceReady(w)&&(calibratedExampleLevel(w)||!PagesVoice.exampleIndexReady?.()||PagesVoice.hasExample(w.ex)||baseAvailable());
+  const sentenceLabel=w=>!sentenceReady(w)?'暂无核定例句':calibratedExampleLevel(w)?'AI 例句 · 整句语调':!PagesVoice.exampleIndexReady?.()?'录音索引未加载，请刷新':PagesVoice.hasExample(w.ex)?'AI 例句录音 · VOICEVOX Nemo':baseLabel();
   function run(w,mode,options={}){
     stop();
     if(w?.status!=='ready'){options.onError?.('暂无已核对的读音');return false}
@@ -422,7 +424,9 @@ const readings={"こんにちは":"こんにちわ","こんばんは":"こんば
     if(host)host.textContent='';
     const word=mode!=='sentence';
     const rate=window.BiyoriGrammarRate?.rate(options.rate)??(options.rate||.9);
-    return PagesVoice.play(text,{rate,host,vocabExample:!word,headword:word?keyOf(w):undefined,wordIdentity:word?identity(w):undefined,onError:options.onError,onEnd(){
+    const study=word?(options.studyProsody||mode==='card')&&calibratedWordLevel(w):calibratedExampleLevel(w);
+    return PagesVoice.play(text,{rate,host,vocabExample:!word,headword:word?(study?study+':'+w.id:keyOf(w)):undefined,wordIdentity:word?identity(w):undefined,
+      ...(study?{studyLevel:study,studyProsody:w.id}:{}),onError:options.onError,onEnd(){
       if(mode==='card'&&w?.ex?.trim())return run(w,'sentence',options);
       options.onEnd?.();
     }});

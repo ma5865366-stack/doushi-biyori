@@ -19,7 +19,7 @@
 .advanced #tips:empty,.advanced #emptyAnswer:empty,.advanced #feedback:empty{margin:0;min-height:0;padding:0}
 .advanced #foot{margin-top:18px}
 .advanced #foot .otherDecks{display:flex;justify-content:flex-start;gap:6px 16px;margin:5px 0}
-</style><link rel="stylesheet" href="word-usage-card.css?v=20261220-usage-color"></head>
+</style><link rel="stylesheet" href="word-usage-card.css?v=20261220-usage-color"><link rel="stylesheet" href="n43-focus.css?v=20261221-flow"></head>
 <body class="advanced">
 <header><nav aria-label="进阶词汇导航">
 <a class="backHome" href="./" aria-label="返回今日学习"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>動詞日和</a>
@@ -44,6 +44,7 @@
 </div>
 </section>
 <p id="notice" role="alert" hidden></p>
+<section id="focusBookEntry" class="focusEntry" aria-labelledby="focusBookTitle" hidden><h2 id="focusBookTitle">进阶词汇</h2><p>背一组词，或到词库查找单词。</p><div class="focusEntryActions"><button type="button" class="main" id="focusBookQuick">开始背词</button><button type="button" id="focusBookLibrary">查看词库</button></div><div id="focusBookQuickSetup" hidden></div><details class="focusSecondary"><summary>复习和错题</summary><div class="focusEntryActions"><button type="button" id="focusBookReview">复习日程</button><button type="button" id="focusBookNotebook">错题本</button><button type="button" id="focusBookFullGroup">完整分组练习</button></div></details></section>
 <section class="workspace" id="workspace">
 <div class="left">
 <div class="controlLine">
@@ -66,7 +67,7 @@
 </div>
 <aside id="aside" aria-labelledby="levelWordlist">
 <div class="row listHead"><h2 id="levelWordlist" tabindex="-1">进阶词表</h2><small id="count" role="status"></small>
-<button id="closeList">返回词卡</button></div>
+<button id="closeList">返回词卡</button><button id="focusBookEntryBack" hidden>返回背词入口</button></div>
 <label class="searchBox"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" id="search" placeholder="日语、假名或中文" enterkeyhint="search" aria-label="搜索词表"></label>
 <div class="tabs" id="filters" role="group" aria-label="筛选词条"></div>
 <div id="listScope" hidden><span id="scopeLabel"></span><button id="clearList">清空筛选</button></div>
@@ -79,7 +80,7 @@
 <div class="otherDecks"><a href="n5.html">N5 基础</a><a href="bunpo.html#four">N4 进阶</a><a href="bunpo.html#today">今日任务</a><a href="learning-center.html">今日小结</a></div>
 <p>分组答错的词本轮末尾再练，整组通过后加入间隔复习。单练和错题重练不会顶掉未完成的分组。未核定的词不判分；没有可用声音的词不计为听写通过。</p>
 <p>学习记录保存在当前浏览器。换设备前在「设置」导出进度。</p>
-<p><a href="advanced-credits.html">词典与例句许可（JMdict／EDRDG、Tomoshi／Y1Z）</a> · <a href="https://github.com/stephenmk/yomitan-jlpt-vocab">参考分级（非官方考纲，CC BY-SA 4.0）</a> · <a href="./advanced-study-sources.txt">N3／N2 音调资料来源与许可</a> · <a href="n5-license.txt">图标许可</a></p>
+<p><a href="advanced-credits.html">词典与例句许可（JMdict／EDRDG、Tomoshi／Y1Z）</a> · <a href="https://github.com/stephenmk/yomitan-jlpt-vocab">参考分级（非官方考纲，CC BY-SA 4.0）</a> · <a href="./advanced-study-sources.txt">N3／N2 音调资料来源与许可</a> · <a href="https://voicevox.hiroshiba.jp/nemo/term/">AI 朗读：VOICEVOX Nemo（女声 1）</a> · <a href="n5-license.txt">图标许可</a></p>
 </details>
 </main>
 <dialog id="artViewer" aria-labelledby="artTitle">
@@ -101,13 +102,14 @@
 <script src="study-resume.js?v=fa38fe51792d"></script>
 <script src="./word-voice-map.js?v=e53bdff77bd5"></script><script src="vocab-example-voice-map.js?v=7169efda0dfc"></script>
 <script src="./grammar-rate.js?v=5d0671a1166d"></script>
-<script src="./pages-voice.js?v=d4e3281d18f0"></script>
-<script src="ten.js?v=6ac22bd350cc"></script><script src="pass.js?v=79ce0aff649b"></script>
-<script src="advanced-data.js?v=ec7af9c50561"></script><script src="./vocab-art-release.js?v=scene-1054"></script><script src="advanced-media.js?v=2a944aa5e0f7"></script><script src="advanced-reviewed-scenes.js?v=verified-primary-17-20261219"></script><script src="advanced-new-art-data.js?v=20261220r1"></script><script src="vocab-final-art-data.js?v=art224-20261220"></script><script src="advanced-new-art.js?v=art224-20261220"></script><script src="advanced-levels-data.js?v=1"></script>
+<script src="n43-study-voice-data.js?v=n43-prosody-20261221"></script>
+<script src="./pages-voice.js?v=n43-prosody-20261221"></script>
+<script src="ten.js?v=6ac22bd350cc"></script><script src="pass.js?v=79ce0aff649b"></script><script src="answer-senses.js?v=20261219r2"></script>
+<script src="advanced-data.js?v=ec7af9c50561"></script><script src="./vocab-art-release.js?v=scene-1054"></script><script src="advanced-media.js?v=n43-prosody-20261221"></script><script src="advanced-reviewed-scenes.js?v=verified-primary-17-20261219"></script><script src="advanced-new-art-data.js?v=20261220r1"></script><script src="vocab-final-art-data.js?v=art224-20261220"></script><script src="advanced-new-art.js?v=art224-20261220"></script><script src="advanced-levels-data.js?v=1"></script>
 <script src="advanced-examples-n2.js?v=9f8f8946bd32"></script><script src="advanced-examples-n3.js?v=a59418ce53ff"></script>
 <script src="advanced-review.js?v=5145d2a9d8e1"></script>
 <script src="study-write.js?v=1d8bb64d738d"></script>
 <script src="learning-catalog.js?v=c8653972199d"></script><script src="learning-evidence.js?v=20261219r2"></script>
 <script src="learning-advanced-schedule.js?v=b05116f48391"></script>
-<script src="reading-ruby.js?v=40a972a9787e"></script><script src="advanced-n2-ruby.js?v=ef1e8937ac3d"></script><script src="day-change.js?v=241219r1"></script><script src="advanced-study-data.js?v=20261220-usage-color"></script><script src="advanced-study-ruby-data.js?v=d44985d5809a"></script><script src="word-usage-card.js?v=20261220-usage-color"></script><script src="advanced-study.js?v=20261220-usage-color"></script><script src="study-note-ruby.js?v=7b48992879b7"></script><script src="advanced.js?v=art224-20261220"></script>
+<script src="reading-ruby.js?v=40a972a9787e"></script><script src="advanced-n2-ruby.js?v=ef1e8937ac3d"></script><script src="day-change.js?v=241219r1"></script><script src="advanced-study-data.js?v=20261220-usage-color"></script><script src="advanced-study-ruby-data.js?v=d44985d5809a"></script><script src="word-usage-card.js?v=20261220-usage-color"></script><script src="advanced-study.js?v=20261220-usage-color"></script><script src="study-note-ruby.js?v=7b48992879b7"></script><script src="advanced.js?v=20261221-flow"></script>
 </body></html>
