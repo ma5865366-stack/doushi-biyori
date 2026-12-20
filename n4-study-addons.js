@@ -28,6 +28,7 @@ window.N4StudyAddons=(()=>{
  }
  function memory(id,w,k,example){
   const m=entry(id,w,k)?.[2];if(!m||m[1]!==example)return '';
+  if(window.BiyoriUsageCard)return window.BiyoriUsageCard.render('n4',id.slice(1),m,'n4Usage');
   return '<section class="wu-memory n4Usage" aria-label="用法和记忆技巧"><h3>用法</h3><strong>'+(window.BiyoriStudyNoteRuby?.notes('n4',id.slice(1),m[0])??esc(m[0]))+'</strong><p>'+(window.BiyoriStudyNoteRuby?.notes('n4',id.slice(1),m[2])??esc(m[2]))+'</p></section>';
  }
  return {reading,pitch,memory};

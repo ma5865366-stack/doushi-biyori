@@ -1,0 +1,48 @@
+/* Keep the canvas black and the illustration untouched. Color is confined to the usage rows. */
+body.foundationN5 .wu-memory.wu-structured,
+#n4Board .wu-memory.wu-structured,
+body.advanced #stage .wu-memory.wu-structured {
+  display:block; width:auto; min-width:0; box-sizing:border-box;
+  margin:12px 0 0; padding:0; border:0; background:#000;
+  color:#e9e7ef; text-align:start;
+}
+.wu-memory.wu-structured .wu-title {
+  display:flex; align-items:center; gap:.55rem; margin:0 0 .6rem;
+  color:#d8c6ff; font-size:.94rem; font-weight:720; letter-spacing:.035em;
+}
+.wu-title::before {
+  content:""; width:.48rem; height:.48rem; border-radius:50%;
+  background:currentColor; flex:0 0 auto;
+}
+.wu-detail {
+  margin:0; padding:0; display:grid; gap:1px;
+  background:#26232e; border:1px solid #26232e; border-radius:.75rem; overflow:hidden;
+}
+.wu-row {
+  --wu-accent:#d5c5fa;
+  position:relative; min-width:0; display:grid; grid-template-columns:2.5em minmax(0,1fr);
+  gap:clamp(.42rem,1.5vw,.88rem); align-items:baseline; padding:.44rem .7rem .48rem .8rem;
+  border-inline-start:2px solid var(--wu-accent); background:#000;
+}
+.wu-row--rule {--wu-accent:#a7cbff}
+.wu-row--example {--wu-accent:#9be6bd}
+.wu-row--caution {--wu-accent:#ffcb86}
+.wu-row dt {color:var(--wu-accent);font-size:.83rem;font-weight:700;letter-spacing:.015em;white-space:nowrap}
+.wu-row dd {
+  margin:0; min-width:0; color:#e9e7ef; line-height:1.68; font-size:.95rem;
+  overflow-wrap:anywhere; text-wrap:pretty;
+}
+.wu-row--rule dd {color:#c0d9ff;font-weight:640}
+.wu-row--example dd {color:#b5edce;font-size:1.01rem;font-weight:600}
+.wu-row--caution dd {color:#ffd5a0}
+.wu-quote {color:#b6d5ff;font-weight:610}
+.wu-row--caution .wu-quote {color:#ffe2bb}
+.wu-memory.wu-structured .wu-row rt {color:var(--wu-accent)}
+@media (max-width:420px) {
+  .wu-row {padding-inline:.55rem;gap:.38rem}
+  .wu-row dd {font-size:.92rem}
+}
+@media (forced-colors:active) {
+  .wu-detail,.wu-row {border-color:CanvasText}
+  .wu-row dt,.wu-quote {font-weight:750}
+}
