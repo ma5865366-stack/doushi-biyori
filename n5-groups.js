@@ -396,8 +396,9 @@ globalThis.N5Groups=(()=>{
    isAssisted:()=>helped()
   });
   discardDraft=drop;
+  let submitting=false;
   async function answer(forgot=false,auto=false){
-   if(shown!==el||el.readOnly||Spelling.busy(el))return;
+   if(submitting||shown!==el||el.readOnly||Spelling.busy(el))return;
    const val=el.value,fb=$('groupFeedback');
    if(hear&&!heard){fb.textContent='还没播完读音，不记错。请播放后再作答。';return}
    if(!forgot&&!Spelling.kana(val)){fb.textContent='请先输入答案。';return}
@@ -406,13 +407,15 @@ globalThis.N5Groups=(()=>{
    if(!forgot&&!ok&&Spelling.promptWordFormat(el,fb,accepted))return
    if(!hear&&!forgot&&!ok&&Spelling.promptN5NearWord(bank[i],el,fb)){shelfHint=true;drop?.refresh?.();return}
    if(hear&&!forgot&&!ok&&Spelling.promptHomophone('N5:'+i,bank[i],el,fb))return
-   const result=await gradeAttempt(ok,forgot?'':val,helped)
+   submitting=true;let result
+   try{result=await gradeAttempt(ok,forgot?'':val,helped)}finally{submitting=false}
    if(!result)return
    drop?.()
    if(shown!==el||!el.isConnected)return
    $('groupDefer')?.remove()
    const next=result.finished?'ready':(data.active?.phase||phase)
-   if(result.finished&&!auto)return finishScreen(result.finished)
+   const readAnswer=!hear&&!forgot
+   if(result.finished&&!auto&&!readAnswer)return finishScreen(result.finished)
 
    stop();el.readOnly=true;el.className=ok?'ok':'wrong';$('groupCheck').hidden=$('groupForget').hidden=true;
    fb.className=ok?'ok':'wrong';
@@ -421,9 +424,14 @@ globalThis.N5Groups=(()=>{
    fb.innerHTML=Ten.feedback(ok,ok?(result.exposed?'提示后答对':'通过'):retryOnly?'还没答对，可以再试一次。':'已记入错题本，稍后再考这词。')+detail+'<p lang="ja">'+esc(w)+'（'+esc(sense?sense.reading:k+(alt?(hear?'；另读 '+alt+'，本题按录音判定':' / '+alt):''))+'） · '+esc(sense?sense.meaning:z)+'</p>'+(sense?'<p lang="ja">'+AnswerSenses.jp(sense,prefs.ruby)+'</p><small>'+AnswerSenses.credit(sense)+'</small>':a.focus?N5Daily.spellingContext(i,true):'')+'<div class="row"><button id="groupReplay">听单词</button><button id="groupReplayScene">听完整例句</button>'+sentenceSpeed()+'<button class="main" id="groupAfter">'+(retryOnly?retryLabel(ok):result.finished?'查看结果':next!==phase?'开始'+taskName(data.active):'下一题')+'</button></div>';
    if(practice)fb.insertAdjacentHTML('afterbegin','<p>相近复练 · 没有计分，旧错题仍保留。</p>')
    $('groupReplay').onclick=e=>play(e.currentTarget,sense?sense.word:clip(i))
-   bindSentence($('groupReplayScene'),()=>sense?sense.sentence:clip(i,true))
+   const exampleSource=()=>sense?sense.sentence:clip(i,true,false,readAnswer)
+   bindSentence($('groupReplayScene'),exampleSource)
    $('groupAfter').onclick=retryOnly?retryNext(ok):()=>{if(result.finished)finishScreen(result.finished);else show();if(shown)shown.focus({preventScroll:true})};$('groupAfter').focus({preventScroll:true});
-   if(ok&&prefs.auto&&!retryOnly)Spelling.proceed($('groupAfter'),()=>prefs.auto&&!dlg.hidden&&!$('prefs').open&&!fb.querySelector('.speaking'))
+   const proceed=()=>Spelling.proceed($('groupAfter'),()=>prefs.auto&&!dlg.hidden&&shown===el&&!$('prefs').open&&!fb.querySelector('.speaking'))
+   if(readAnswer){
+    fb.scrollIntoView?.({block:'nearest'})
+    play($('groupReplayScene'),exampleSource(),'sentence',ok&&!retryOnly?proceed:undefined)
+   }else if(ok&&prefs.auto&&!retryOnly)proceed()
    else fb.scrollIntoView?.({block:'nearest'})
   }
   Spelling.watch($('groupForm'),'#groupInput',()=>{

@@ -433,7 +433,7 @@ function show(n,legacyDraftAid=false,passive=false){
   }:undefined)
  }
  if($('nativeWord'))$('nativeWord').onclick=e=>play(e.currentTarget,clip(n,false,true),'word')
- bindSentence($('sentence'),()=>clip(n,true,false,!mode))
+ bindSentence($('sentence'),()=>clip(n,true,false,true))
  $('tr').onclick=()=>setExampleTranslation(!prefs.trans)
  $('again').onclick=()=>markAndAdvance(2)
  // A corrected word remains in review, even if the learner skips a retry.
@@ -566,8 +566,8 @@ async function grade(manual){
    Spelling.liveWordHelp.done(opened)
    dropCard?.();locked=true
    renderSpellingPass(el,Spelling.writtenReading(val,k),saved.aided?'assisted':'independent')
-   if(!manual&&prefs.auto)Spelling.proceed($('check'),()=>prefs.auto&&!$('dayDialog').open&&$('groupDialog')?.hidden!==false&&!$('prefs').open&&!document.querySelector('.speaking'))
-   else if(!document.querySelector('.speaking'))planNext()
+   const sense=AnswerSenses.resolved(w,k,val)
+   play($('sentence'),sense?sense.sentence:clip(n,true,false,true),'sentence',planNext)
    return
   }
   wrongSubmissions.set(el,t);el.dataset.missed='1';noteSpellHint(n)
@@ -579,6 +579,8 @@ async function grade(manual){
   if(w==='開ける'&&['開く','あく'].includes(t))fb.innerHTML+='<p>「窓が開く」是窗户开了。这题要表达把窗户打开，用「窓を開ける」。</p>'
   if(w==='開く'&&['開ける','あける'].includes(t))fb.innerHTML+='<p>「窓を開ける」是把窗户打开。这题要表达窗户开了，用「窓が開く」。</p>'
   fb.innerHTML+='<p>正确写法　'+w+'（'+k+(a?' / '+a:'')+'） · 已加入待复习</p>';el.select();stats()
+  $('example').hidden=false
+  play($('sentence'),clip(n,true,false,true),'sentence')
  },fb)
 }
 Spelling.watch(document,'#answer',()=>{if(!$('dayDialog').open&&$('groupDialog')?.hidden!==false&&!$('prefs').open)grade(false)})

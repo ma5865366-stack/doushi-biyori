@@ -211,7 +211,7 @@ globalThis.N5Daily=(()=>{
   if(!parts||!parts[2]||!parts[0]&&!parts[1])return '';
   // The same spelling grader accepts some alternate readings. Do not pair
   // an alternate with a canonical sentence that may express a different sense.
-  if(alt&&alt!==k||N5Reading.presentation('spelling',bank[i]))return '';
+  if(!show&&(alt&&alt!==k||N5Reading.presentation('spelling',bank[i])))return '';
   const plain=s=>s.replace(/<rt>.*?<\/rt>|<[^>]+>/g,'');
   const frame=plain(parts[0]+parts[1]);
   if(!show&&[w,k].some(a=>a.length>1&&frame.includes(a)))return '';
@@ -282,7 +282,7 @@ globalThis.N5Daily=(()=>{
    $('listenDay').onclick=e=>play(e.currentTarget,clip(i),'word',undefined,true,heardHint)
    if($('nativeDay'))$('nativeDay').onclick=e=>play(e.currentTarget,clip(i,false,true),'word',undefined,true,heardHint)
    $('dayForm').onsubmit=e=>{e.preventDefault();Spelling.submit($('dayInput'),()=>gradeDay(true),()=>{$('result').textContent='请先确认日语输入法的候选词，再点检查。'})}
-   $('giveUp').onclick=()=>answer(false,'先看读音，稍后再拼一次。')
+   $('giveUp').onclick=()=>answer(false,'先看读音，稍后再拼一次。',null,false,true)
    const el=$('dayInput')
    el.oninput=()=>{clearTimeout(live);el.className='';$('result').textContent=''}
    el.focus({preventScroll:true})
@@ -312,7 +312,7 @@ globalThis.N5Daily=(()=>{
   return answer(false,errorHint(t,target))
  }
  Spelling.watch(dlg,'#dayInput',()=>gradeDay(false))
- async function answer(ok,msg,choice,automatic=false){
+ async function answer(ok,msg,choice,automatic=false,forgot=false){
   if(!cur||cur.answered||cur.saving)return
   const item=cur,{i,k,retry}=item,[w,kana,z,alt]=bank[i],el=$('dayInput')
   const value=el?.value??choice??'',hint=k==='s'&&(item.hintHeard===true||hasSpellHint(i))
@@ -385,10 +385,20 @@ globalThis.N5Daily=(()=>{
    info.insertAdjacentHTML('beforeend','<p lang="ja">'+AnswerSenses.jp(sense,prefs.ruby)+'</p><small>'+AnswerSenses.credit(sense)+'</small><div class="dayAudio"><button type="button" class="mini" id="answerSentence">听本句</button>'+sentenceSpeed()+'</div>')
    bindSentence($('answerSentence'),()=>sense.sentence)
   }
+  if(el&&!sense){
+   $('result').querySelector('.explain').insertAdjacentHTML('beforeend','<div class="dayAudio"><button type="button" class="mini" id="answerSentence">听本句</button>'+sentenceSpeed()+'</div>')
+   bindSentence($('answerSentence'),()=>clip(i,true,false,true))
+  }
   if(!el)bindSentence($('listenDay'),()=>['s','g'].includes(item.scene.code)?clip(i,true):sentenceClip(i,item.scene.parts))
   $('nextTask').onclick=item.target?(ok?()=>{dlg.close();N5Notebook.open()}:()=>retryFromBook(i,item.task)):()=>question()
-  if(automatic&&prefs.auto&&!item.target)Spelling.proceed($('nextTask'),()=>prefs.auto&&dlg.open&&!dlg.querySelector('.speaking'))
-  else if(el&&ok&&prefs.auto&&next?.k==='s'&&!next.retry)auto=setTimeout(()=>{if(!document.hidden&&dlg.open&&!dlg.querySelector('.speaking'))question()},1700)
+  if(el&&!forgot&&Spelling.kana(value)){
+   const advanceAfterAudio=()=>{
+    if(!ok||item.target||cur!==item||!prefs.auto||!dlg.open)return
+    if(automatic)Spelling.proceed($('nextTask'),()=>cur===item&&prefs.auto&&dlg.open&&!dlg.querySelector('.speaking'))
+    else if(next?.k==='s'&&!next.retry)auto=setTimeout(()=>{if(cur===item&&prefs.auto&&!document.hidden&&dlg.open&&!dlg.querySelector('.speaking'))question()},1700)
+   }
+   play($('answerSentence'),sense?sense.sentence:clip(i,true,false,true),'sentence',advanceAfterAudio)
+  }
   $('nextTask').focus({preventScroll:true})
   if(dlg.scrollHeight>dlg.clientHeight)dlg.scrollTop=dlg.scrollHeight
  }
