@@ -221,29 +221,30 @@ function planNext(){
   timer=setTimeout(()=>{if(prefs.auto&&!$('dayDialog').open&&$('groupDialog')?.hidden!==false&&locked&&!document.hidden&&!$('prefs').open)advance()},1700)
  }
 }
-function clip(n,sentence=false,preferNative=false){
+function clip(n,sentence=false,preferNative=false,studyProsody=false){
  const [,k,,,native]=bank[n]
  if(!sentence){
   const headword='N5:'+n,wordIdentity=bank[n].slice(0,2)
-  if(!preferNative&&PagesVoice.hasWord?.(headword,wordIdentity))return {say:k,headword,wordIdentity}
+  if(!preferNative&&(PagesVoice.hasWord?.(headword,wordIdentity)||studyProsody&&PagesVoice.hasStudyWord?.(headword,wordIdentity)))return {say:k,headword,wordIdentity,...(studyProsody?{studyProsody:n}:{})}
   return native?'n5sound/'+n+'.mp3':{say:k}
  }
- return sentenceClip(n,scenes[n].slice(2))
+ return sentenceClip(n,scenes[n].slice(2),studyProsody)
 }
-function sentenceClip(n,[left,right]){
+function sentenceClip(n,[left,right],studyProsody=false){
  // Match the exact displayed sentence, not the ruby pronunciation or another
  // scene with the same headword. Preserve the old reading only for missing clips.
  const [w,k]=bank[n],text=(left+w+right).replace(/<rt>.*?<\/rt>|<[^>]+>/g,'')
  const fallbackText=PagesVoice.reading(left+k+right)
+ if(studyProsody&&PagesVoice.hasStudyExample?.(n,text))return {say:text,vocabExample:true,fallbackText,studyProsody:n}
  return (PagesVoice.exampleIndexReady?.()===false||PagesVoice.hasExample?.(text))?{say:text,vocabExample:true,fallbackText}:{say:fallbackText}
 }
 // Only study cards may chain an example. Test prompts and manual replays stay single-clip.
 function readStudyCard(n,wordButton,sentenceButton,group=false){
- play(wordButton,clip(n),group?'autoGroup':'auto',()=>{
+ play(wordButton,clip(n,false,false,true),group?'autoGroup':'auto',()=>{
   if(!prefs.autoWord||!prefs.autoExample||document.hidden||$('prefs').open||$('dayDialog').open)return
   if(!sentenceButton?.isConnected||sentenceButton!==$(group?'tenExample':'sentence'))return
   if(group?$('groupDialog').hidden:mode||id!==n||$('groupDialog')?.hidden===false)return
-  play(sentenceButton,clip(n,true),'sentence',undefined,false)
+  play(sentenceButton,clip(n,true,false,true),'sentence',undefined,false)
  })
 }
 // onStart records an exposed spelling answer, after remains full-playback only
@@ -300,7 +301,7 @@ function play(el,src,kind='word',after,reveal=!kind.startsWith('auto'),onStart){
    })
    voiceNotice.observe(host,{childList:true,subtree:true})
   }
-  return PagesVoice.play(src.say,{rate,host,headword:src.headword,wordIdentity:src.wordIdentity,vocabExample:src.vocabExample,fallbackText:src.fallbackText,onStart:firstSound,onEnd:()=>finish(false),onError:message=>{
+  return PagesVoice.play(src.say,{rate,host,headword:src.headword,wordIdentity:src.wordIdentity,vocabExample:src.vocabExample,fallbackText:src.fallbackText,studyProsody:src.studyProsody,onStart:firstSound,onEnd:()=>finish(false),onError:message=>{
     if(serial!==playSerial||done)return
     done=true;el.classList.remove('speaking');host.textContent=message
   }})
@@ -427,17 +428,20 @@ function show(n,legacyDraftAid=false,passive=false){
  $('stage').innerHTML='<div class="sheet fcCard '+(mode?'fcSpell':'fcStudy')+'"><div class="head"><span>第 '+groupOf(n)+' 组　·　'+(n+1)+' / 673</span><span>'+labels[state(n)]+'</span></div><div class="entry"><div class="term">'+(mode?'<small>'+(reading?N5Reading.instruction:'看中文，写日语')+'</small>':n5CardReading(k))+'<h2 class="'+(word.length>4?'long':'')+'" lang="'+(mode?'zh':'ja')+'">'+word+'</h2>'+(mode?'':n5CardReading(k,true)+(window.BiyoriN5Pitch?.render(n,w,k)||'')+(window.BiyoriWordUsage?.marks(w,k)||'')+'<p>'+z+'</p>'+(a?'<small>也读 '+a+'</small>':''))+'<button class="speak" id="audio">'+soundIcon+(PagesVoice.hasWord?.('N5:'+n,bank[n])?'听单词':u?'真人读音':'日语朗读')+'</button>'+(!mode&&u&&PagesVoice.hasWord?.('N5:'+n,bank[n])?'<button type="button" class="legacy-word-voice" id="nativeWord">真人录音</button>':'')+'</div>'+(mode?'':art(n))+'</div><div id="wordVoiceTip" class="n5VoiceTip" role="status"></div>'+(mode?'':artCaption(n))+(mode?'<form id="spell"><input id="answer" lang="ja" placeholder="'+(reading?N5Reading.placeholder:'输入假名或日语写法')+'" aria-label="拼写答案" aria-describedby="feedback" enterkeyhint="done" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off"><button id="check">检查</button></form><div id="feedback" role="status"></div>':'')+'<div id="example" class="example" '+(mode?'hidden':'')+'>'+example(n)+'</div>'+(mode?'':(window.BiyoriWordUsage?.memory(w,k)||''))+'</div><div class="actions"><button class="againBtn" id="again">待复习</button><button class="main" id="known">'+(mode?'已会，跳过':'认识，下一词')+'</button></div>'+(mode?'':'<button id="singleKnown" hidden>用这个词开始 10 词练习</button>')
  $('audio').onclick=e=>{
   const button=e.currentTarget
-  play(button,clip(n),'word',planNext,true,mode&&!locked?()=>{
+  play(button,clip(n,false,false,!mode),'word',planNext,true,mode&&!locked?()=>{
    if(mode&&!locked&&id===n&&button===$('audio'))noteSpellHint(n)
   }:undefined)
  }
  if($('nativeWord'))$('nativeWord').onclick=e=>play(e.currentTarget,clip(n,false,true),'word')
- bindSentence($('sentence'),()=>clip(n,true))
+ bindSentence($('sentence'),()=>clip(n,true,false,!mode))
  $('tr').onclick=()=>setExampleTranslation(!prefs.trans)
  $('again').onclick=()=>markAndAdvance(2)
  // A corrected word remains in review, even if the learner skips a retry.
  $('known').onclick=()=>markAndAdvance(mode&&(assisted||hasSpellHint(n)||Spelling.liveWordHelp.hinted(shelfVisibleAid))?2:1)
- if(!mode)bindRecognition()
+ if(!mode){
+  window.BiyoriN5ReadingLayout?.arrange($('stage').firstElementChild)
+  bindRecognition()
+ }
  if(mode){
  $('spell').onsubmit=e=>{e.preventDefault();if(locked)advance();else Spelling.submit($('answer'),()=>grade(true),()=>{$('feedback').textContent='请先确认日语输入法的候选词，再点检查。'})}
  $('answer').oninput=e=>{
@@ -474,7 +478,7 @@ function advance(){
  let a=pool().filter(i=>!round.includes(i))
  if(!filter){const fresh=a.filter(i=>!state(i));a=fresh.length?fresh:a.filter(i=>state(i)===2)}
  show(a[0]??-1);if(mode)$('answer')?.focus({preventScroll:true})
- else if(id>=0&&document.querySelector('#stage .fcStudy .entry')?.getBoundingClientRect().bottom>$('known')?.getBoundingClientRect().top)scrollN5CardIntoView()
+ else if(id>=0&&$('known')?.getBoundingClientRect().bottom>(window.visualViewport?.height??innerHeight))scrollN5CardIntoView()
 }
 function errorHint(t,k){
  let i=0;while(i<k.length&&t[i]===k[i])i++

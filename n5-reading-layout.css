@@ -1,0 +1,113 @@
+/* N5 recognition: no action bar overlays reading content. */
+body.foundationN5 #stage .fcStudy+.actions,
+body.foundationN5 #groupDialog #groupBody:has(>.tenCard)>.row:has(>#groupAdvance) {
+  position:static;inset:auto;z-index:auto;margin:8px 0 0;
+  padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;
+}
+body.foundationN5 #groupDialog #groupBody:has(>.tenCard) {padding-bottom:0}
+body.foundationN5 #stage .fcStudy+.actions button,
+body.foundationN5 #groupDialog #groupBody:has(>.tenCard)>.row:has(>#groupAdvance)>button {min-height:44px}
+body.foundationN5 .fcStudy .n5VoiceTip:empty {display:none}
+body.foundationN5 main:has(#stage .fcStudy) {padding-bottom:20px}
+body.foundationN5 .toolbar {scroll-margin-block-start:55px}
+
+body.foundationN5 :is(#stage .fcStudy,#groupBody) .entry.n5ReadingEntry {
+  display:grid;grid-template-columns:minmax(0,1fr);align-items:start;
+  gap:9px;min-height:0;padding:10px 15px;
+}
+body.foundationN5 #groupBody .entry.n5ReadingEntry {padding-inline:0}
+.n5ReadingEntry :is(.n5ReadingMain,.n5ReadingVisual) {min-width:0}
+body.foundationN5 :is(#stage .fcStudy,#groupBody) .n5ReadingEntry .art {
+  display:flex;align-items:center;justify-content:center;
+  width:min(100%,280px,35svh);max-width:100%;height:auto;
+  max-height:none;aspect-ratio:1!important;margin:0 auto;background:#000;
+}
+body.foundationN5 .n5ReadingEntry .art::before,
+body.foundationN5 .n5ReadingEntry .art::after {display:none}
+body.foundationN5 .n5ReadingEntry .art img {
+  width:100%;height:100%;object-fit:contain!important;
+  filter:none;opacity:1;mask-image:none;
+}
+body.foundationN5 :is(#stage .fcStudy,#groupBody) .n5ReadingEntry .example {
+  padding:6px 0 0;margin:6px 0 0;min-width:0;
+}
+body.foundationN5 :is(#stage .fcStudy,#groupBody) .n5ReadingEntry .example .jp {
+  font-size:clamp(1.08rem,2.1vw,1.43rem);line-height:1.7;
+  overflow-wrap:anywhere;margin:0;
+}
+body.foundationN5 .n5ReadingEntry :is(#cn,#groupCn) {margin:3px 0 0;font-size:.93rem;line-height:1.4}
+body.foundationN5 #groupBody .n5ReadingEntry .tenCn {margin:0 0 5px}
+body.foundationN5 .n5ReadingEntry .fcCaption {padding-inline:0;text-align:center}
+
+@media (orientation:landscape) and (min-width:745px) {
+  body.foundationN5:has(#stage .fcStudy) :is(main,header nav) {width:min(1180px,calc(100% - 36px))}
+  body.foundationN5:has(#stage .fcStudy) main {padding-inline:0}
+  body.foundationN5:has(#stage .fcStudy) header nav {min-height:44px;height:auto}
+  body.foundationN5:has(#stage .fcStudy) main>.hero {
+    display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;
+    gap:12px;padding:7px 0 0;margin:0 0 4px;
+  }
+  body.foundationN5:has(#stage .fcStudy) .hero .fcHeading {gap:8px;margin:0}
+  body.foundationN5:has(#stage .fcStudy) .hero h1 {
+    font-size:clamp(1rem,2.15vw,1.42rem);line-height:1.2;white-space:nowrap;
+  }
+  body.foundationN5:has(#stage .fcStudy) .hero .fcQuick {
+    display:grid;grid-template-columns:1.35fr repeat(4,minmax(0,1fr));align-items:stretch;
+    gap:5px;margin:0;padding:0;
+  }
+  body.foundationN5:has(#stage .fcStudy) .hero :is(.fcQuick>button,.fcQuick>#focusTen,#daily) {
+    min-height:44px;padding:3px 6px;font-size:clamp(.69rem,1.15vw,.88rem);line-height:1.2;
+  }
+  body.foundationN5:has(#stage .fcStudy) .hero #focusTen b {font-size:inherit}
+  body.foundationN5:has(#stage .fcStudy) .hero #focusTenHint {font-size:.69rem}
+  body.foundationN5:has(#stage .fcStudy) #n5ShelfScope {margin:1px 0;font-size:.75rem}
+  body.foundationN5:has(#stage .fcStudy) .toolbar {margin:0 0 5px;padding:0;gap:6px}
+  body.foundationN5:has(#stage .fcStudy) .toolbar :is(select,button) {min-height:39px}
+  body.foundationN5:has(#stage .fcStudy) .workspace {gap:8px}
+
+  body.foundationN5 :is(#stage .fcStudy,#groupBody) .entry.n5ReadingEntry {
+    grid-template-columns:minmax(0,1.22fr) minmax(260px,1fr);
+    column-gap:clamp(14px,2.7vw,32px);padding:5px clamp(13px,2vw,25px);
+  }
+  body.foundationN5 #groupBody .entry.n5ReadingEntry {padding-inline:0}
+  body.foundationN5 #stage .fcStudy>.head {padding:4px clamp(13px,2vw,25px) 0;font-size:.8rem}
+  body.foundationN5 :is(#stage .fcStudy,#groupBody) .n5ReadingEntry .term {
+    display:block;min-width:0;padding:0;margin:0;
+  }
+  body.foundationN5 .n5ReadingEntry .term .kana {font-size:1.04rem;line-height:1.2}
+  body.foundationN5 :is(#stage .fcStudy,#groupBody) .n5ReadingEntry .term h2 {
+    font-size:clamp(2rem,4.05vw,3.6rem);line-height:1.08;margin:2px 0 4px;overflow-wrap:anywhere;
+  }
+  body.foundationN5 .n5ReadingEntry .term .n5Pitch {margin:2px 0 3px}
+  body.foundationN5 :is(#stage .fcStudy,#groupBody) .n5ReadingEntry .term p {
+    margin:4px 0;font-size:1rem;line-height:1.35;
+  }
+  body.foundationN5 :is(#stage .fcStudy,#groupBody) .n5ReadingEntry .term :is(.speak,.legacy-word-voice) {
+    display:inline-flex;align-items:center;vertical-align:middle;
+    min-height:44px;margin:2px 5px 0 0;padding-block:4px;
+  }
+  body.foundationN5 :is(#stage .fcStudy,#groupBody) .n5ReadingEntry .art {
+    width:min(100%,37svh,345px);margin:auto;
+  }
+  body.foundationN5 #stage .fcStudy #wordVoiceTip {padding:0}
+  body.foundationN5 :is(#stage .fcStudy,#groupBody) .n5ReadingEntry .wu-memory {
+    margin:6px 0 0;padding:0;min-width:0;
+  }
+  body.foundationN5 .n5ReadingEntry .wu-title {margin:0 0 4px;font-size:.9rem}
+  body.foundationN5 .n5ReadingEntry .wu-row {padding:.16rem .56rem;gap:.5rem}
+  body.foundationN5 .n5ReadingEntry .wu-row dd {font-size:.88rem;line-height:1.48}
+}
+
+@media (orientation:portrait), (max-width:744px) {
+  /* Single-column reading order on phones. Do not squeeze text or overlay buttons. */
+  body.foundationN5 :is(#stage .fcStudy,#groupBody) .n5ReadingEntry :is(.n5ReadingMain,.n5ReadingVisual) {display:contents}
+  body.foundationN5 .n5ReadingEntry .term {grid-row:1}
+  body.foundationN5 .n5ReadingEntry #wordVoiceTip {grid-row:2}
+  body.foundationN5 .n5ReadingEntry .art {grid-row:3}
+  body.foundationN5 .n5ReadingEntry .fcCaption {grid-row:4}
+  body.foundationN5 .n5ReadingEntry .example {grid-row:5}
+  body.foundationN5 .n5ReadingEntry .wu-memory {grid-row:6}
+}
+@media (max-width:480px) {
+  body.foundationN5 .hero .fcQuick :is(b,#dayAction) {white-space:normal;overflow-wrap:anywhere}
+}

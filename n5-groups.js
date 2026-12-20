@@ -1,6 +1,7 @@
 /* N5 study groups use a stable snapshot of word IDs and independent queues. */
 globalThis.N5Groups=(()=>{
  const storage='biyori.n5.groups.v1',dlg=$('groupDialog'),body=$('groupBody');
+ const quickSizes=[5,10,15,20];
  const sizeOK=n=>Number.isInteger(n)&&n>=1&&n<=673;
  const word=i=>Number.isInteger(i)&&i>=0&&i<673;
  const idList=a=>Array.isArray(a)&&a.length<=673&&a.every(word)&&new Set(a).size===a.length;
@@ -52,7 +53,7 @@ globalThis.N5Groups=(()=>{
   if(!raw||!sizeOK(raw.size)||!idList(raw.done))throw Error('N5 分组数据无效');
   const s=raw.active;
   if(s){
-   if(s.focus===true&&(s.pick!=null||s.ids?.length>10||!['study','recall','ready'].includes(s.phase)||!idList(s.aided??[])||(s.aided??[]).some(i=>!s.ids?.includes(i))))throw Error('N5 快速分组数据无效');
+   if(s.focus===true&&(s.pick!=null||s.ids?.length>Math.max(...quickSizes)||!['study','recall','ready'].includes(s.phase)||!idList(s.aided??[])||(s.aided??[]).some(i=>!s.ids?.includes(i))))throw Error('N5 快速分组数据无效');
    if(!idList(s.ids)||!s.ids.length||!idList(s.queue)||!idList(s.missed)||(s.pick==null?s.ids.some(i=>raw.done.includes(i)):
        !GroupPicker.valid(s.pick,raw.size,673,s.ids.length)||s.ids.some(i=>Math.floor(i/raw.size)+1!==s.pick))||
       ![...s.queue,...s.missed].every(i=>s.ids.includes(i))||![...Ten.steps,'ready'].includes(s.phase)||
@@ -84,7 +85,7 @@ globalThis.N5Groups=(()=>{
   $('groupHint').textContent=a?(a.pick?'第 '+a.pick+' 组 · ':'')+a.ids.length+' 词 · '+taskName(a):'每组 '+data.size+' 词 · 已通过 '+data.done.length+'/673';
   if(typeof bindRecognition==='function')bindRecognition({canStart,recognize});
   $('learnGroupLabel').textContent='自选分组';
-  $('focusTenLabel').textContent=a?'继续本组（'+a.ids.length+' 词）':'开始背 10 个词';
+  $('focusTenLabel').textContent=a?'继续本组（'+a.ids.length+' 词）':'开始背词';
   $('focusTenHint').textContent=a?taskName(a):'词卡 → 拼写';
  }
  let writing=false
@@ -142,13 +143,14 @@ globalThis.N5Groups=(()=>{
   if(!canStart(i))return setup()
   if(await begin(10,i))show()
  }
- async function quickTen(){
+ async function quickTen(size=10){
+  if(!quickSizes.includes(size))size=10;
   if(loadFailed||data.active)return setup();
   if(!all.some(i=>!state(i)&&!data.done.includes(i))){
    page('没有未开始的新词','<p>已认读的词和到期复习还可以继续练。现有记录没有改动。</p><button class="main" id="focusReview">查看复习</button>');
    $('focusReview').onclick=review;return;
   }
-  if(await begin(10,undefined,true))show();
+  if(await begin(size,undefined,true)){show();return true}return false;
  }
  function scored(s,ok,helped=false){
   let next={...s,queue:s.queue.slice(),missed:s.missed.slice()}
@@ -238,8 +240,8 @@ globalThis.N5Groups=(()=>{
  }
  function review(){close();$('reviewDay').click()}
  function bindSound(i,autoplay,example){
-  const b=$('groupAudio');b.onclick=()=>play(b,clip(i));
-  if(autoplay&&prefs.autoWord){if(example)readStudyCard(i,b,example,true);else play(b,clip(i),'autoGroup')}
+  const b=$('groupAudio');b.onclick=()=>play(b,clip(i,false,false,true));
+  if(autoplay&&prefs.autoWord){if(example)readStudyCard(i,b,example,true);else play(b,clip(i,false,false,true),'autoGroup')}
  }
  function show(){return render(data.active)}
  function retry(i,task){
@@ -267,8 +269,11 @@ globalThis.N5Groups=(()=>{
   const held=a.dailyHeld?.length||0
   if(a.focus){
    const remaining=all.filter(i=>!state(i)&&!data.done.includes(i)).length;
-   page('这一组背完了','<p>本组 '+a.ids.length+' 词完成拼写确认。'+(a.missed.length?a.missed.length+' 词订正后通过。':'')+(a.ids.length>held?'已安排复习。':'')+'</p>'+(remaining?'<button class="main" id="focusNext">开始下一组 '+Math.min(10,remaining)+' 个词</button>':'')+'<button id="focusDoneReview">查看复习</button>');
-   if(remaining)$('focusNext').onclick=quickTen;
+   page('这一组背完了','<p>本组 '+a.ids.length+' 词完成拼写确认。'+(a.missed.length?a.missed.length+' 词订正后通过。':'')+(a.ids.length>held?'已安排复习。':'')+'</p>'+(remaining?'<button class="main" id="focusNext">选词数，开始下一组</button>':'')+'<button id="focusDoneReview">查看复习</button>');
+   if(remaining)$('focusNext').onclick=()=>{
+    const entry=$('n5EntryStart');if(!entry)return quickTen();
+    close();setTimeout(()=>{if(dlg.hidden)entry.click()},0);
+   };
    $('focusDoneReview').onclick=review;return;
   }
   page('本组已完成','<p>本组 '+(a.ids.length-held)+' 词已加入间隔复习，'+a.missed.length+' 词订正后通过。</p>'+
@@ -302,17 +307,27 @@ globalThis.N5Groups=(()=>{
   }
   if(a.phase==='study'){
    const i=a.ids[a.cursor],[w,k,z]=bank[i];
-   page(a.pick?'第 '+a.pick+' 组词卡':'认读词卡',(a.focus?'':Ten.track('study'))+'<p class="focusStage"> '+ (a.cursor+1) +' / '+a.ids.length+'　'+(a.focus?'先认读，不计分':'先认读，不计入通过')+'</p><div class="entry tenCard"><div class="term">'+n5CardReading(k)+'<h2 lang="ja">'+esc(w)+'</h2>'+n5CardReading(k,true)+(window.BiyoriN5Pitch?.render(i,w,k)||'')+(window.BiyoriWordUsage?.marks(w,k)||'')+'<p>'+esc(z)+'</p><button class="speak" id="groupAudio">'+soundIcon+'听读音</button>'+(bank[i][4]&&PagesVoice.hasWord?.('N5:'+i,bank[i])?'<button type="button" class="legacy-word-voice" id="groupNativeWord">真人录音</button>':'')+'</div>'+art(i)+'</div><p id="groupSentence" class="jp" lang="ja">'+sentenceMarkup(i)+'</p><p id="groupCn" lang="zh-CN" '+(prefs.trans?'':'hidden')+'>'+esc(scenes[i][4])+'</p><div class="row tenCn"><button id="groupTrans" aria-controls="groupCn"></button><button id="tenExample">听例句</button>'+sentenceSpeed()+'</div>'+(window.BiyoriWordUsage?.memory(w,k)||'')+'<div class="row"><button id="groupBack" '+(!a.cursor?'disabled':'')+'>上一词</button><button class="main" id="groupAdvance">'+(a.cursor+1===a.ids.length?(a.focus?'认识，开始拼写':'认识，开始选词'):'认识，下一词')+'</button></div>');
+   page(a.pick?'第 '+a.pick+' 组词卡':'认读词卡',(a.focus?'':Ten.track('study'))+'<p class="focusStage"> '+ (a.cursor+1) +' / '+a.ids.length+'　'+(a.focus?'先认读，不计分':'先认读，不计入通过')+'</p><div class="entry tenCard"><div class="term">'+n5CardReading(k)+'<h2 lang="ja">'+esc(w)+'</h2>'+n5CardReading(k,true)+(window.BiyoriN5Pitch?.render(i,w,k)||'')+(window.BiyoriWordUsage?.marks(w,k)||'')+'<p>'+esc(z)+'</p><button class="speak" id="groupAudio">'+soundIcon+'听读音</button>'+(bank[i][4]&&PagesVoice.hasWord?.('N5:'+i,bank[i])?'<button type="button" class="legacy-word-voice" id="groupNativeWord">真人录音</button>':'')+'</div>'+art(i)+'</div><p id="groupSentence" class="jp" lang="ja">'+sentenceMarkup(i)+'</p><p id="groupCn" lang="zh-CN" '+(prefs.trans?'':'hidden')+'>'+esc(scenes[i][4])+'</p><div class="row tenCn"><button id="groupTrans" aria-controls="groupCn"></button><button id="tenExample">听例句</button>'+sentenceSpeed()+'</div>'+(window.BiyoriWordUsage?.memory(w,k)||'')+'<div class="row"><button id="groupBack" '+(!a.cursor?'disabled':'')+'>上一词</button><button class="warm" id="groupHold">待复习</button><button class="main" id="groupAdvance">'+(a.cursor+1===a.ids.length?(a.focus?'认识，开始拼写':'认识，开始选词'):'认识，下一词')+'</button></div>');
+   window.BiyoriN5ReadingLayout?.arrange(body,true);
    studyIndex=i;translate(prefs.trans);$('groupTrans').onclick=()=>setExampleTranslation(!prefs.trans)
    bindSound(i,true,$('tenExample'));
    if($('groupNativeWord'))$('groupNativeWord').onclick=e=>play(e.currentTarget,clip(i,false,true),'word');
-   bindSentence($('tenExample'),()=>clip(i,true));
-   async function move(delta){
+   bindSentence($('tenExample'),()=>clip(i,true,false,true));
+   async function move(delta,hold=false){
     if(a!==data.active||!sameSave()||a.cursor+delta<0)return
     const cursor=a.cursor+delta
+    if(hold){
+     // A self-mark is not a wrong answer. Keep the normal spelling queue and
+     // persist the review flag and the group's position in the same write.
+     const next=cursor===a.ids.length?
+       {...a,phase:a.focus?'recall':'meaning',queue:Ten.shuffle(a.ids,i)}:{...a,cursor};
+     if(await write(tx=>({group:{...data,active:next},records:stageMark(tx,i,2)})))show();
+     return;
+    }
     if(cursor===a.ids.length?await beginTest(a,a.focus?'recall':'meaning'):await save({...data,active:{...a,cursor}}))show()
    }
    $('groupBack').onclick=()=>move(-1)
+   $('groupHold').onclick=()=>move(1,true)
    $('groupAdvance').onclick=()=>move(1)
    return;
   }
@@ -442,5 +457,5 @@ globalThis.N5Groups=(()=>{
    if(pos)retry(pos.id,pos.sub??pos.phase);
   }
  }
- return {snapshot:()=>JSON.parse(JSON.stringify(data)),validate,stageRestore,acceptRestore,canStart,recognize,retry,close,syncStudy,exposeShelf};
+ return {startFocused:quickTen,snapshot:()=>JSON.parse(JSON.stringify(data)),validate,stageRestore,acceptRestore,canStart,recognize,retry,close,syncStudy,exposeShelf};
 })();

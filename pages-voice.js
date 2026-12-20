@@ -67,6 +67,17 @@ window.PagesVoice=(()=>{
        ![0,1].every(i=>norm(expected[i])&&norm(expected[i])===norm(actual[i])))return null;
     return clips[key];
   };
+  const studyMap=()=>window.BiyoriN5StudyVoice;
+  const studyWord=(key,expected)=>{
+    const id=/^N5:(0|[1-9][0-9]*)$/.exec(key||'')?.[1];
+    const row=id==null?null:studyMap()?.words?.[id];
+    const same=(v,w)=>typeof v==='string'&&v.normalize('NFC').trim()===w;
+    return row&&Array.isArray(expected)&&same(expected[0],row[0])&&same(expected[1],row[1])?row[2]:null;
+  };
+  const studyExample=(id,text)=>{
+    const row=Number.isSafeInteger(id)&&id>=0?studyMap()?.sentences?.[id]:null;
+    return row&&typeof text==='string'&&text.normalize('NFC').trim()===row[0]?row[1]:null;
+  };
   const advancedWordKey=(id,expected)=>Number.isSafeInteger(id)&&id>=0?
     ['N3','N2','ADV'].map(l=>l+':'+id).find(key=>!!wordRecord(key,expected)):undefined;
   const auto=text=>automatic&&(!!recorded(text)||!!device());
@@ -150,16 +161,19 @@ window.PagesVoice=(()=>{
     if(!text)return fail('当前没有可用的读音。');
     const fromWord=!!options.headword,fromExample=options.vocabExample===true;
     const scope=fromWord?'单词':'例句';
-    if(fromExample&&!exampleIndexReady())return fail('例句录音索引未加载，请刷新后重试。','example-index-unavailable');
+    const requested=Number.isSafeInteger(options.studyProsody)&&options.studyProsody>=0;
+    const study=requested&&(fromWord&&options.headword==='N5:'+options.studyProsody?studyWord(options.headword,options.wordIdentity):
+      fromExample&&!options.grammar?studyExample(options.studyProsody,text):null);
+    if(fromExample&&!study&&!exampleIndexReady())return fail('例句录音索引未加载，请刷新后重试。','example-index-unavailable');
     if(fromExample&&(fromWord||options.grammar))return fail('请分别播放单词和例句。');
-    const clip=fromWord?wordRecord(options.headword,options.wordIdentity):
-      fromExample?exampleRecord(text):options.grammar?recorded(text):null;
+    const clip=study||(fromWord?wordRecord(options.headword,options.wordIdentity):
+      fromExample?exampleRecord(text):options.grammar?recorded(text):null);
     if(clip!=null){
       if(!Array.isArray(clip)||!(clip.length===3||fromExample&&clip.length===4&&clip[3]==='grammar-audio'))
         return fail('当前'+scope+'的录音索引无效。');
       const [pack,offset,bytes]=clip;
-      const map=fromWord?window.WordVoiceMap:fromExample?window.VocabExampleVoiceMap:window.GrammarVoiceMap;
-      const directory=fromWord?'word-audio':fromExample&&clip.length===3?'vocab-example-audio':'grammar-audio';
+      const map=study?studyMap():fromWord?window.WordVoiceMap:fromExample?window.VocabExampleVoiceMap:window.GrammarVoiceMap;
+      const directory=study?'n5-study-audio':fromWord?'word-audio':fromExample&&clip.length===3?'vocab-example-audio':'grammar-audio';
       const info=map.packs?.[pack];
       const [name,size]=Array.isArray(info)?info:[];
       if(!/^p[0-9]{3,}-[0-9a-f]{24}\.mp3$/.test(name||'')||
@@ -172,6 +186,13 @@ window.PagesVoice=(()=>{
       const abandon=fromWord?()=>fail('单词朗读未完成，请再播放。','word-voice-canceled'):
         fromExample?()=>fail('例句朗读已取消。','example-voice-canceled'):done;
       const showFailure=()=>{if(active()){
+        if(study&&!started){
+          // Original exact recording or normal device fallback, before any
+          // sound starts. Never silently splice a second voice into a clip.
+          if(fromExample&&!exampleRecord(text)&&exampleIndexReady())
+            return play(options.fallbackText||text,{...options,studyProsody:null,vocabExample:false});
+          return play(text,{...options,studyProsody:null});
+        }
         // A recording error must never read a different voice instead.
         if(fromExample)return fail('AI 例句录音未能完整播放，请重试。','example-voice-error');
         clearTimeout(timer);
@@ -203,7 +224,9 @@ window.PagesVoice=(()=>{
          objectURL=URL.createObjectURL(new Blob([data],{type:'audio/mpeg'}));
          audio=new Audio(objectURL);audio.playsInline=true;
          audio.defaultPlaybackRate=audio.playbackRate=playbackRate();
-         audio.preservesPitch=true;audio.onerror=showFailure;
+         audio.preservesPitch=true;
+         if('webkitPreservesPitch' in audio)audio.webkitPreservesPitch=true;
+         audio.onerror=showFailure;
          audio.onended=()=>{
            if(!active())return;
            // Refuse early EOF even if the decoder emits "ended" instead of
@@ -212,7 +235,8 @@ window.PagesVoice=(()=>{
              audio.currentTime+.12<expectedSeconds))return showFailure();
            done();
          };
-         audio.onplaying=()=>{if(active()){playing();if(active())message('AI '+scope+'朗读 · VOICEVOX Nemo / 女声1',[['停止',abandon]])}};
+         audio.onplaying=()=>{if(active()){playing();if(active())message(study?(fromWord?'AI 单词 · 东京式音调':'AI 例句 · 整句语调')+' · VOICEVOX Nemo / 女声1':
+           'AI '+scope+'朗读 · VOICEVOX Nemo / 女声1',[['停止',abandon]])}};
          const attempt=()=>{if(active())audio.play()?.catch(e=>{
            if(!active())return;
            if(e.name==='NotAllowedError')message('点按播放 AI '+scope+'录音。',[['播放',attempt],['取消',abandon]]);
@@ -245,5 +269,6 @@ window.PagesVoice=(()=>{
   }
   device(); // Ask the browser for its voice list; do not start speech or downloads.
   window.addEventListener('pagehide',stop);
-  return Object.freeze({available,label,play,stop,reading,auto,settings,hasClip:text=>!!recorded(text),exampleIndexReady,hasExample:text=>exampleRecord(text)!==null,hasWord:(key,expected)=>!!wordRecord(key,expected),advancedWordKey});
+  return Object.freeze({available,label,play,stop,reading,auto,settings,hasClip:text=>!!recorded(text),exampleIndexReady,hasExample:text=>exampleRecord(text)!==null,hasWord:(key,expected)=>!!wordRecord(key,expected),hasStudyWord:(key,expected)=>!!studyWord(key,expected),
+    hasStudyExample:(id,text)=>!!studyExample(id,text),advancedWordKey});
 })();
