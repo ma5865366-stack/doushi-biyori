@@ -227,3 +227,36 @@ main[data-page="2"] .nycourse{order:2;margin:0;min-height:44px;padding:8px 12px;
   .card .example>div:has(>.studyEntry)>.trans{grid-area:translation}
   .card .example>div>.studyEntry{grid-area:study;margin:0;white-space:nowrap}
 
+
+/* Home recognition: black canvas, independently displayed illustration. */
+html:has(body > main[data-page="0"]) {background:#000;color-scheme:dark}
+body:has(>main[data-page="0"]) {
+  color-scheme:dark;background:#000;
+  --paper:#000;--sheet:#000;--navy:#f2f2f7;--gray:#b9bac5;--line:#393943;
+  --blue:#becaff;--light:#242839;--rust:#ffc387;
+  --green:#a4e2b7;--red:#ffa7ab;--db-accent:#becaff;--db-accent-pressed:#d5ddff;
+  --db-tint:#242839;--db-apricot:#30241e;
+}
+body:has(>main[data-page="0"]) > header,
+body:has(>main[data-page="0"]) > header nav {background:#000}
+main[data-page="0"] .card {background:#000;box-shadow:none}
+main[data-page="0"] .card .scene {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);
+  align-items:center;justify-content:normal;min-height:0;
+  gap:clamp(14px,3vw,30px);padding:clamp(16px,3vw,33px);background:#000;
+}
+main[data-page="0"] .card .scene::before {content:none}
+.card .sceneText {position:relative;display:grid;align-content:center;gap:10px;min-width:0}
+.card .sceneText .gloss {max-width:100%;overflow-wrap:anywhere}
+.card .sceneText .fav {top:-2px;right:0;background:var(--light);color:var(--blue)}
+.card .sceneText .fav.starred {color:#ffc387}
+.card .sceneImage {
+  display:block;width:100%;height:auto;object-fit:contain;
+  filter:none;mask-image:none;opacity:1;
+}
+main[data-page="0"] .card .chip:nth-child(2) {background:#172a20;color:#a4e2b7}
+main[data-page="0"] .actions .primary,main[data-page="0"] .deskGo {color:#111527}
+@media(max-width:600px) {
+  main[data-page="0"] .card .scene {grid-template-columns:minmax(0,1fr);gap:13px}
+  .card .sceneText {gap:7px}
+}

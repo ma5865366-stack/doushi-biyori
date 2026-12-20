@@ -89,10 +89,8 @@ function learn(consult=false){
  const report='本轮自评：认识 '+(s.list.length-rest.length)+' 个，再学一次 '+again+' 个，未自评 '+unrated+' 个。'
  const retryLabel=unrated?(again?'回看这 ':'补评这 '):'复习这 '
  main.innerHTML=top+empty(unrated?'本组已浏览完':'本组认读完成',report, '<div class="flex" style="justify-content:center">'+(rest.length?btn('retry',retryLabel+rest.length+' 个','btn'):'')+btn('practiceHere','本组练习','btn')+btn('spellHere','开始本组拼写','primary')+btn('nextPack','继续认读','btn')+'<a class="btn deskReport" href="learning-center.html">今日小结</a>'+'</div>');return}
- main.innerHTML=top+'<article class="card"><div class="scene">'+chips(o)+star(o.i)+titleword(o)+'<div class="gloss">'+o.m+'</div></div><div class="example">'+example(o)+'<div class="tools">'+btn('spellOne',icon('pen')+'拼写','expander',o.i)+btn('forms',icon('swap')+'动词变形'+icon('down'),'expander',o.i)+'</div>'+'</div></article><div class="actions">'+btn('prev',icon('left')+'<span>上一个</span>','ghost','','上一个')+btn('rate',icon('repeat')+'再学一次','secondary',0)+btn('rate',icon('check')+'记住了','primary',1)+btn('next','<span>下一个</span>'+icon('right'),'ghost','','下一个')+'</div><div class="hints"><span><kbd>空格</kbd>朗读</span><span><kbd>1</kbd>再学一次</span><span><kbd>2</kbd>记住了</span><span><kbd>←</kbd><kbd>→</kbd>切换</span></div>'
+ main.innerHTML=top+'<article class="card"><div class="scene"><div class="sceneText">'+chips(o)+star(o.i)+titleword(o)+'<div class="gloss">'+o.m+'</div></div><img class="sceneImage" src="'+picture(o.i)+'" alt="" decoding="async"></div><div class="example">'+example(o)+'<div class="tools">'+btn('spellOne',icon('pen')+'拼写','expander',o.i)+btn('forms',icon('swap')+'动词变形'+icon('down'),'expander',o.i)+'</div>'+'</div></article><div class="actions">'+btn('prev',icon('left')+'<span>上一个</span>','ghost','','上一个')+btn('rate',icon('repeat')+'再学一次','secondary',0)+btn('rate',icon('check')+'记住了','primary',1)+btn('next','<span>下一个</span>'+icon('right'),'ghost','','下一个')+'</div><div class="hints"><span><kbd>空格</kbd>朗读</span><span><kbd>1</kbd>再学一次</span><span><kbd>2</kbd>记住了</span><span><kbd>←</kbd><kbd>→</kbd>切换</span></div>'
  if(consult)sawSpellingAnswer(o.i)
- $('.scene').style.setProperty('--wash',drawVerb(o.i).match(/<rect x="-2"[^>]*fill="(#[0-9a-f]+)"/i)?.[1]||'#b7e2ff')
- $('.scene').style.setProperty('--picture','url("'+picture(o.i)+'")')
  $('[data-a="prev"]').disabled=!s.idx
  armReading(o.w)
 }

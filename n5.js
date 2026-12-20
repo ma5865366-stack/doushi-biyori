@@ -474,6 +474,7 @@ function advance(){
  let a=pool().filter(i=>!round.includes(i))
  if(!filter){const fresh=a.filter(i=>!state(i));a=fresh.length?fresh:a.filter(i=>state(i)===2)}
  show(a[0]??-1);if(mode)$('answer')?.focus({preventScroll:true})
+ else if(id>=0&&document.querySelector('#stage .fcStudy .entry')?.getBoundingClientRect().bottom>$('known')?.getBoundingClientRect().top)scrollN5CardIntoView()
 }
 function errorHint(t,k){
  let i=0;while(i<k.length&&t[i]===k[i])i++
@@ -580,12 +581,14 @@ Spelling.watch(document,'#answer',()=>{if(!$('dayDialog').open&&$('groupDialog')
 $('group').innerHTML='<option value="0">全部 17 组</option>'+Array.from({length:17},(_,i)=>'<option value="'+(i+1)+'">第 '+(i+1)+' 组 · '+(i*40+1)+'–'+Math.min((i+1)*40,673)+'</option>').join('')
 $('group').onchange=e=>{g=+e.target.value;filter=0;round=[];$('search').value='';show(first())}
 $('search').oninput=list
+function scrollN5CardIntoView(){
+ $('modes').closest('.toolbar').scrollIntoView({block:'start'})
+}
 function focusN5Card(){
  delete document.body.dataset.wordLookup
  $('n5Lookup').setAttribute('aria-expanded','false')
  const target=(mode?$('answer'):$('audio'))||$('group')
- const top=$('modes').closest('.toolbar')
- top.scrollIntoView({block:'start'})
+ scrollN5CardIntoView()
  target.focus({preventScroll:true})
 }
 $('n5Lookup').onclick=()=>{
@@ -596,7 +599,7 @@ $('n5Lookup').onclick=()=>{
 }
 $('n5Back').onclick=focusN5Card
 $('filters').onclick=e=>{if(e.target.dataset.f!=null){filter=+e.target.dataset.f;round=[];$('search').value='';show(first())}}
-$('modes').onclick=e=>{if(e.target.dataset.m!=null){if(mode===+e.target.dataset.m)return;mode=+e.target.dataset.m;show(id);$('answer')?.focus({preventScroll:true})}}
+$('modes').onclick=e=>{if(e.target.dataset.m!=null){if(mode===+e.target.dataset.m){if(!mode)focusN5Card();return}mode=+e.target.dataset.m;show(id);if(!mode)focusN5Card();else $('answer')?.focus({preventScroll:true})}}
 $('rows').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.door!==undefined)return previewDoorFromLookup(Number(b.dataset.door),b);

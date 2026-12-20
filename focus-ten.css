@@ -82,3 +82,20 @@
   font-size:clamp(35px,6vw,70px);overflow-wrap:anywhere
  }
 }
+
+/* Standalone recognition (not the ten-word session or spelling form). */
+.foundationN5 #stage .fcStudy .entry:has(>.n5ArtScene) {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);
+  align-items:center;gap:clamp(12px,2.5vw,26px);
+}
+.foundationN5 #stage .fcStudy .entry>.n5ArtScene {
+  width:100%;height:clamp(220px,57vh,540px);height:clamp(220px,57svh,540px);
+  max-width:none;max-height:none;aspect-ratio:auto;background:#000;
+}
+.foundationN5 #stage .fcStudy .n5ArtScene>img {object-fit:contain!important;filter:none;opacity:1}
+@media(max-width:700px) {
+  .foundationN5 #stage .fcStudy .entry:has(>.n5ArtScene) {grid-template-columns:minmax(0,1fr);gap:9px}
+  .foundationN5 #stage .fcStudy .entry>.n5ArtScene {
+    height:min(72vw,34vh);height:min(72vw,34svh);
+  }
+}
