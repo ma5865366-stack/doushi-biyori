@@ -1153,7 +1153,7 @@ const artDescriptions=new Map([
 function attachArtViewer(w){
   const figure=stage.querySelector('.entry .advArt');
   const img=figure?.querySelector('img');
-  if(!img||!(img.getAttribute('src')?.startsWith('vocab-action/')||
+  if(!img||!(figure.hasAttribute('data-pack-art')||img.getAttribute('src')?.startsWith('vocab-action/')||
     w.w==='先々月'&&img.getAttribute('src')==='calendar-offset.svg'))return;
   const description=artDescriptions.get(img.getAttribute('src'))||'';
   if(description)img.alt=description;
@@ -1166,7 +1166,8 @@ function attachArtViewer(w){
   zoom.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6-7 7M4 14v6h6m-6 0 7-7"/></svg>';
   figure.appendChild(zoom);
   const open=()=>{
-    if(!figure.isConnected||stage.dataset.phase!=='study'||$('artViewer').open)return;
+    if(!figure.isConnected||stage.dataset.phase!=='study'||$('artViewer').open||
+      (figure.hasAttribute('data-pack-art')&&!img.naturalWidth))return;
     $('artTitle').innerHTML=escape(w.w)+'　'+answerReading(w);
     $('largeArt').alt=img.alt;
     $('largeArt').src=img.src;
