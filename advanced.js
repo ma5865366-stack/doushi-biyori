@@ -593,7 +593,7 @@ const every=words.map(w=>w.id);
 const missingExamples=words.some(w=>ready(w)&&!cloze(w));
 const requested=new URLSearchParams(location.search).get('level');
 const lane=partition&&['n3','n2','other'].includes(requested)&&partition[requested].length?requested:'all';
-const focusBook=lane==='n3';
+const focusBook=lane==='n3'||lane==='n2';
 document.body.classList.toggle('focusBook',focusBook);
 const labels={all:'全部进阶词汇',n3:'N3 词汇',n2:'N2 词汇',other:'补充词汇'};
 const all=lane==='all'?every:partition[lane],pool=all.filter(i=>ready(words[i])),position=new Map(all.map((i,n)=>[i,n]));
@@ -903,7 +903,8 @@ function stats(){
   $('today').textContent=todayDone+' / '+p.goal;
   $('daily').setAttribute('aria-label','今日已认读 '+todayDone+' 词，目标 '+p.goal+' 词，查看进度与设置');
   $('todayFill').style.width=Math.min(100,100*todayDone/p.goal)+'%';
-  $('bar').style.width=(100*done/all.length)+'%';
+  // N2 lists two reference-only entries. Only teachable words count toward mastery.
+  $('bar').style.width=(100*done/Math.max(1,lane==='n2'?pool.length:all.length))+'%';
   $('stats').innerHTML=['已通过整组 '+done,'未通过整组 '+(pool.length-done),'分组复习到期 '+n,'语境与错题到期 '+ctx,...(all.length!==pool.length?['待核定 '+(all.length-pool.length)]:[])].map(t=>'<span>'+t+'</span>').join('');
   $('groupHint').textContent=p.active?summary(p.active):'每组 '+p.size+' 词 · 可调整';
   $('groupAction').textContent=p.active?'继续'+kinds[p.active.kind]:'选组练习';
