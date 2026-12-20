@@ -563,8 +563,9 @@ const baseWords=window.ADVANCED_WORDS;
 const originalMedia=window.AdvancedMedia;
 const artWord=w=>w?.sourceForm&&w.sourceForm===baseWords[w.id]?.w?baseWords[w.id]:w;
 const media=originalMedia&&Object.freeze({...originalMedia,art(w){
-  if(w?.w==='先々月')return '<div class="art advArt" aria-hidden="true" style="aspect-ratio:1"><img alt="例：现在是 5 月。沿箭头往前数两个月，到 3 月。" decoding="async" width="600" height="600" src="calendar-offset.svg"></div>';
-  return originalMedia.art(artWord(w));
+  const nextArt=originalMedia.art(artWord(w));
+  if(w?.w==='先々月'&&!nextArt.includes('data-pack-art='))return '<div class="art advArt" aria-hidden="true" style="aspect-ratio:1"><img alt="例：现在是 5 月。沿箭头往前数两个月，到 3 月。" decoding="async" width="600" height="600" src="calendar-offset.svg"></div>';
+  return nextArt;
 },sceneDetails:w=>originalMedia.sceneDetails?.(artWord(w))});
 if(media)window.AdvancedMedia=media;
 const stage=$('stage');

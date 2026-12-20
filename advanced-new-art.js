@@ -3,6 +3,14 @@
 'use strict';
 const source=window.BiyoriAdvancedArt20261220, prior=window.AdvancedMedia;
 if(!source?.rows||!source.packs||!prior)return;
+const extra=window.BiyoriFinalArt224;
+if(extra?.rows?.advanced){
+ const offset=source.packs.length;
+ source.packs.push(...extra.packs);
+ for(const [id,row] of Object.entries(extra.rows.advanced)){
+  if(!Object.hasOwn(source.rows,id))source.rows[id]=[...row.slice(0,3),offset+row[3],row[4],row[5]];
+ }
+}
 const match=w=>{
   const r=Number.isInteger(w?.id)?source.rows[w.id]:null;
   return r&&(r[0]===w.w||r[0]===w.sourceForm)&&r[1]===w.k&&r[2]===w.ex?r:null;

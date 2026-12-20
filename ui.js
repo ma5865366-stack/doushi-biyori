@@ -27,6 +27,7 @@ const initialProgress=progressStore.read();if(initialProgress?.version===1)Objec
 delete state.voice
 let page=0,modalId,modalType='',search='',scope='all',group=0,timer
 const day=(offset=0)=>{const d=new Date();d.setDate(d.getDate()-offset);return [d.getFullYear(),d.getMonth()+1,d.getDate()].join('-')}
+function homeArt(i){return window.BiyoriFinalArt?.attributes('home',i,()=>picture(i)) || ('src="'+picture(i)+'"');}
 function toast(t){let el=$('#toast');(dialog.open?dialog:document.body).append(el);el.textContent=t;el.className='show';clearTimeout(timer);timer=setTimeout(()=>el.className='',2400)}
 function save(){return progressStore.write(state)}
 const mark=()=>{state.days[day()]=(state.days[day()]||0)+1}
@@ -89,7 +90,7 @@ function learn(consult=false){
  const report='本轮自评：认识 '+(s.list.length-rest.length)+' 个，再学一次 '+again+' 个，未自评 '+unrated+' 个。'
  const retryLabel=unrated?(again?'回看这 ':'补评这 '):'复习这 '
  main.innerHTML=top+empty(unrated?'本组已浏览完':'本组认读完成',report, '<div class="flex" style="justify-content:center">'+(rest.length?btn('retry',retryLabel+rest.length+' 个','btn'):'')+btn('practiceHere','本组练习','btn')+btn('spellHere','开始本组拼写','primary')+btn('nextPack','继续认读','btn')+'<a class="btn deskReport" href="learning-center.html">今日小结</a>'+'</div>');return}
- main.innerHTML=top+'<article class="card"><div class="scene"><div class="sceneText">'+chips(o)+star(o.i)+titleword(o)+'<div class="gloss">'+o.m+'</div></div><img class="sceneImage" src="'+picture(o.i)+'" alt="" decoding="async"></div><div class="example">'+example(o)+'<div class="tools">'+btn('spellOne',icon('pen')+'拼写','expander',o.i)+btn('forms',icon('swap')+'动词变形'+icon('down'),'expander',o.i)+'</div>'+'</div></article><div class="actions">'+btn('prev',icon('left')+'<span>上一个</span>','ghost','','上一个')+btn('rate',icon('repeat')+'再学一次','secondary',0)+btn('rate',icon('check')+'记住了','primary',1)+btn('next','<span>下一个</span>'+icon('right'),'ghost','','下一个')+'</div><div class="hints"><span><kbd>空格</kbd>朗读</span><span><kbd>1</kbd>再学一次</span><span><kbd>2</kbd>记住了</span><span><kbd>←</kbd><kbd>→</kbd>切换</span></div>'
+ main.innerHTML=top+'<article class="card"><div class="scene"><div class="sceneText">'+chips(o)+star(o.i)+titleword(o)+'<div class="gloss">'+o.m+'</div></div><img class="sceneImage" '+homeArt(o.i)+' alt="" decoding="async"></div><div class="example">'+example(o)+'<div class="tools">'+btn('spellOne',icon('pen')+'拼写','expander',o.i)+btn('forms',icon('swap')+'动词变形'+icon('down'),'expander',o.i)+'</div>'+'</div></article><div class="actions">'+btn('prev',icon('left')+'<span>上一个</span>','ghost','','上一个')+btn('rate',icon('repeat')+'再学一次','secondary',0)+btn('rate',icon('check')+'记住了','primary',1)+btn('next','<span>下一个</span>'+icon('right'),'ghost','','下一个')+'</div><div class="hints"><span><kbd>空格</kbd>朗读</span><span><kbd>1</kbd>再学一次</span><span><kbd>2</kbd>记住了</span><span><kbd>←</kbd><kbd>→</kbd>切换</span></div>'
  if(consult)sawSpellingAnswer(o.i)
  $('[data-a="prev"]').disabled=!s.idx
  armReading(o.w)
@@ -122,7 +123,7 @@ function showPacks(){modal('选择学习词组','<a class="nycourse" href="newye
 function showRules(i,active=1,detail=false){
  if(sawSpellingAnswer(i))save()
  modalId=i;let o=words[i],a=forms(o),k=forms(o,true),all=allowed(o)
- const details=detail?'<div class="illustrated"><img alt="'+o.m+'" src="'+picture(i)+'"></div><div class="spacer">'+chips(o)+'</div><div class="row"><strong>'+o.k+'　'+o.m+'</strong>'+audio(o.w)+star(i,'icon')+'</div>'+example(o):''
+ const details=detail?'<div class="illustrated"><img alt="'+o.m+'" '+homeArt(i)+'></div><div class="spacer">'+chips(o)+'</div><div class="row"><strong>'+o.k+'　'+o.m+'</strong>'+audio(o.w)+star(i,'icon')+'</div>'+example(o):''
  modal(o.w+' · '+(detail?'词条':'动词变形'),details+'<div class="tabs">'+all.map(j=>opt('rule',j,formNames[j],active===j)).join('')+'</div><div class="rule"><div class="row">'+formNames[active]+' · '+uses[active]+'</div><strong lang="ja">'+o.w+'　→　'+highlight(o,a[active])+'</strong><div class="blue" lang="ja">'+k[active]+' '+audio(a[active])+'</div>'+rule(o,active)+'</div><h3>常用变形 · 日语朗读</h3>'+all.map(j=>'<div class="line">'+btn('rule',formNames[j],j===active?'blue':'',j)+'<div lang="ja"><strong>'+a[j]+'</strong><div class="sub">'+k[j]+'</div></div>'+audio(a[j])+'</div>').join('')+'<p class="sub spacer">按词义选取常用形式，点击名称查看变形过程。</p>',detail?'detail':'forms')
 }
 function highlight(o,w){let n=o.c===3?o.w.length-2:o.w.length-1;if(o.w==='ある'&&w[0]!=='あ')n=0;return w.slice(0,n)+'<em>'+w.slice(n)+'</em>'}
