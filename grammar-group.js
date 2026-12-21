@@ -341,11 +341,15 @@ function feedback(q,run){
 }
 function lessonPrompt(q,run,action){
  const {kind}=q;
- const cues=q.context&&(kind==='guided'||kind==='open')?q.words.filter(w=>C.hintSafe(q.context,q.context.ja,w.word,w.kana,q.words.map(x=>[x.word,x.kana]))):[];
+ const clueRows=q.context&&['guided','open','blank'].includes(kind)?U?.compositionCues?.(q.context,kind==='blank'?{head:q.head,answer:q.answers[0],tail:q.tail}:null):null;
+ const cues=clueRows?.map(([word,kana,zh])=>({word,kana,zh}))||
+  (q.context&&['guided','open'].includes(kind)?(q.words||[]).filter(w=>C.hintSafe(q.context,q.context.ja,w.word,w.kana,q.words.map(x=>[x.word,x.kana]))):[]);
+ const cueBox=cues.length?'<details open class="compose-reference"><summary>参考词汇</summary>'+vocab(cues,true)+'</details>':'';
  let leading='';
  if(kind==='blank'){
   leading='<p class="muted">'+(q.context?'补全整个词组，不只写一个助词。':'补全这句例句，填写画线位置。不自动把其他写法视为错误语法。')+'</p><p class="cloze" lang="ja">'+esc(q.head)+'<span class="blank" aria-label="空格">　　</span>'+esc(q.tail)+'</p><p>'+esc(q.prompt)+'</p>';
   if(q.hint)leading+='<p class="muted">提示原形 '+ja(q.hint)+'</p>';
+  leading+=cueBox;
  }else if(kind==='choice'||kind==='order'){
   leading='<p>'+text(q.prompt)+'</p>'+(q.text?'<p class="cloze" lang="ja">'+text(q.text)+'</p>':'');
  }else{
@@ -353,7 +357,7 @@ function lessonPrompt(q,run,action){
    (q.kind==='open'?'<p class="muted">自由造句。词库是本章的选词提示，不用全用，也可以用你自己的词。</p>':'')+
    (q.freshScene?'<p class="muted">新场景。用刚学的语法写一句，不用照搬讲解例句。</p>':
    '<details'+(q.kind==='open'?' open':'')+'><summary>句型提示</summary><p class="rule"><b>用这个语法</b>　'+ja(q.pattern)+'<br><small>'+esc(q.rule)+'</small></p></details>')+
-   (q.context?(cues.length?'<details data-context-hint><summary>查看生词提示</summary>'+vocab(cues,true)+'</details>':''):'<details open><summary>造句词库</summary>'+vocab(q.words,q.freshScene)+'</details>');
+   (q.context?cueBox:'<details open><summary>造句词库</summary>'+vocab(q.words,q.freshScene)+'</details>');
  }
  if(q.context&&(kind==='blank'||kind==='guided')&&C.registerFlexible(q.context,kind==='blank'?q.answers[0]:q.context.ja,kind==='blank'?q.head.length:0))
   leading+='<p class="muted">普通体、礼貌体均可，时态和肯否不变。</p>';
@@ -580,7 +584,8 @@ function applyAction(act,b){
   if(run.result?.verdict==='ok'||run.result?.verdict==='wrong'){
    window.GrammarFeedback?.show(run.result.verdict==='ok',feedback);
    const line=task?.context?.ja,voice=window.PagesVoice;
-   if(saved&&line&&voice?.auto?.(line)&&voice.hasClip?.(line))U?.speak(line,.9,feedback?.querySelector('.upperVoice'));
+   const quiet=window.BiyoriQuiet?.enabled?.()===true||(()=>{try{return localStorage.getItem('biyori.study.quiet.v1')==='1'}catch{return false}})();
+   if(saved&&line&&!quiet&&voice?.auto?.(line)&&voice.hasClip?.(line))U?.speak(line,.9,feedback?.querySelector('.upperVoice'));
   }
  }
  if(act==='retry-here')($('answer')||app.querySelector('.options button:not(:disabled)'))?.focus();

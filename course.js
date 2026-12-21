@@ -306,9 +306,22 @@ const SceneSingle=(()=>{
   }
   return out+c.ja.slice(p,stop)
  }
- function hint(c){
-  const words=C.shuffle(GrammarStudio.wordsFor(c).filter(([w,k])=>C.hintSafe(c,c.ja,w,k,readings(c))),c.key)
-  return words.length?grid(words.map(([w,k,z])=>'<div class="block">'+ruby(w,k)+'<br>'+esc(z)+'</div>').join('')):'先想谁做什么，再确认句末的时态和肯否。'
+ function hint(c,answer=c.ja){
+  const blocked=/^(私|わたし|わたくし|俺|おれ|僕|ぼく|は|が|を|に|へ|と|で|の|も|か|や|まで|から|です|でした|だ|だった|ます|ません|ください)$/;
+  const checked=window.BiyoriContextHints?.select(c)||[];
+  const seen=new Set();
+  const list=(checked.length?checked.map(x=>x.a):GrammarStudio.wordsFor(c)).filter(([w,k])=>{
+   if(blocked.test(w)||blocked.test(k)||!C.hintSafe(c,answer,w,k,readings(c)))return false;
+   const key=w+'|'+k;if(seen.has(key))return false;seen.add(key);return true;
+  });
+  if(!list.length)return '<p>这题暂没有可用的配词。</p>';
+  const mix=C.shuffle(list,c.key);
+  if(mix.length>1&&mix.every((v,i)=>v===list[i]))mix.push(mix.shift());
+  const tags=['名词','五段动词','一段动词','不规则动词','い形容词','な形容词','副词','接续词','连体词','请求表达'];
+  return '<ul class="grammar-wordbank">'+mix.map(([w,k,z])=>{
+   const label=lex[w]&&kana(lex[w][0])===kana(k)?tags[pos(w)]:'';
+   return '<li><span lang="ja" class="grammar-wordbank-kana">'+esc(k)+'</span><b lang="ja">'+esc(w)+'</b><small>'+esc(z)+(label?' · '+esc(label):'')+'</small></li>';
+  }).join('')+'</ul>';
  }
  function task(a,i,c,seed){
   const mode=testModes[i],style=GrammarStudio.fixedStyle[a.id],fixed=style?'<small>本题用'+esc(style)+'</small>':''
@@ -375,7 +388,7 @@ const SceneSingle=(()=>{
   C.seen(id,c.key)
   const body=d.choices?grid(d.choices.map(([x],n)=>btn(esc(x),'pickone '+n)).join('')):
    d.chips?row(d.chips.map((x,n)=>btn(esc(x),'pick '+n)).join(''))+row(btn('重排','reset')+btn('提交排序','ordered','main')):
-   input()+(i===4?row(btn('看生词提示','sceneHint'))+'<div id="scene-hint"></div>':'')
+   ([3,4].includes(i)?'<section id="scene-hint" class="compose-reference" aria-label="词汇库"><b>词汇库</b>'+hint(c,d.ans)+'</section>':'')+input()
   app.innerHTML=row(link('结束练习','map','blue')+(round?'<small>第 '+(round.h.length+1)+' 题 · '+(round.limit===5?'加练 1 题':'先练 4 题')+'</small>':''))+
    box((kind==='mix'?'综合练习 · ':'')+q.mode,d.prompt+body)+'<div id="feedback" aria-live="polite"></div>'
   if($('answer'))$('answer').value=state.draft
@@ -407,7 +420,7 @@ const SceneSingle=(()=>{
   const ok=check?null:v==='ok',d=today(),independent=ok===true&&fresh&&!hint
   const readingNote=v==='wrong'&&mode==='造句'&&C.readingIssue?.(c,norm(val))
   const wrongSentence=v==='wrong'&&(mode==='造句'||q.blank)?(q.blank?q.blank.head+norm(val)+q.blank.tail:norm(val)):''
-  const syntaxIssue=wrongSentence&&(C.conditionalToIssue?.(c,wrongSentence)||C.existenceIssue?.(c,wrongSentence)||(mode==='造句'&&C.polarityIssue?.(c,wrongSentence)))
+  const syntaxIssue=wrongSentence&&((mode==='造句'&&C.nounCopulaIssue?.(c,wrongSentence))||C.conditionalToIssue?.(c,wrongSentence)||C.existenceIssue?.(c,wrongSentence)||(mode==='造句'&&C.polarityIssue?.(c,wrongSentence)))
   const type=readingNote?'拼写':syntaxIssue?syntaxIssue.type:mode==='排序'?'语序':['识别','阅读','辨析'].includes(mode)?'辨义':
    C.isParticle(c.answer)&&id!=='there'?'助词':mode==='接续'?'接续':mode==='造句'?'造句':'拼写'
   const why=readingNote||syntaxIssue?readingNote||syntaxIssue.note:ok?'回答正确':v==='translation'?'意思相近，但目标句型不同。保留待核对，不计错。':

@@ -211,6 +211,13 @@ const GrammarStudio = (() => {
       synth.speak(u)
     }catch{ speak(text) }
   }
+  function autoVoice(text){
+    // Keep the autoplay decision at the automatic call site, so even an
+    // older cached voice library cannot override the saved quiet setting.
+    if(window.BiyoriQuiet?.enabled?.())return
+    try{if(localStorage.getItem('biyori.study.quiet.v1')==='1')return}catch{}
+    if(window.PagesVoice?.auto?.(text)===true)voice(text,.9)
+  }
   function explain(a,e,mode){
     const t=e.focus
     if(a.id==='deshita' && mode===2)return '先生＋でした＋か　·　「でした」表过去，「か」放句尾提问'
@@ -501,7 +508,7 @@ const GrammarStudio = (() => {
   // Keep a complete v1 round on its original prompts and comparator. New
   // context rounds use the same lesson/bookmark IDs but a separate payload.
   const C=window.BiyoriGrammarContext
-  const labelsCtx=['辨认含义','选词填空','还原句子','独立填写','独立造句','综合应用']
+  const labelsCtx=['辨认含义','选词填空','还原句子','独立填写','提示造句','综合应用']
   const modesCtx=['识别','填空','排序','拼写','造句','辨析']
   const addMode=(items,m)=>items.includes(m)?items:[...items,m]
   const ctxProgress=s=>s?.ctx?'已完成 '+((s.ctx.limit||6)-s.queue.length)+' / '+(s.ctx.limit||6):'已通过 '+(5-s.queue.length)+' / 5'
@@ -742,6 +749,37 @@ const GrammarStudio = (() => {
       if(!bank.length)return '<div class="gs-hint"><b>想一想</b> 先找出谁做什么，再核对时间、肯否和语气。</div>'
       return '<div class="gs-hint"><b>原形提示</b><div class="gs-lexemes">'+bank.map(([w,k,z])=>'<span><span lang="ja">'+studioRuby(w,k)+'</span><small>'+esc(z)+'</small></span>').join('')+'</div></div>'
     }
+    function compositionBank(){
+      // The normal prompt includes dictionary words, never the connective or
+      // a whole answer. Use the verified, context-aligned vocabulary first.
+      const authored=c.words.map(x=>Array.isArray(x)?x:[x?.ja,x?.kana,x?.zh])
+      let source=window.BiyoriContextHints?.select?.(c)?.map(x=>x.a)||wordsFor(c)
+      if(!source.length&&c.origin!=='bank')source=authored
+      if(m===3)source=[...source,...authored.filter(([w,k,z])=>typeof w==='string'&&w&&blank.answer.includes(w)&&
+        !source.some(([a,,meaning])=>a===w||meaning===z||a.includes(w)))]
+      const seen=new Set()
+      const items=source.filter(([w,k,z])=>{
+        if(![w,k,z].every(x=>typeof x==='string'&&x)||/^(?:私|わたし|わたくし|です|ます)$/.test(kana(w))||C.isParticle(w)||
+           !C.hintSafe(c,ans,w,k,readings))return false
+        const key=kana(w)+'|'+kana(k);if(seen.has(key))return false
+        seen.add(key);return true
+      })
+      if(!items.length)return ''
+      const bank=C.shuffle(items,s.ctx.seed+'|compose|'+c.key)
+      const positions=bank.map(([w])=>c.ja.indexOf(w))
+      if(bank.length>1&&positions.every((at,i)=>at>=0&&(!i||at>positions[i-1])))bank.push(bank.shift())
+      const chips=([w,k,z])=>{
+        // Use only matching headword/reading pairs. For an ambiguous hit,
+        // show the POS shared across the exact dictionary records.
+        const groups=(lookup[w]||[]).filter(id=>kana(wordBank[id]?.[1]||'')===kana(k)&&/^[ab]\d+$/.test(id))
+          .map(id=>window.BiyoriWordPOS?.kinds?.(id[0]==='a'?'N5':'N4',Number(id.slice(1)),'',w)
+            ?.filter(x=>x.type!=='note').map(x=>x.label)||[])
+        const tags=groups.length?groups[0].filter(x=>groups.every(g=>g.includes(x))):w==='一年生'&&k==='いちねんせい'?['名词']:[]
+        const glyph=studioRuby(w,k) + (w!==k&&kana(w)===kana(k)?'<small>'+esc(k)+'</small>':'')
+        return '<span><span lang="ja">'+glyph+'</span><small>'+esc(z)+(tags.length?' · '+esc(tags.join('／')):'')+'</small></span>'
+      }
+      return '<div class="gs-hint compose-reference" role="group" aria-label="乱序参考词汇"><b>参考词汇</b><small>给原形，不给语序和助词搭配。</small><div class="gs-lexemes">'+bank.map(chips).join('')+'</div></div>'
+    }
     function prompt(){
       shown=c
       const choice=m===0||m===1||m===5
@@ -763,12 +801,13 @@ const GrammarStudio = (() => {
         if(m===3)body+=contextSentence(c,gap,blank)
         body+='<p class="gs-zh">'+esc(c.zh)+'</p>'
         if(fixedStyle[id])body+='<small>本题用'+esc(fixedStyle[id])+'</small>'
-        else if(C.registerFlexible(c,ans,m===3?blank.head.length:0))body+='<small>普通体、礼貌体均可，时态和肯否不变。</small>'
+        else if(C.registerFlexible(c,ans,m===3?blank.head.length:0)||(m===4&&C.allowsTopicCopulaPlain?.(c)))body+='<small>普通体、礼貌体均可，时态和肯否不变。</small>'
         body+=C.literalNotice?.(c,m===3?blank.answer:c.ja,m===3?blank.head.length:0)||''
         const label=m===3?'补全词组，不只填助词':'日语作答'
+        if(m===3||m===4)body+=compositionBank()
         body+='<label class="gs-write"><span>'+label+'</span><textarea id="gs-input" rows="'+(m===3?1:3)+'" maxlength="240" autocomplete="off" autocapitalize="off" autocorrect="off" lang="ja" spellcheck="false" enterkeyhint="done"></textarea></label>'+
-          '<div class="gs-between">'+action(hints?'收起提示':'看提示','hint','gs-skip')+action('清空','clear','gs-skip')+'</div>'+
-          (hints?hintBank():'')+'<div role="status" id="gs-alert" class="orange"></div>'
+          '<div class="gs-between">'+(m===3?action(hints?'收起提示':'看提示','hint','gs-skip'):'')+action('清空','clear','gs-skip')+'</div>'+
+          (m===3&&hints?hintBank():'')+'<div role="status" id="gs-alert" class="orange"></div>'
       }
       return body+'<div class="gs-actions">'+action(s.ctx.limit?'我还不会':'看答案再练','skip','gs-skip')+(choice?'':action('检查','check','gs-primary',m===2&&picks.length!==chips.length?'disabled':''))+'</div>'
     }
@@ -923,7 +962,8 @@ const GrammarStudio = (() => {
       const readingNote=verdict==='wrong'&&m===4&&C.readingIssue?.(c,norm(val))
       const whole=verdict==='wrong'&&(m===3||m===4)?(m===3?blank.head+norm(val)+blank.tail:norm(val)):''
       const numberNote=whole&&C.numberJoinIssue?.(c,whole)
-      const syntaxIssue=whole&&(C.conditionalToIssue?.(c,whole)||C.existenceIssue?.(c,whole)||(m===4&&C.polarityIssue?.(c,whole)))
+      const nounEndingIssue=m===4&&whole&&C.nounCopulaIssue?.(c,whole,{fixed:!!fixedStyle[id]})
+      const syntaxIssue=nounEndingIssue||whole&&(C.conditionalToIssue?.(c,whole)||C.existenceIssue?.(c,whole)||(m===4&&C.polarityIssue?.(c,whole)))
       if(readingNote||numberNote||syntaxIssue)event.errorType=numberNote?'数值':readingNote?'拼写':syntaxIssue.type
       const pending=!(ok||self),ctx={...s.ctx}
       const next={...s,ctx,queue:s.queue.slice(1),independent:s.independent+Number(event.independent)}
@@ -960,17 +1000,18 @@ const GrammarStudio = (() => {
         if(flow&&field(lineKey)===id)field(lineKey,successor?.id??null)
       }
       const title=ok?(event.independent?'独立答对了':event.repeat?'这次答对了 · 熟悉语境':'提示后答对了'):
-        self?'已存为待核对，不计分':ctx.limit?skip?'看懂参考就好':'先看这一处，再试新场景':skip?'已看参考，稍后再练':'再想想，稍后重练'
+        self?'已存为待核对，不计分':nounEndingIssue?esc(nounEndingIssue.title):ctx.limit?skip?'看懂参考就好':'先看这一处，再试新场景':skip?'已看参考，稍后再练':'再想想，稍后重练'
       const nextText=!s.queue.length?'看本轮小结':ctx.limit===5&&s.queue.length===1?'换个场景试一次':!ctx.limit&&pending&&s.queue.length===1?'再试一次':'下一题'
       feedback='<div role="status"><div class="gs-kicker">'+labelsCtx[m]+'</div><h2 data-grade-result class="'+(ok?'green':'orange')+'">'+title+'</h2>'+
         (added?'<p>本轮只加 1 题，换个场景试试。其余留到明天。</p>':weak?'<p>本轮不再加题，明天再复习。</p>':'')+
         (!ok&&!skip?'<p class="'+(self?'gs-answer':'gs-wrong')+'">你的答案　'+esc(val)+'</p>':'')+
         (m!==2&&m!==4?'<p class="gs-answer">参考　'+esc(ans)+'</p>':'')+
         (ok&&(m===4||m===2)&&C.clean(val)!==C.clean(ans)?'<p class="gs-answer">'+(m===2?'你的语序也成立：':'')+'<span lang="ja">'+esc(val)+'</span></p>':'')+
-        contextExample(c)+(pending?'<p>'+esc(why)+'</p>':'')+explainContext()+'</div>'+
+        (nounEndingIssue?'<p class="gs-copula-note">'+esc(why)+'</p>':'')+
+        contextExample(c)+(pending&&!nounEndingIssue?'<p>'+esc(why)+'</p>':'')+explainContext()+'</div>'+
         '<div class="gs-actions">'+action(nextText+'　→','next','gs-primary')+'</div>'
       draw()
-      if(!skip&&!self){window.GrammarFeedback?.show(ok,$('gs').querySelector('[data-grade-result]'));if(window.PagesVoice?.auto?.(c.ja)!==false)voice(c.ja,.9)}
+      if(!skip&&!self){window.GrammarFeedback?.show(ok,$('gs').querySelector('[data-grade-result]'));autoVoice(c.ja)}
     }
     function respond(cmd,n){
       if(cmd==='sound'||cmd==='slow')return voice(shown.ja,cmd==='slow' ? .68 : .9)
@@ -1226,7 +1267,7 @@ const GrammarStudio = (() => {
       if(automatic&&ok){
         // Keep the feedback visible briefly; stop at the end of this point.
         if(s.queue.length)Spelling.proceed($('gs').querySelector('[data-gs="next"]'))
-      }else if(!skipped&&window.PagesVoice?.auto?.(e.ja)!==false)voice(e.ja,.9)
+      }else if(!skipped)autoVoice(e.ja)
     }
     function respond(cmd,n){
       if(cmd==='sound'||cmd==='slow')return voice(reviewing?a.examples[modelIndex(a)].ja:e.ja,cmd==='slow' ? .68 : .9)

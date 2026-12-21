@@ -1202,6 +1202,29 @@
     }
     return null;
   }
+  // Reviewed N5 は models with a sentence-final nominal predicate. Do
+  // not infer the part of speech merely because a model ends in です.
+  const nominalTopicModels=new Set([
+    '私は大学の一年生です。','明日は朝から雨です。','この店は今日休みです。',
+    '朝ご飯はいつもパンです。','私の好きなことは映画を見ることです。',
+    'トイレは階段の右です。'
+  ]);
+  const isNominalTopicModel=c=>c?.id==='wa'&&c.answer==='は'&&c.origin==='bank'&&nominalTopicModels.has(c.ja);
+  const allowsTopicCopulaPlain=c=>isNominalTopicModel(c)&&c.ja==='私は大学の一年生です。';
+  function nominalTopicStemMatches(c,stem){
+    return !!stem&&stem.length<=240&&unique([c.ja,...array(c.alts)]).some(ref=>
+      clean(ref).endsWith('です')&&match(c,stem+'です',ref,0,[],false));
+  }
+  function nounCopulaIssue(c,input,{fixed=false}={}){
+    if(!isNominalTopicModel(c)||!nominalTopicStemMatches(c,clean(input)))return null;
+    // Check the complete sentence, never treat an unrelated phrase's final
+    // noun or a natural answer with だ as missing です.
+    const plain=allowsTopicCopulaPlain(c)&&!fixed;
+    return {type:'接续', title:plain?'句尾少了「だ／です」':'句尾少了「です」',
+      note:'「は」用对了，它标记话题。后面是名词性谓语，'+
+        (plain?'「一年生」后，普通体用「だ」，礼貌体用「です」，这题两种都可以。':
+          '按参考句的礼貌说法，在名词后补「です」。')};
+  }
   function judge(c,input,options={}){
     const v=judgeUnlocked(c,input,options);
     return v==='ok'&&!preservesLiteral(c?.ja,input)?'wrong':v;
@@ -1219,12 +1242,15 @@
       if(ref!==c.ja&&((c.id==='gstate'&&!/は.+が.+/.test(clean(ref)))||(isParticle(c.answer)&&!clean(ref).includes(clean(c.answer)))))return 'translation';
       return 'ok';
     }
+    const ordinary=clean(value);
+    if(!fixed&&allowPredicate&&allowsTopicCopulaPlain(c)&&ordinary.endsWith('だ')&&
+       nominalTopicStemMatches(c,ordinary.slice(0,-1)))return 'ok';
     if((!fixed||c.band&&c.band!=='jlpt')&&conditionalToModels(c).slice(1).some(([ref,,pairs])=>spell(value,ref,pairs,0,ref)))return 'ok';
     if(conditionalToIssue(c,value))return 'wrong';
     const order=root.BiyoriGrammarOrder?.judge(c,value,{readings});
     if(order==='ok'||order==='wrong')return order;
     if(readingIssue(c,value)||numberJoinIssue(c,value))return 'wrong';
-    if(existenceIssue(c,value))return 'wrong';
+    if(existenceIssue(c,value)||nounCopulaIssue(c,value,{fixed}))return 'wrong';
     // A one-particle substitution in exactly this model is diagnosable.
     if(isParticle(c.answer)&&gap(c)){
       const g=gap(c),wrong=particleChoices[c.answer]||[];
@@ -1282,7 +1308,7 @@
     return outcome;
   }
   const api=Object.freeze({bank,card,gap,forms,mixed,plan,valid,shuffle,judge,spell,annotated,hintSafe,clean,isParticle,
-    readingsFor,match,sliceReadings,readingMissing,readingIssue,numberJoinIssue,existenceIssue,conditionalToIssue,polarityIssue,potentialRegister,predicateRegister,registerFlexible,gapJudge,literalNotice,
+    readingsFor,match,sliceReadings,readingMissing,readingIssue,numberJoinIssue,existenceIssue,nounCopulaIssue,allowsTopicCopulaPlain,conditionalToIssue,polarityIssue,potentialRegister,predicateRegister,registerFlexible,gapJudge,literalNotice,
     recent,seen,emit,previous,exerciseId});
   root.BiyoriGrammarContext=api;
   if(typeof module==='object'&&module.exports)module.exports=api;

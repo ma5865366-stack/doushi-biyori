@@ -105,6 +105,24 @@ function cues(c,hidden=[]){
  const picked=optional(()=>fit()?.hints(c,{id:c.id,level:c.level,limit:5,hidden:hide}),[]);
  return C.shuffle(array(picked).filter(([w,k,z])=>w&&k&&z&&hide.every(h=>C.hintSafe(c,h,w,k,c.readings))),c.key+'-hints');
 }
+const compositionFunctionWords=new Set(['私','わたし','わたくし','わたしは','わたしが','わたしの','が','は','を','に','で','と','へ','も','の','や','か','から','まで','より','だけ','しか','さえ','こそ','すら']);
+function compositionCues(c,g=null){
+ const curated=root.BiyoriContextHints?.select?.(c)?.map(x=>x.a)||[];
+ const extra=g?root.BiyoriContextHints?.cloze?.(c,g):null;
+ const seen=new Set();
+ const entries=C.shuffle([...(curated.length?curated:cues(c)),...(extra?.inside||[]),...(extra?.visible||[])].filter(([w,k,z])=>{
+  if(!w||!k||!z||compositionFunctionWords.has(C.clean(w))||compositionFunctionWords.has(C.clean(k))||
+     !C.hintSafe(c,g?.answer||c.ja,w,k,c.readings))return false;
+  const key=w+'|'+k;if(seen.has(key))return false;seen.add(key);return true;
+ }),c.key+'-compose-cues');
+ const positions=entries.map(([w,k])=>{const i=c.ja.indexOf(w);return i<0?c.ja.indexOf(k):i});
+ if(entries.length>1&&positions.every((at,i)=>at>=0&&(!i||at>positions[i-1])))entries.push(entries.shift());
+ return entries;
+}
+function compositionBank(c,g=null){
+ const words=compositionCues(c,g);
+ return words.length?'<details class="gu-hints gu-compose-bank compose-reference" open><summary>词汇库 <small>原形 · 已打乱，可收起</small></summary><ul class="compose-bank">'+words.map(([w,k,z])=>'<li><b lang="ja">'+(w===k?html(w):'<ruby>'+html(w)+'<rt>'+html(k)+'</rt></ruby>')+'</b><small>'+html(z)+'</small></li>').join('')+'</ul></details>':'';
+}
 // Accept a bounded set of attested register pairs only at sentence end,
 // outside the marked grammar. Never infer a Japanese stem by chopping
 // off a kana, nor silently "correct" an unlisted free translation.
@@ -473,11 +491,11 @@ function mount(host,r,catalogue,top=()=>root.scrollTo(0,0)){
    if(m===2)out+='<p class="ja" lang="ja">'+html(g.head)+'<span class="gu-gap" aria-label="空格">　</span>'+html(g.tail)+'</p>';
    out+='<p class="gu-chinese">'+html(c.zh)+'</p>'+
    (C.registerFlexible(c,m===2?g.answer:c.ja,m===2?g.head.length:0)?'<p class="meta">普通体、礼貌体均可，时态和肯否不变。</p>':'')+
-   (C.literalNotice?.(c,m===2?g.answer:c.ja,m===2?g.head.length:0)||'')+
+   (C.literalNotice?.(c,m===2?g.answer:c.ja,m===2?g.head.length:0)||'')+((m===2||m===3)?compositionBank(c,m===2?g:null):'')+
    '<label class="gu-input"><small>'+(m===2?'填写词组':'用刚学的句型写完整句子')+'</small>'+
    '<textarea id="gu-input" maxlength="300" rows="'+(m===2?1:3)+'" spellcheck="false" lang="ja" autocapitalize="off" autocomplete="off" autocorrect="off" enterkeyhint="done"></textarea></label>'+
-   '<div class="gu-small">'+button('hint',showHint?'收起提示':'看提示','text')+button('clear','清空','text')+'</div>';
-   if(showHint){
+   '<div class="gu-small">'+(m===2?button('hint',showHint?'收起提示':'看提示','text'):'')+button('clear','清空','text')+'</div>';
+   if(m===2&&showHint){
     const focused=m===2?root.BiyoriContextHints?.cloze?.(c,g):null;
     const words=focused?focused.inside:cues(c,m===2?[g.answer]:[]);
     const cards=list=>'<ul class="compose-bank">'+list.map(([w,k,z])=>'<li><b lang="ja">'+
@@ -622,7 +640,10 @@ function mount(host,r,catalogue,top=()=>root.scrollTo(0,0)){
   draw();
   if(e.ok!==null)root.GrammarFeedback?.show?.(e.ok,host.querySelector('#mainTitle'));
   const voice=root.PagesVoice;
-  if(!skip&&outcome!=='self'&&voice?.auto?.(c.ja)&&voice.hasClip?.(c.ja))
+  const quiet=root.BiyoriQuiet?.enabled?.()===true||(()=>{
+   try{return root.localStorage?.getItem('biyori.study.quiet.v1')==='1'}catch{return false}
+  })();
+  if(!skip&&outcome!=='self'&&!quiet&&voice?.auto?.(c.ja)&&voice.hasClip?.(c.ja))
    speak(c.ja,.9,host.querySelector('.gu-voice'));
  }
  function respond(cmd,n){
@@ -650,7 +671,7 @@ function mount(host,r,catalogue,top=()=>root.scrollTo(0,0)){
    if(persist({...s,picks}))draw(true);
   }
   if(m>=2&&input){
-   if(cmd==='hint'){
+   if(m===2&&cmd==='hint'){
     if(!showHint&&!persist({...s,hinted:true}))return;
     showHint=!showHint;draw(true);return;
    }
@@ -663,6 +684,6 @@ function mount(host,r,catalogue,top=()=>root.scrollTo(0,0)){
  }
  draw();return true;
 }
-root.BiyoriGrammarUpper=Object.freeze({available,rows,locate,plan,forGroup,render,gap,gapCorrect,cues,judge,gradeGroup,markSeen,record,speak,stop,mount,validSession});
+root.BiyoriGrammarUpper=Object.freeze({available,rows,locate,plan,forGroup,render,gap,gapCorrect,cues,compositionCues,judge,gradeGroup,markSeen,record,speak,stop,mount,validSession});
 })(typeof window==='object'?window:globalThis);
 
