@@ -15,7 +15,8 @@ const BiyoriHome = (() => {
     task: ['今日任务', 'bunpo.html#today'],
     listen: ['进阶拼写', 'listen.html#challenge'],
     season: ['正月专题', 'newyear.html?v=16'],
-    read: ['自由朗读', 'read.html']
+    read: ['自由朗读', 'read.html'],
+    loop: ['循环朗读', 'listen-loop.html']
   });
   const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>';
   const anchor = (id, text, css = '') => {
@@ -98,7 +99,7 @@ const BiyoriHome = (() => {
           </div>
         </section>
       </div>
-      <div class="deskExtras">${anchor('listen','进阶拼写')}${anchor('read','自由朗读')}${anchor('season','正月专题')}${anchor('task','今日任务')}</div>
+      <div class="deskExtras">${anchor('listen','进阶拼写')}${anchor('read','自由朗读')}${anchor('loop','循环朗读')}${anchor('season','正月专题')}${anchor('task','今日任务')}</div>
       </details>
     </section>`;
   }

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#000"><title>循环朗读 · 動詞日和</title><link rel="icon" href="logo.svg"><link rel="stylesheet" href="listen-loop.css?v=1"></head>
+<body>
+<header><nav class="wrap" aria-label="网站导航"><a href="./">動詞日和</a><a href="n5.html">返回背词</a></nav></header>
+<main class="wrap">
+ <div class="intro"><p class="eyebrow">N5–N2 · 洗脑模式</p><h1>循环朗读</h1><p>挑几个想听熟的词。它会按列表顺序读，读完最后一个再从头开始，不计入学习进度。</p></div>
+ <div class="columns">
+  <section class="panel" aria-labelledby="pick-title">
+   <h2 id="pick-title">选词</h2>
+   <div class="filters"><label>等级<select id="level"><option>N5</option><option>N4</option><option>N3</option><option>N2</option><option value="">全部</option></select></label>
+   <label>查词<input id="search" type="search" placeholder="日语、假名或中文"></label></div>
+   <div class="resultHead"><span id="count" role="status"></span><button type="button" id="more" hidden>再显示 20 词</button></div>
+   <ul id="results" class="list"></ul>
+  </section>
+  <section class="panel queue" aria-labelledby="queue-title">
+   <div class="sectionTitle"><h2 id="queue-title">朗读列表</h2><button id="clear" type="button">清空列表</button></div>
+   <div id="now" class="now" aria-live="polite"><small id="step">未开始</small><strong id="word" lang="ja">先选词</strong><span id="reading" lang="ja"></span><p id="sentence" lang="ja" hidden></p></div>
+   <div class="filters options">
+    <label>读什么<select id="mode"><option value="word">只读单词</option><option value="sentence">只读例句</option><option value="both">单词＋例句</option></select></label>
+    <label>语速<select id="rate"><option value=".68">0.68×</option><option value=".9" selected>0.9×</option><option value="1">1×</option><option value="1.15">1.15×</option></select></label>
+    <label>词间停顿<select id="gap"><option value="500">0.5 秒</option><option value="1200" selected>1.2 秒</option><option value="2000">2 秒</option></select></label>
+   </div>
+   <div class="controls"><button id="back" type="button">上一词</button><button class="primary" id="play" type="button">开始循环</button><button id="next" type="button">下一词</button></div>
+   <p id="status" role="status"></p><div id="voice"></div>
+   <ol id="queue" class="list"></ol>
+  </section>
+ </div>
+ <footer><a href="advanced-credits.html">词库与录音来源</a></footer>
+</main>
+<script defer src="word-voice-map.js?v=e53bdff77bd5"></script><script defer src="vocab-example-voice-map.js?v=7169efda0dfc"></script><script defer src="n5-study-voice-data.js?v=n5-prosody-20261220r2"></script><script defer src="n43-study-voice-data.js?v=n43-prosody-20261221"></script><script defer src="n2-study-voice-data.js?v=n43-prosody-20261221"></script><script defer src="pages-voice.js?v=n43-prosody-20261221"></script><script defer src="loop-glosses.js?v=1"></script><script defer src="listen-loop.js?v=1"></script>
+</body></html>
