@@ -477,7 +477,7 @@ function show(n,legacyDraftAid=false,passive=false){
  const shelfActive=()=>document.body.dataset.n5Entry==='browse'&&!mode&&id===n&&!$('stage').closest('[hidden]')&&$('groupDialog')?.hidden!==false&&
   !$('dayDialog').open&&!$('prefs').open&&document.body.dataset.wordLookup!=='open';
  const auto=!mode&&window.BiyoriCardControls?.bind($('stage'),{active:shelfActive,previous:$('prev'),next:$('next'),example:$('sentence'),stop,autoRead:ok=>readStudyCard(n,$('audio'),$('sentence'),false,ok),
-   loop:{level:'N5',ids:pool(),current:n,anchor:$('audio')}});
+   loop:{level:'N5',ids:pool(),current:n,gloss:bank[n][2],anchor:$('audio')}});
  if(!auto)queueWord();
  const el=$('rows').querySelector('.sel');if(el)$('rows').scrollTop=Math.max(0,el.offsetTop-95)
 }

@@ -1523,7 +1523,7 @@ function study(head,w,r){
   const auto=window.BiyoriCardControls?.bind(stage,{
     active:visible,previous:$(r?'studyPrevious':'prev'),next:$(r?'known':'next'),example:$('readSentence'),stop:stopSound,
     autoRead:ok=>sound('word',undefined,()=>{if(ok()&&!$('readSentence')?.disabled)sound('sentence')},undefined,true),
-    loop:{level:lane==='n3'?'N3':lane==='n2'?'N2':null,ids:r?r.ids:matching(),current:w.id,group:!!r,anchor:$(r?'pause':'wordStatus')}
+    loop:{level:lane==='n3'?'N3':lane==='n2'?'N2':null,ids:r?r.ids:matching(),current:w.id,gloss:w.z,group:!!r,anchor:$(r?'pause':'wordStatus')}
   });
   if(!auto&&play&&ready(w))sound();
 }
