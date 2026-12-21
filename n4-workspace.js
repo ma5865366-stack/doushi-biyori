@@ -107,7 +107,7 @@ const N4View=(()=>{
    }
   }
  }
- function frame(title,modes,content,id,testing=null){
+ function frame(title,modes,content,id,testing=null,focusedStudy=false){
   mount();current=id
   $('n4Board').classList.remove('focusLanding','focusTest','focusGroup','focusShelf');$('n4Entry').hidden=true
   const search=$('search')
@@ -124,8 +124,11 @@ const N4View=(()=>{
    $('search').focus({preventScroll:true})
   }
   $('n4Stage').innerHTML=content
-  const setup=$('n4Setup');setup.hidden=true;setup.innerHTML=N4Groups.panel();N4Groups.bind()
-  update();listings();N4Audio.bind();bindScene();arrange()
+  const setup=$('n4Setup');setup.hidden=true;
+  // This view hides the full shelf, statistics and setup. Rebuild on return,
+  // rather than rewriting several hundred hidden rows for every card.
+  if(!focusedStudy){setup.innerHTML=N4Groups.panel();N4Groups.bind();update();listings()}
+  N4Audio.bind();bindScene();arrange()
  }
  const tab=(label,on)=>'<span class="'+(on?'active':'')+'" '+(on?'aria-current="step"':'')+'>'+label+'</span>'
  function switches(id,selected){
@@ -142,9 +145,12 @@ const N4View=(()=>{
   const caption=finishedArtCaptions.get(id)
   return caption?'<p class="fcCaption" lang="zh-CN">画面 · '+caption+'</p>':''
  }
+ function photo(id){
+  const name=actionScenes.get(id);return name?'vocab-action/'+name+'.webp':null
+ }
  function art(id){
-  const actionScene=actionScenes.get(id)
-  if(actionScene)return '<div class="n4Art" data-n4-picture="action" aria-hidden="true" style="--wash:#e2f0eb;aspect-ratio:1"><img alt="" decoding="async" width="600" height="600" src="vocab-action/'+actionScene+'.webp" style="inset:0;width:100%;height:100%;object-fit:cover;filter:none"></div>'
+  const actionScene=photo(id)
+  if(actionScene)return '<div class="n4Art" data-n4-picture="action" aria-hidden="true" style="--wash:#e2f0eb;aspect-ratio:1"><img alt="" decoding="async" width="600" height="600" src="'+actionScene+'" style="inset:0;width:100%;height:100%;object-fit:cover;filter:none"></div>'
   const i=+id.slice(1),picture=typeof N4Artwork!=='undefined'?N4Artwork.render(i):''
   if(picture)return '<div class="n4Art" data-n4-picture="word" aria-hidden="true" style="--wash:#e2f0eb">'+picture+'</div>'
   const images=n4Visuals[i]
@@ -223,7 +229,11 @@ const N4View=(()=>{
   else if(Array.isArray(window.history.state?.n4Open)){
     [...$('n4Stage').querySelectorAll('details')].forEach((el,i)=>el.open=window.history.state.n4Open.includes(i));
   }
-  if(!isShelf&&db.s.auto!==false)playN4Card(id)
+  if(!isShelf){
+   const ids=pool(),at=ids.indexOf(id);
+   if(at>=0&&ids.length>1)window.BiyoriCardFlip?.warm(photo(ids[(at+1)%ids.length]),photo(ids[(at+ids.length-1)%ids.length]));
+   if(db.s.auto!==false)playN4Card(id)
+  }
  }
  function practice(id,hear,body,study=false){
   frame('<strong>'+(study?'今日拼写':'单词练习')+'</strong>',study?link('返回本词','four-study/'+id)+link('返回词库','four-library'):switches(id,hear?'hear':'spell'),'<div class="n4Sheet n4Test">'+body+'</div>',null,hear?'hear':'spell')
@@ -235,13 +245,14 @@ const N4View=(()=>{
   const expected=g.queue[0],label=expected&&N4Groups.needsReading(expected)&&
    ({spelling:'提示读音',recall:'默写读音'}[g.phase])
   const inside=Ten.choice(g.phase)?cardHtml:cardHtml.replace('class="n4Sheet">','class="n4Sheet">'+Ten.track(g.phase,label)).replace('class="n4Sheet n4Test">','class="n4Sheet n4Test">'+Ten.track(g.phase,label))
-  frame(retryOnly?'<strong>错题复测</strong>':'<strong>分组学习 · '+g.ids.length+' 词</strong>',retryOnly?'<button id="n4RetryBack">返回错题本</button>':'<button type="button" id="changeN4Group">重选分组</button>'+(g.focus?link('暂停','four'):link('返回词库','four-library')),inside,id,g.phase==='study'?null:['spelling','recall'].includes(g.phase)?'spell':'hear')
+  frame(retryOnly?'<strong>错题复测</strong>':'<strong>分组学习 · '+g.ids.length+' 词</strong>',retryOnly?'<button id="n4RetryBack">返回错题本</button>':'<button type="button" id="changeN4Group">重选分组</button>'+(g.focus?link('暂停','four'):link('返回词库','four-library')),inside,id,g.phase==='study'?null:['spelling','recall'].includes(g.phase)?'spell':'hear',g.phase==='study')
   $('n4Board').classList.toggle('focusGroup',g.phase==='study')
   $('n4Board').classList.toggle('focusTest',['spelling','recall'].includes(g.phase))
   if(g.phase==='study'){
    const head=$('n4Stage').querySelector('.n4Head');
    if(head){const controls=document.createElement('span');controls.className='focusHeadNav';controls.append(...$('n4Modes').childNodes);head.append(controls)}
-   window.scrollTo(0,0)
+   if(window.scrollY)window.scrollTo({top:0,behavior:'instant'})
+   window.BiyoriCardFlip?.warm(photo(g.ids[g.cursor+1]),photo(g.ids[g.cursor-1]));
   }else $('n4Left').scrollIntoView?.({block:'start'})
  }
  function change(delta){

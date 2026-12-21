@@ -168,9 +168,12 @@ const finishedArtCaptions=new Map([])
   const caption=finishedArtCaptions.get(id)
   return caption?'<p class="fcCaption" lang="zh-CN">画面 · '+caption+'</p>':''
  }
+ function n5Photo(n){
+ const name=n5ActionScenes.get(n);return name?'vocab-action/'+name+'.webp':null
+ }
  function art(n){
- const actionScene=n5ActionScenes.get(n)
- if(actionScene)return '<div class="art n5ArtScene" aria-hidden="true" style="aspect-ratio:1"><img alt="" decoding="async" width="480" height="480" src="vocab-action/'+actionScene+'.webp"></div>'
+ const actionScene=n5Photo(n)
+ if(actionScene)return '<div class="art n5ArtScene" aria-hidden="true" style="aspect-ratio:1"><img alt="" decoding="async" width="480" height="480" src="'+actionScene+'"></div>'
 
  const [main,accent]=scenes[n]
  const pic=(file,cls='')=>'<img alt="" decoding="async" width="320" height="240" class="'+cls+'" src="'+file+'">'
@@ -441,6 +444,7 @@ function show(n,legacyDraftAid=false,passive=false){
  if(!mode){
   window.BiyoriN5ReadingLayout?.arrange($('stage').firstElementChild)
   bindRecognition()
+  if(!$('stage').closest('[hidden]'))window.BiyoriCardFlip?.warm(...nextShelfWords(n).slice(0,2).map(n5Photo));
  }
  if(mode){
  $('spell').onsubmit=e=>{e.preventDefault();if(locked)advance();else Spelling.submit($('answer'),()=>grade(true),()=>{$('feedback').textContent='请先确认日语输入法的候选词，再点检查。'})}
@@ -472,12 +476,15 @@ function show(n,legacyDraftAid=false,passive=false){
  watchShelfAnswer();queueWord()
  const el=$('rows').querySelector('.sel');if(el)$('rows').scrollTop=Math.max(0,el.offsetTop-95)
 }
+function nextShelfWords(current){
+ let a=pool().filter(i=>i!==current&&!round.includes(i))
+ if(!filter){const fresh=a.filter(i=>!state(i));a=fresh.length?fresh:a.filter(i=>state(i)===2)}
+ return a
+}
 function advance(){
  if(id<0)return
  if(!round.includes(id))round.push(id)
- let a=pool().filter(i=>!round.includes(i))
- if(!filter){const fresh=a.filter(i=>!state(i));a=fresh.length?fresh:a.filter(i=>state(i)===2)}
- show(a[0]??-1);if(mode)$('answer')?.focus({preventScroll:true})
+ show(nextShelfWords(id)[0]??-1);if(mode)$('answer')?.focus({preventScroll:true})
  else if(id>=0&&$('known')?.getBoundingClientRect().bottom>(window.visualViewport?.height??innerHeight))scrollN5CardIntoView()
 }
 function errorHint(t,k){

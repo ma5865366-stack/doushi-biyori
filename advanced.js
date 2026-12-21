@@ -1487,6 +1487,12 @@ function study(head,w,r){
   observeReadings();
   attachArtViewer(w);
   if(!r)syncBrowseScope(matching());
+  if(focusBook){
+    const items=r?r.queue:matching(),at=r?0:items.indexOf(w.id);
+    if(at>=0&&items.length>1)media?.warmArt(
+      words[r?items[1]:items[(at+1)%items.length]],
+      r?null:words[items[(at+items.length-1)%items.length]]);
+  }
   bindAudio();
   const details=stage.querySelector('details[data-collocations]');
   if(w.collocation&&details)details.ontoggle=()=>{
@@ -1659,14 +1665,13 @@ async function submit(ok,input,selected,hold=false,keepFocus=false){
     if(!p[slot]){clearRoundBookmark(slot);window.BiyoriResume?.unpin('adv')}
     else window.BiyoriResume?.pin('adv',{lane,id:p[slot].queue[0],phase:p[slot].phase,slot});
   }
-  stats();
   if(phase==='study'){
-    if(r){draw();revealStage()}else if(ok)shift(1);
+    if(r){draw();revealStage()}else{stats();if(ok)shift(1)}
     if(focusBook&&keepFocus)($('answer')||$(hold?'again':'known'))?.focus({preventScroll:true});
     if(!ok)say(hold?'已排到本组拼写前面。':'已排到本轮末尾。');
     return;
   }
-  say('');
+  stats();say('');
   if($('answer')){$('answer').classList.add(ok?'ok':'wrong');$('answer').readOnly=true;$('check').disabled=true}
   $('skip').hidden=true;if($('skipAudio'))$('skipAudio').remove();
   for(const b of stage.querySelectorAll('[data-choice]')){
