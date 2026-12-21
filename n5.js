@@ -242,10 +242,10 @@ function sentenceClip(n,[left,right],studyProsody=false){
  return (PagesVoice.exampleIndexReady?.()===false||PagesVoice.hasExample?.(text))?{say:text,vocabExample:true,fallbackText}:{say:fallbackText}
 }
 // Only study cards may chain an example. Test prompts and manual replays stay single-clip.
-function readStudyCard(n,wordButton,sentenceButton,group=false){
+function readStudyCard(n,wordButton,sentenceButton,group=false,continueAuto){
  play(wordButton,clip(n,false,false,true),group?'autoGroup':'auto',()=>{
-  if(window.BiyoriCardControls?.mode()==='off'||!prefs.autoWord||!prefs.autoExample||document.hidden||$('prefs').open||$('dayDialog').open)return
-  if(!sentenceButton?.isConnected||sentenceButton!==$(group?'tenExample':'sentence'))return
+  if((continueAuto?!continueAuto():window.BiyoriCardControls?.mode()==='off'||!prefs.autoWord||!prefs.autoExample)||document.hidden||$('prefs').open||$('dayDialog').open)return
+  if(!sentenceButton?.isConnected||sentenceButton.disabled||sentenceButton!==$(group?'tenExample':'sentence'))return
   if(group?$('groupDialog').hidden:mode||id!==n||$('groupDialog')?.hidden===false)return
   play(sentenceButton,clip(n,true,false,true),'sentence',undefined,false)
  })
@@ -476,7 +476,7 @@ function show(n,legacyDraftAid=false,passive=false){
  watchShelfAnswer();
  const shelfActive=()=>document.body.dataset.n5Entry==='browse'&&!mode&&id===n&&!$('stage').closest('[hidden]')&&$('groupDialog')?.hidden!==false&&
   !$('dayDialog').open&&!$('prefs').open&&document.body.dataset.wordLookup!=='open';
- const auto=!mode&&window.BiyoriCardControls?.bind($('stage'),{active:shelfActive,previous:$('prev'),next:$('next'),example:$('sentence'),stop,
+ const auto=!mode&&window.BiyoriCardControls?.bind($('stage'),{active:shelfActive,previous:$('prev'),next:$('next'),example:$('sentence'),stop,autoRead:ok=>readStudyCard(n,$('audio'),$('sentence'),false,ok),
    loop:{level:'N5',ids:pool(),current:n,anchor:$('audio')}});
  if(!auto)queueWord();
  const el=$('rows').querySelector('.sel');if(el)$('rows').scrollTop=Math.max(0,el.offsetTop-95)

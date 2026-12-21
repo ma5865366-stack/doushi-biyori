@@ -928,7 +928,7 @@ function audioLabels(){
   if($('speakStatus'))$('speakStatus').textContent=media?.label(w)||'暂无语音';
   if($('skipAudio'))$('skipAudio').hidden=enabled&&lastReady!==false;
 }
-function sound(which='card',rate,after,sense){
+function sound(which='card',rate,after,sense,studyAuto=false){
   const sentence=which==='sentence';
   // Never use a delayed card event to read the answer to a new exercise.
   if(which==='card'&&stage.dataset.phase!=='study'||sentence&&
@@ -952,7 +952,7 @@ function sound(which='card',rate,after,sense){
   if(sentence?!media?.sentenceAvailable?.(w):!audible(w))return fail('暂时没有可用的日语声音，请检查设备语音。');
   const method=sentence?'speakSentence':which==='card'&&p.chain&&w.ex&&window.BiyoriCardControls?.mode()!=='off'?'speakCard':'speakWord';
   playing=true;lastReady=null;audioLabels();say('正在朗读…');
-  const started=media[method](w,{studyProsody:focusBook&&stage.dataset.phase==='study',rate:window.BiyoriGrammarRate?.rate(rate)??(rate||.9),onEnd:()=>{if(token===soundToken){playing=false;lastReady=true;say(stage.dataset.phase==='dictation'?'播放完毕，可以作答。':'');audioLabels();after?.()}},onError:fail});
+  const started=media[method](w,{studyProsody:(focusBook||studyAuto)&&stage.dataset.phase==='study',rate:window.BiyoriGrammarRate?.rate(rate)??(rate||.9),onEnd:()=>{if(token===soundToken){playing=false;lastReady=true;say(stage.dataset.phase==='dictation'?'播放完毕，可以作答。':'');audioLabels();after?.()}},onError:fail});
   if(!started&&playing)fail();
 }
 if(window.speechSynthesis?.addEventListener)window.speechSynthesis.addEventListener('voiceschanged',audioLabels);
@@ -1522,6 +1522,7 @@ function study(head,w,r){
     !$('prefs').open&&!$('artViewer').open;
   const auto=window.BiyoriCardControls?.bind(stage,{
     active:visible,previous:$(r?'studyPrevious':'prev'),next:$(r?'known':'next'),example:$('readSentence'),stop:stopSound,
+    autoRead:ok=>sound('word',undefined,()=>{if(ok()&&!$('readSentence')?.disabled)sound('sentence')},undefined,true),
     loop:{level:lane==='n3'?'N3':lane==='n2'?'N2':null,ids:r?r.ids:matching(),current:w.id,group:!!r,anchor:$(r?'pause':'wordStatus')}
   });
   if(!auto&&play&&ready(w))sound();

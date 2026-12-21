@@ -237,6 +237,7 @@ const N4View=(()=>{
     active:()=>stage.querySelector('[data-study-word-id]')?.dataset.studyWordId===id&&!$('n4Board').classList.contains('focusShelf'),
     previous:stage.querySelector('[data-act="n4prev"]'),next:stage.querySelector('[data-act="n4next"]'),
     example:stage.querySelector('[data-act^="n4example "]'),stop,
+    autoRead:ok=>speak(wordBank[id][1],id,false,false,false,()=>{if(ok())playN4Example(id)},false,true),
     loop:{level:'N4',ids,current:id,anchor:stage.querySelector('.n4Speak')}
    });
    if(!auto&&db.s.auto!==false)playN4Card(id,window.BiyoriCardControls?.mode()!=='off')

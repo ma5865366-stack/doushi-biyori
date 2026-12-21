@@ -1,4 +1,4 @@
-/* Recognition cards only: native arrows and a shared example audio preference. */
+/* Recognition cards only: native arrows and a shared word + example audio preference. */
 (() => {
   const key = 'biyori.study.example-auto.v1';
   const bindings = new Map(), autoPlayed = new WeakSet();
@@ -25,34 +25,38 @@
       refresh();
     }
   });
-  function playVisible(root, expected) {
+  function playVisible(root, expected, manual = false) {
     const binding = bindings.get(root);
-    if (!binding || (expected && expected !== binding.example) || mode() !== 'example' ||
-        document.hidden || document.querySelector('dialog[open]') || !binding.active() ||
-        !binding.example.isConnected || !binding.example.getClientRects().length || binding.example.disabled || autoPlayed.has(binding.example)) return;
-    autoPlayed.add(binding.example); binding.example.click();
+    if (!binding || (expected && expected !== binding.example) || typeof binding.autoRead !== 'function') return;
+    const { example, autoRead } = binding;
+    const current = () => bindings.get(root) === binding && mode() === 'example' &&
+      !document.hidden && !document.querySelector('dialog[open]') && binding.active() &&
+      example.isConnected && !!example.getClientRects().length;
+    if (!current() || (!manual && autoPlayed.has(example))) return;
+    autoPlayed.add(example);
+    autoRead(current);
   }
-  function bind(root, { active, previous, next, example, stop, loop }) {
+  function bind(root, { active, previous, next, example, stop, loop, autoRead }) {
     if (!root?.isConnected || !example?.isConnected) return false;
     const previousBinding = bindings.get(root);
     if (previousBinding?.example === example) return mode() === 'example';
     if (previousBinding?.toggle.isConnected) previousBinding.toggle.remove();
     const button = document.createElement('button');
     button.type = 'button'; button.className = 'studyAutoExample';
-    button.textContent = '自动例句'; button.title = '切换翻词后自动朗读例句';
-    button.setAttribute('aria-label', '自动朗读例句');
+    button.textContent = '自动朗读'; button.title = '翻词后先听单词，再听例句';
+    button.setAttribute('aria-label', '自动朗读单词和例句');
     for (const [control, shortcut] of [[previous, 'ArrowLeft'], [next, 'ArrowRight']]) {
       control?.setAttribute('aria-keyshortcuts', shortcut);
     }
     example.insertAdjacentElement('afterend', button);
     window.BiyoriCardLoop?.add(loop?.anchor||button,loop,stop,active);
-    bindings.set(root, { active, previous, next, example, toggle: button });
+    bindings.set(root, { active, previous, next, example, toggle: button, autoRead });
     refresh();
     button.onclick = () => {
       if (!active() || !example.isConnected) return;
       const on = mode() !== 'example';
       setExample(on);
-      if (on && !example.disabled) { autoPlayed.add(example); example.click(); }
+      if (on) playVisible(root, example, true);
       if (!on) stop?.();
     };
     const enabled = mode() === 'example';

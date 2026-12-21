@@ -332,7 +332,7 @@ globalThis.N5Groups=(()=>{
    $('groupAdvance').onclick=()=>move(1)
    const auto=window.BiyoriCardControls?.bind(body,{
     active:()=>!dlg.hidden&&!$('dayDialog').open&&!$('prefs').open&&a===data.active,
-    previous:$('groupBack'),next:$('groupAdvance'),example:$('tenExample'),stop,
+    previous:$('groupBack'),next:$('groupAdvance'),example:$('tenExample'),stop,autoRead:ok=>readStudyCard(i,$('groupAudio'),$('tenExample'),true,ok),
     loop:{level:'N5',ids:a.ids,current:i,group:true,anchor:$('groupAudio')}
    });
    if(!auto)bindSound(i,true,$('tenExample'));
