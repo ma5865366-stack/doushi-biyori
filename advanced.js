@@ -940,19 +940,20 @@ function sound(which='card',rate,after,sense,studyAuto=false){
     if(token!==soundToken)return;
     playing=false;lastReady=false;say(message||'无法播放，请再试一次。');audioLabels();
   };
-  if(sentence&&sense){
-    const audio=answerClip=new Audio(sense.sentence);
+  if(sense&&(sentence||which==='word')){
+    const audio=answerClip=new Audio(sentence?sense.sentence:sense.word);
     audio.playsInline=true;audio.playbackRate=window.BiyoriGrammarRate?.rate(rate)??(rate||.9);audio.preservesPitch=true;
     playing=true;lastReady=null;say('正在朗读…');
     audio.onended=()=>{if(token===soundToken){playing=false;answerClip=null;say('');after?.()}};
-    audio.onerror=()=>fail('例句未载入，请点「听完整例句」重试。');
-    audio.play().catch(()=>fail('自动播放受限，请点「听完整例句」。'));
+    const replay=sentence?'听完整例句':'听单词';
+    audio.onerror=()=>fail('读音未载入，请点「'+replay+'」重试。');
+    audio.play().catch(()=>fail('自动播放受限，请点「'+replay+'」。'));
     return;
   }
   if(sentence?!media?.sentenceAvailable?.(w):!audible(w))return fail('暂时没有可用的日语声音，请检查设备语音。');
   const method=sentence?'speakSentence':which==='card'&&p.chain&&w.ex&&window.BiyoriCardControls?.mode()!=='off'?'speakCard':'speakWord';
   playing=true;lastReady=null;audioLabels();say('正在朗读…');
-  const started=media[method](w,{studyProsody:(focusBook||studyAuto)&&stage.dataset.phase==='study',rate:window.BiyoriGrammarRate?.rate(rate)??(rate||.9),onEnd:()=>{if(token===soundToken){playing=false;lastReady=true;say(stage.dataset.phase==='dictation'?'播放完毕，可以作答。':'');audioLabels();after?.()}},onError:fail});
+  const started=media[method](w,{studyProsody:studyAuto||focusBook&&stage.dataset.phase==='study',rate:window.BiyoriGrammarRate?.rate(rate)??(rate||.9),onEnd:()=>{if(token===soundToken){playing=false;lastReady=true;say(stage.dataset.phase==='dictation'?'播放完毕，可以作答。':'');audioLabels();after?.()}},onError:fail});
   if(!started&&playing)fail();
 }
 if(window.speechSynthesis?.addEventListener)window.speechSynthesis.addEventListener('voiceschanged',audioLabels);
@@ -1157,18 +1158,17 @@ function exampleRuby(w, from, to){
 function sentenceButtons(label){
   return btn('readSentence',label,'mini')+btn('slowSentence','慢速 0.68×','mini');
 }
-const answerReading=w=>'<span lang="ja" data-answer-reading="'+w.id+'">'+escape(w.k)+'</span>';
-const studyReading=w=>window.BiyoriAdvancedStudy?.converts(w)
-  ? '<span lang="ja-Hira" data-hiragana-display="1" data-answer-reading="'+w.id+'">'+escape(window.BiyoriAdvancedStudy.visibleReading(w))+'</span>'
-  : answerReading(w);
+const toShownReading=value=>BiyoriReadingDisplay.kana(value);
+const loanReading=w=>toShownReading(w.k)!==w.k;
+const answerReading=w=>'<span lang="'+(loanReading(w)?'ja-Hira':'ja')+'"'+(loanReading(w)?' data-hiragana-display="1"':'')+' data-answer-reading="'+w.id+'">'+escape(toShownReading(w.k))+'</span>';
 function card(w,controls){
   const long=w.w.length>=8?'xlong':w.w.length>=5?'long':'';
   const c=cloze(w),target=c&&c.surface===w.w&&w.k!==w.w&&/\p{Script=Han}/u.test(w.w)?
     '<ruby>'+escape(w.w)+'<rt>'+escape(w.k)+'</rt></ruby>':escape(c?.surface);
   const example=exampleRuby(w,c?.before.length,c?c.before.length+c.surface.length:undefined)??(c?escape(c.before)+'<b>'+target+'</b>'+escape(c.after):escape(w.ex));
   const alts=(w.alts||[]).filter(x=>x!==w.w&&x!==w.k);
-  return '<div class="entry"><div class="term"><div class="kana">'+(window.BiyoriAdvancedStudy?.converts(w)?'':answerReading(w))+'</div><h2 class="'+long+'" lang="ja">'+escape(w.w)+'</h2>'+
-    (window.BiyoriAdvancedStudy?.converts(w)?'<div class="kana">'+studyReading(w)+'</div>':'')+(window.BiyoriAdvancedStudy?.pitch(w)||'')+
+  return '<div class="entry"><div class="term"><div class="kana">'+(loanReading(w)?'':answerReading(w))+'</div><h2 class="'+long+'" lang="ja">'+escape(w.w)+'</h2>'+
+    (loanReading(w)?'<div class="kana">'+answerReading(w)+'</div>':'')+(window.BiyoriAdvancedStudy?.pitch(w)||'')+
     (ready(w)?'<p>'+escape(writingClue(w))+'</p>'+(window.BiyoriWordPOS?.render('',w.id,w.pos,w.w)||'<small>'+escape(w.pos)+'</small>')+(alts.length?'<small>亦作 '+alts.map(escape).join('、')+'</small>':'')+
       btn('readWord','听单词','speak')+'<small id="speakStatus" class="srOnly"></small>':'<p class="pending">读音或释义待核定</p><small>保留原词，暂不判分。</small>'+(w.note?'<small>'+escape(w.note)+'</small>':''))+
     '</div>'+(media?.art(w)||'')+'</div>'+controls+
@@ -1182,7 +1182,7 @@ function card(w,controls){
       (w.note?'<p>'+escape(w.note)+'</p>':'')+'</details>':'');
 }
 function bindAudio(sense){
-  on('readWord',()=>sound('word'));on('readSentence',()=>sound('sentence',undefined,undefined,sense));
+  on('readWord',()=>sound('word',undefined,undefined,sense));on('readSentence',()=>sound('sentence',undefined,undefined,sense));
   on('slowSentence',()=>sound('sentence',.68,undefined,sense));
   on('toggleZh',()=>{
     if(!write(q=>{q.trans=!q.trans}))return;
@@ -1387,7 +1387,7 @@ const wordDraftIdentity=(deck,which,id,phase,r)=>[deck,which,id,phase,r?.queue.l
 const disclosedReading='[data-answer-reading]';
 function markVisibleReading(reading){
   const w=words[reading.dataset.answerReading];
-  const expected=reading.dataset.hiraganaDisplay==='1'&&window.BiyoriAdvancedStudy?.converts(w)?window.BiyoriAdvancedStudy.visibleReading(w):w?.k;
+  const expected=reading.dataset.hiraganaDisplay==='1'?toShownReading(w?.k):w?.k;
   if(document.hidden||!ready(w)||!reading.isConnected||reading.textContent!==expected||$('prefs').open)return;
   const style=getComputedStyle(reading);
   if(style.visibility!=='visible'||style.opacity==='0'||![...reading.getClientRects()].some(rect=>
@@ -1708,15 +1708,36 @@ async function submit(ok,input,selected,hold=false,keepFocus=false){
   const result=$('feedback');
   const focusBookSpelling=focusBook&&['spelling','recall'].includes(phase);
   const sense=focusBookSpelling&&ok&&typeof AnswerSenses!=='undefined'?AnswerSenses.resolved(w.w,w.k,input):null;
-  const pronounce=focusBookSpelling&&!!String(input||'').trim()&&!!(sense||w.ex&&w.exZh);
+  const pronounce=['spelling','recall'].includes(phase)&&!!String(input||'').trim();
   result.innerHTML=Ten.feedback(ok,message)+
-    '<p class="'+(ok?'passText':'keep')+'"><strong lang="ja">'+escape(w.w)+'</strong>（'+(sense?escape(sense.reading):answerReading(w))+'） · '+escape(sense?sense.meaning:writingClue(w))+'</p>'+
+    '<p class="'+(ok?'passText':'keep')+'"><strong lang="ja">'+escape(w.w)+'</strong>（'+(sense?escape(toShownReading(sense.reading)):answerReading(w))+'） · '+escape(sense?sense.meaning:writingClue(w))+'</p>'+
     (!ok&&input?'<small>你的答案：'+escape(input)+'</small>':
-     ok&&!sense&&phase!=='dictation'&&!Ten.choice(phase)&&Spelling.writtenReading(input,w.k)!==w.k?
-     '<small>本次读音：'+escape(Spelling.writtenReading(input,w.k))+'；上方为词卡常用读音。</small>':'')+
+     ok&&!sense&&phase!=='dictation'&&!Ten.choice(phase)&&toShownReading(Spelling.writtenReading(input,w.k))!==toShownReading(w.k)?
+     '<small>本次读音：'+escape(toShownReading(Spelling.writtenReading(input,w.k)))+'；上方为词卡常用读音。</small>':'')+
     (phase==='context'?'<p lang="ja">'+(exampleRuby(w)??escape(w.ex))+'</p><p>'+escape(w.exZh)+'</p>'+sentenceButtons('听完整例句'):'')+
     (focusBookSpelling?(sense?'<div class="focusSpellContext"><small>本次读音的完整例句</small><p lang="ja">'+AnswerSenses.jp(sense)+'</p><p>'+escape(sense.zh)+'</p></div>':spellingContextFocusBook(w,true))+(sense||w.ex&&w.exZh?sentenceButtons('听完整例句'):''):'')+
     (! $('readWord')?btn('readWord','听单词','mini'):'')+actions(btn('after',label,'main'));
+  // Resolve art from the word that was graded (the queue may already point
+  // at the next one). No image or hidden answer cue is mounted in the prompt.
+  if(pronounce){
+    const pos=window.BiyoriWordPOS?.render('',w.id,w.pos,w.w);
+    if(pos)result.insertAdjacentHTML('afterbegin','<div class="spell-result-pos">'+pos+'</div>');
+  }
+  if(pronounce){
+    const markup=media?.art(w);
+    if(markup){
+      const grid=document.createElement('div'),copy=document.createElement('div'),visual=document.createElement('div');
+      grid.className='spell-result-with-art';copy.className='spell-result-copy';visual.className='spell-result-art';
+      visual.innerHTML=markup;
+      while(result.firstChild)copy.append(result.firstChild);
+      if(sense&&['一日','開く'].includes(w.w)){
+        const note=document.createElement('small');
+        note.textContent='右图是原词卡「'+w.w+'（'+toShownReading(w.k)+'）」的配图，不是本次其他读法的例句。';
+        copy.append(note);
+      }
+      grid.append(copy,visual);result.append(grid);
+    }
+  }
   bindAudio(sense);if(sense){$('readSentence').disabled=false;$('slowSentence').disabled=false}result.scrollIntoView?.({block:'nearest'});observeReadings();
   on('after',()=>{
     if(turn!==roundToken||blocked)return;
@@ -1732,7 +1753,7 @@ async function submit(ok,input,selected,hold=false,keepFocus=false){
     if($('answer'))$('answer').focus({preventScroll:true});
   });
   const after=!target&&ok&&p.auto&&!done&&!lastInView?()=>Spelling.proceed($('after'),()=>generation===pageToken&&turn===roundToken&&!blocked&&!playing&&!$('prefs').open&&p.auto):undefined;
-  if(pronounce)sound('sentence',undefined,after,sense);else after?.();
+  if(pronounce)sound('word',undefined,after,sense,focusBook);else after?.();
 }
 function clearRoundBookmark(which){
   const resume=window.BiyoriResume;

@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>正月 · 动词日和</title><link rel="icon" href="logo.svg"><style>html{color-scheme:light dark;background:light-dark(#f3f7ff,#101e33)}body{margin:12px auto;max-width:900px}i[data-lucide]{font-style:normal}#nyday .top a{white-space:nowrap;text-decoration:none;font-weight:bold}@media(max-width:640px){#nyday .top{padding:4px!important;flex-wrap:wrap}#nyday .top a{padding:4px 6px}#nyday .top nav{flex:1}#nyday .top nav button{padding:4px;white-space:nowrap}}</style></head><body>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="reading-display.js?v=1"></script><title>正月 · 动词日和</title><link rel="stylesheet" href="spell-result.css?v=1"><link rel="icon" href="logo.svg"><style>html{color-scheme:light dark;background:light-dark(#f3f7ff,#101e33)}body{margin:12px auto;max-width:900px}i[data-lucide]{font-style:normal}#nyday .top a{white-space:nowrap;text-decoration:none;font-weight:bold}@media(max-width:640px){#nyday .top{padding:4px!important;flex-wrap:wrap}#nyday .top a{padding:4px 6px}#nyday .top nav{flex:1}#nyday .top nav button{padding:4px;white-space:nowrap}}</style></head><body>
 <div id="nyday" lang="zh-CN" role="region" aria-label="动词日和 · 正月词组">
 <div class="top"><a href="./" id="seasonBack">动词日和</a><nav aria-label="学习导航"></nav><a href="n5.html">必备库</a><a href="listen.html">真人跟读</a></div>
 <main aria-live="polite"></main>
@@ -12,6 +12,7 @@
 #nyday .scene.nyArt224{padding-right:clamp(142px,42%,340px);min-height:clamp(180px,32vw,335px)}
 #nyday .scene.nyArt224 img{inset:8px 8px 8px auto;width:39%;height:calc(100% - 16px);object-fit:contain;object-position:center;mask-image:none;filter:none;opacity:1}
 @media(max-width:420px){#nyday .scene.nyArt224{padding-right:37%;min-height:150px}#nyday .scene.nyArt224 img{width:34%}}
+#nyday .feed .spell-result-pos{display:inline-block;margin:.25rem .2rem;padding:.15rem .45rem;border-radius:7px;background:light-dark(#e9e4ff,#322951);color:light-dark(#513a9c,#ded1ff);font-weight:700}
 </style><script>// Grade only committed input. No negative feedback while the learner is typing.
 const Spelling=(()=>{
  const active=new WeakSet(), pending=new WeakMap();
@@ -995,10 +996,10 @@ function loadSound(i){
  updateLabel()
  return ok
 }
-function sound(i,swap=false){
+function sound(i,swap=false,repeats=S.repeat){
  stop()
  if(!loadSound(i))return
- engine.play(S.repeat,swap)
+ engine.play(repeats,swap)
 }
 const openStudio=createStudio(stop)
 const head=(t,r='')=>'<div class="row heading"><strong>'+t+'</strong>'+r+'</div>'
@@ -1013,6 +1014,11 @@ function table(o){
  a=(ii?[['否定','くない'],['过去','かった'],['连接','くて'],['副词用法','く']]:[['修饰名词','な'],['否定','ではない'],['过去','だった'],['连接','で'],['副词用法','に']]).map(([l,e])=>[l,...[o.w,o.k].map(v=>(ii?v.slice(0,-1):v)+e)])
  }
  return (a.length?'<p class="sub">变形 · AI 女声</p>':'')+a.map(([t,x,k])=>'<div class="line nyform"><span>'+t+'</span><div lang="ja"><b>'+x+'</b><small>'+k+'</small></div>'+listen(idByName(x))+'</div>').join('')
+}
+function seasonSpellingArt(o){
+ const backup=()=>('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(drawVerb(o.i)));
+ const image=window.BiyoriFinalArt?.attributes('newyear',o.i,backup)||('src="'+backup()+'"');
+ return '<img class="spell-result-art" alt="'+esc(o.w+'的词卡配图')+'" decoding="async" '+image+'>'
 }
 function learn(){
  let o=items[S.i],i=o.i,f=table(o),star=S.star.includes(i)
@@ -1065,7 +1071,8 @@ function quiz(){
   '这次用了提示，不计独立，也没有加入错题本。之后可以不看提示再练。'
  else if(r.ok&&sp&&r.wasMiss)note='这道错题已订正。'
  if(!r.ok&&!sp)note='你选的「'+items[r.value].m+'」读作「'+items[r.value].k+'」。'
- content+='<div class="feed"><b class="'+(r.ok?'ok':'warn')+'">'+(r.ok?(sp?Spelling.badge(r.assisted?'提示后答对':r.wasMiss?'订正正确':'拼写通过'):'回答正确'):'已加入错题本')+'</b><div>'+note+'</div><b lang="ja">'+o.w+'（'+o.k+'）</b> · '+o.m+(o.i===19?' · 也读まいねん':'')+ex(o)+'</div>'+b('advance',r.one?'返回词卡':r.index+1<r.keys.length?'下一题':'查看结果','primary full')
+ const result='<b class="'+(r.ok?'ok':'warn')+'">'+(r.ok?(sp?Spelling.badge(r.assisted?'提示后答对':r.wasMiss?'订正正确':'拼写通过'):'回答正确'):'已加入错题本')+'</b><div>'+note+'</div><b lang="ja">'+o.w+'（'+esc(BiyoriReadingDisplay.kana(o.k))+'）</b> · '+o.m+(o.i===19?' · 也读まいねん':'')+(sp&&o.t?' <small class="spell-result-pos">'+esc(o.t)+'</small>':'')+ex(o)
+ content+='<div class="feed">'+(sp?'<div class="spell-result-with-art"><div class="spell-result-copy">'+result+'</div>'+seasonSpellingArt(o)+'</div>':result)+'</div>'+b('advance',r.one?'返回词卡':r.index+1<r.keys.length?'下一题':'查看结果','primary full')
  }
  return head((sp?'假名拼写':'假名识义')+' <small>'+(r.index+1)+' / '+r.keys.length+'</small>',b('quit','结束'))+panel(content)
 }
@@ -1127,6 +1134,10 @@ async function grade(v){
  if(run!==r||tab!==1||r.keys[r.index]!==key)return;
  r.value=v;r.ok=ok;r.graded=true;dropSeason?.();dropSeason=null;
  paint();
+ if(sp){
+  $('[data-a="advance"]')?.focus({preventScroll:true});
+  sound(o.i*2,false,1);
+ }
 }
 function settings(){
  return head('学习设置')+panel('<label class="line">发音来源'+select('ai','发音来源',[[0,'真人优先 · AI 补齐'],[1,'全部用 AI 女声']],+allAI())+'</label><label class="line">朗读速度'+select('rate','朗读速度',[.75,.85,.95,1,1.1].map(n=>[n,n+' 倍']),S.rate)+'</label><label class="line">重复朗读'+select('repeat','重复朗读',[1,2,3].map(n=>[n,n+' 遍']),S.repeat)+'</label>'+[['auto','翻页时自动朗读'],['ruby','例句标注假名']].map(([k,l])=>'<label class="line">'+l+'<input type="checkbox" data-set="'+k+'" '+(S[k]?'checked':'')+'></label>').join('')+'<div class="flex sp">'+listen(S.i*2,'试听单词')+listen(S.i*2+1,'试听例句')+'</div><p class="sub">'+(temp?'刷新前请复制进度码。':'进度已保存在本机浏览器。')+' 已记住 '+S.known.length+' 项，错题 '+S.miss.length+' 道。</p><div class="flex sp">'+b('export','导出进度码')+b('import','导入进度码')+'</div><div id="backup"></div><details class="sub sp"><summary>语音说明</summary><a href="credits.html">逐词署名与许可</a>　真人音频经裁剪、调音量与转码，按 CC BY-SA 4.0 分享。日本人、正月来自 Kanji alive（CC BY 4.0），其他 32 项来自 Tofugu 与 WaniKani（CC BY-SA 4.0）。另外 6 项、所有例句和变形使用 Kokoro-82M 的 jf_gongitsune 日语女声。选择「全部用 AI 女声」后，单词也使用合成音频。<p><a href="https://github.com/tofugu/japanese-vocabulary-pronunciation-audio">Tofugu / WaniKani</a> · <a href="https://github.com/kanjialive/kanji-data-media">Kanji alive</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p></details>')

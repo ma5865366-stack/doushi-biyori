@@ -374,10 +374,11 @@ const N4Groups=(()=>{
    el.readOnly=true;el.className=ok?'green':'red'
    $('groupCheck').hidden=$('groupForget').hidden=true
    fb.innerHTML=Ten.feedback(ok,ok?(exposed?'提示后答对':'通过'):retryOnly?'还没答对，可以再试一次。':'已记入错题本，本轮末尾再练。')+
-    (!ok&&!forgot?diff(el.value,/[一-龯々]/.test(el.value)?w:k):'')+'<p lang="ja">'+esc(w)+'（'+esc(sense?sense.reading:Spelling.writtenReading(el.value,k,ok&&!hear))+'）</p><p>'+esc(sense?sense.meaning:clue(id))+'</p>'+(sense?'<p lang="ja">'+AnswerSenses.jp(sense)+'</p><small>'+AnswerSenses.credit(sense)+'</small>':!hear?context(id,true):'')+
+    (!ok&&!forgot?diff(el.value,/[一-龯々]/.test(el.value)?w:k):'')+'<p lang="ja">'+esc(w)+'（'+esc(BiyoriReadingDisplay.kana(sense?sense.reading:Spelling.writtenReading(el.value,k,ok&&!hear)))+'）</p><p>'+esc(sense?sense.meaning:clue(id))+'</p>'+(sense?'<p lang="ja">'+AnswerSenses.jp(sense)+'</p><small>'+AnswerSenses.credit(sense)+'</small>':!hear?context(id,true):'')+
     '<button type="button" id="n4Replay">听单词</button> <button type="button" id="n4ReplayScene">听完整例句</button> '+(sense?'<button id="n4ResultSlow">慢速 0.68×</button>':btn('慢速 0.68×','n4slow '+id))+
     (retryOnly?retryFooter(ok):next?'<button class="main" id="groupAfter">'+(next.phase!==phase?'开始'+esc(groupPhaseName(next)):'下一题')+'</button>':
     '<h2>本组已完成</h2><p>'+ids.length+' 词已加入间隔复习，其中 '+g.missed.length+' 词订正后通过。</p>'+row(link('开始下一组','four','btn main')+link('N4 错题本','four-errors')))
+   if(!hear&&!forgot)N4View.spellResultArt(fb,id,sense)
    $('n4Replay').onclick=()=>sense?playWrittenSense(sense):speak(k,id)
    $('n4ReplayScene').onclick=()=>sense?playWrittenSense(sense,true):speak(N4Scenes[+id.slice(1)][0],id,true,true)
    if(sense)$('n4ResultSlow').onclick=()=>playWrittenSense(sense,true,true)
@@ -386,7 +387,7 @@ const N4Groups=(()=>{
    const proceed=()=>{const at=playNum;Spelling.proceed($('groupAfter'),()=>el.isConnected&&playNum===at)};
    if(!hear&&!forgot){
     const after=ok&&auto&&!retryOnly&&next?proceed:undefined;
-    if(sense)playWrittenSense(sense,true,false,after);else playN4Example(id,false,after);
+    playN4SpellingWord(id,sense,after);
    }else if(auto&&!retryOnly&&next)proceed();
    fb.scrollIntoView?.({block:'nearest'})
   }

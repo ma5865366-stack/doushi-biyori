@@ -1,0 +1,55 @@
+/* Feedback only: keep the graded answer and its own artwork side by side. */
+.spell-result-with-art {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) clamp(4.65rem,27vw,18rem);
+  gap:clamp(.5rem,2vw,1.2rem);
+  align-items:start;
+  min-width:0;
+  box-sizing:border-box;
+}
+.spell-result-with-art > :first-child {
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.spell-result-with-art > .spell-result-art {
+  grid-column:2;
+  grid-row:1;
+  align-self:start;
+  inline-size:100%;
+  min-inline-size:0;
+  max-inline-size:100%;
+  margin:0;
+  background:transparent;
+}
+.spell-result-with-art :is(img.spell-result-art,.spell-result-art img,.spell-result-art svg) {
+  display:block;
+  inline-size:100%;
+  block-size:auto;
+  max-inline-size:100%;
+  max-block-size:min(32vh,17rem);
+  object-fit:contain;
+  object-position:50% 0;
+  opacity:1;
+  filter:none;
+  mix-blend-mode:normal;
+}
+.spell-result-with-art .spell-result-art :is(figure,.advArt,.art) {
+  max-inline-size:100%;
+  block-size:auto;
+  margin:0;
+  aspect-ratio:auto;
+  background:none;
+}
+.spell-result-with-art .spell-result-art :is(figure,.advArt,.art)::before,
+.spell-result-with-art .spell-result-art :is(figure,.advArt,.art)::after {
+  content:none;
+}
+@media(max-width:550px) {
+  .spell-result-with-art {grid-template-columns:minmax(0,1fr) clamp(4.45rem,25vw,7.5rem)}
+}
+@media(orientation:landscape) and (max-height:580px) {
+  .spell-result-with-art :is(img.spell-result-art,.spell-result-art img,.spell-result-art svg) {
+    max-block-size:min(27vh,9rem);
+  }
+}
+.spell-result-pos {margin-block-end:.35rem;min-inline-size:0}

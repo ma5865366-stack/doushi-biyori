@@ -171,6 +171,24 @@ const finishedArtCaptions=new Map([])
  function n5Photo(n){
  const name=n5ActionScenes.get(n);return name?'vocab-action/'+name+'.webp':null
  }
+// Reveal the source card's original photo only after a spelling result is committed.
+function showN5SpellingArt(host,n,sense){
+ if(!host)return
+ const sourceWord=bank[n][0],pos=window.BiyoriWordPOS?.render('N5',n,'',sourceWord);
+ if(pos&&!host.querySelector('.spell-result-pos'))host.insertAdjacentHTML('afterbegin','<div class="spell-result-pos">'+pos+'</div>')
+ const src=n5Photo(n)
+ if(!src)return
+ const wrap=document.createElement('div'),text=document.createElement('div'),image=document.createElement('img')
+ wrap.className='spell-result-with-art';text.className='spell-result-text';image.className='spell-result-art'
+ image.decoding='async';image.alt=bank[n][0]+'的词卡配图';image.src=src
+ text.append(...host.childNodes)
+ if(sense&&['一日','開く'].includes(bank[n][0])){
+  const note=document.createElement('small')
+  note.textContent='右图是原词卡「'+bank[n][0]+'（'+bank[n][1]+'）」的配图，不是本次其他读法的例句。'
+  text.append(note)
+ }
+ wrap.append(text,image);host.replaceChildren(wrap)
+}
  function art(n){
  const actionScene=n5Photo(n)
  if(actionScene)return '<div class="art n5ArtScene" aria-hidden="true" style="aspect-ratio:1"><img alt="" decoding="async" width="480" height="480" src="'+actionScene+'"></div>'
@@ -512,10 +530,9 @@ function renderSpellingPass(el,reading,source){
  if(sense)stop()
  const title=source==='notebook'?'已在错题本订正':source==='assisted'?(el.dataset.missed?'订正正确':'提示后答对'):'拼写通过'
  el.readOnly=true;el.className='ok'
- $('feedback').innerHTML=Ten.feedback(true,title)+'<p class="passText" lang="ja">'+bank[id][0]+'（'+reading+'）'+(sense?' · '+sense.meaning:'')+'</p>'+
+ $('feedback').innerHTML=Ten.feedback(true,title)+'<p class="passText" lang="ja">'+bank[id][0]+'（'+BiyoriReadingDisplay.kana(reading)+'）'+(sense?' · '+sense.meaning:'')+'</p>'+
   (source!=='independent'?'<p class="keep">已保留在待复习，下次独立拼对后移出。</p>':'')
  $('example').hidden=false
- const entry=$('stage').querySelector('.entry')
  if(sense){
   // Swap the word audio, both sentence speeds, ruby, and translation together.
   // The original duration/doorway illustration describes a different sense.
@@ -526,7 +543,8 @@ function renderSpellingPass(el,reading,source){
   $('feedback').insertAdjacentHTML('beforeend','<small>'+AnswerSenses.credit(sense)+'</small>')
   $('audio').onclick=e=>play(e.currentTarget,sense.word,'word')
   bindSentence($('sentence'),()=>sense.sentence)
- }else if(entry&&!entry.querySelector('.art'))entry.insertAdjacentHTML('beforeend',art(id))
+ }
+ showN5SpellingArt($('feedback'),id,sense)
  $('check').textContent='下一词';$('known').textContent='下一词'
  $('stage').querySelector('.fcCard').classList.add('fcPassed')
  $('answer').removeAttribute('aria-invalid');stats()
@@ -579,7 +597,7 @@ async function grade(manual){
    dropCard?.();locked=true
    renderSpellingPass(el,Spelling.writtenReading(val,k),saved.aided?'assisted':'independent')
    const sense=AnswerSenses.resolved(w,k,val)
-   play($('sentence'),sense?sense.sentence:clip(n,true,false,true),'sentence',planNext)
+   play($('audio'),sense?sense.word:clip(n,false,false,true),'word',planNext)
    return
   }
   wrongSubmissions.set(el,t);el.dataset.missed='1';noteSpellHint(n)
@@ -590,9 +608,10 @@ async function grade(manual){
   $('known').textContent='稍后重练';fb.innerHTML=Ten.feedback(false,'还没答对 · 看看写法')+errorHint(t,target)
   if(w==='開ける'&&['開く','あく'].includes(t))fb.innerHTML+='<p>「窓が開く」是窗户开了。这题要表达把窗户打开，用「窓を開ける」。</p>'
   if(w==='開く'&&['開ける','あける'].includes(t))fb.innerHTML+='<p>「窓を開ける」是把窗户打开。这题要表达窗户开了，用「窓が開く」。</p>'
-  fb.innerHTML+='<p>正确写法　'+w+'（'+k+(a?' / '+a:'')+'） · 已加入待复习</p>';el.select();stats()
+  fb.innerHTML+='<p>正确写法　' +w+'（'+BiyoriReadingDisplay.kana(k)+(a?' / '+BiyoriReadingDisplay.kana(a):'')+'） · 已加入待复习</p>';el.select();stats()
+  showN5SpellingArt(fb,n)
   $('example').hidden=false
-  play($('sentence'),clip(n,true,false,true),'sentence')
+  play($('audio'),clip(n,false,false,true),'word')
  },fb)
 }
 Spelling.watch(document,'#answer',()=>{if(!$('dayDialog').open&&$('groupDialog')?.hidden!==false&&!$('prefs').open)grade(false)})

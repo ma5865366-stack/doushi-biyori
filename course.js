@@ -15,6 +15,12 @@ function playWrittenSense(sense,sentence=false,slow=false,after){
  a.onerror=()=>{if(n===playNum)msg.textContent='音频暂未载入，请重试。'}
  a.play().catch(()=>{if(n===playNum&&!a.error)msg.textContent='点播放重试。'})
 }
+// A spelling result confirms the target headword (including an accepted alternate reading).
+// It is deliberately separate from the recognition card's optional word→sentence chain.
+function playN4SpellingWord(id,sense,after){
+ if(sense)return playWrittenSense(sense,false,false,after)
+ return speak(wordBank[id][1],id,false,false,false,after,false,true)
+}
 function playN4Card(id,chain=db.s.auto!==false){return speak(wordBank[id][1],id,false,chain,false,undefined,false,true)}
 function sayLocally(text,rate,after,grammar=false,headword,wordIdentity,voiceOptions={}){
  const n=playNum,host=$('status'); host.textContent='';$('soundbar').hidden=false
@@ -850,7 +856,9 @@ function scoreV(val){
   if(keyboard?.matches('details'))keyboard.hidden=true
   N4View.update();N4View.listings()
  }
- $('feedback').innerHTML=box(Ten.feedback(ok,ok?(corrected?'原题订正正确':hint?'提示后答对':hear?'听写通过':'拼写通过'):'拼错了 · 看看对应写法'),(!ok?diff(val,/[一-龯々]/.test(val)?w:k)+(retryN4?'<br>':''):'')+ruby(w,sense?sense.reading:Spelling.writtenReading(val,k,ok&&!hear),ok?'green success':'red')+'　'+(sense?sense.meaning:m)+
+ const rawReading=sense?sense.reading:Spelling.writtenReading(val,k,ok&&!hear),hira=BiyoriReadingDisplay.kana(rawReading);
+ const shownReading=hira!==rawReading?'<span lang="ja" class="'+(ok?'green success':'red')+'">'+esc(w)+'（'+esc(hira)+'）</span>':ruby(w,rawReading,ok?'green success':'red');
+ $('feedback').innerHTML=box(Ten.feedback(ok,ok?(corrected?'原题订正正确':hint?'提示后答对':hear?'听写通过':'拼写通过'):'拼错了 · 看看对应写法'),(!ok?diff(val,/[一-龯々]/.test(val)?w:k)+(retryN4?'<br>':''):'')+shownReading+'　'+(sense?sense.meaning:m)+
    (retryN4?'<p>本题还未通过，改对后再继续。</p>':'')+row(btn(retryN4?'重练这个词':'重练','repeatWord '+id+' '+q.kind,retryN4?'main':'')+
    link(dailyWord(q.kind)?'搭配与语法':'返回词卡','word/'+id,dailyWord(q.kind)?'btn':'btn main')+
    (dailyWord(q.kind)&&!retryN4?btn('下一词','next','main'):id[0]==='a'?'<a class="btn" href="n5.html">回到 N5</a>':'')))
@@ -867,9 +875,10 @@ function scoreV(val){
  if(isN4&&!hear&&val.trim()){
   const question=q,host=$('feedback');
   if(!sense)host.insertAdjacentHTML('beforeend',N4Groups.context(id,true));
+  N4View.spellResultArt(host,id,sense);
   const nextButton=ok&&dailyWord(q.kind)?host.querySelector('[data-act="next"]'):null;
   const after=nextButton?()=>{const at=playNum;Spelling.proceed(nextButton,()=>q===question&&at===playNum&&host.isConnected)}:undefined;
-  if(sense)playWrittenSense(sense,true,false,after);else playN4Example(id,false,after);
+  playN4SpellingWord(id,sense,after);
  }else if(isN4&&ok&&dailyWord(q.kind)){
   const at=playNum;Spelling.proceed($('feedback').querySelector('[data-act="next"]'),()=>playNum===at)
  }

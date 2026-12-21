@@ -36,7 +36,7 @@ const N4View=(()=>{
   result.innerHTML=ids.length?ids.map(id=>{
    if(test)return '<div class="n4MaskedRow">'+(test==='spell'?esc(N4Groups.clue(id)):'第 '+(order.indexOf(id)+1)+' 词')+'</div>'
    const [w,k,m]=wordBank[id],tag=bucket(id)
-   return '<a href="#word/'+id+'" '+(current===id?'class="selected" aria-current="true"':'')+'><span><b lang="ja">'+esc(w)+'</b><small lang="ja">'+esc(k)+'</small></span><span><small>'+esc(m)+'</small><small class="'+(tag===3?'orange':db.v[id]?.born?'green':'')+'">'+tags[tag]+'</small></span></a>'
+   return '<a href="#word/'+id+'" '+(current===id?'class="selected" aria-current="true"':'')+'><span><b lang="ja">'+esc(w)+'</b><small lang="ja">'+esc(BiyoriReadingDisplay.kana(k))+'</small></span><span><small>'+esc(m)+'</small><small class="'+(tag===3?'orange':db.v[id]?.born?'green':'')+'">'+tags[tag]+'</small></span></a>'
   }).join(''):'<p class="gray">没有匹配的词。</p>'
   result.scrollTop=reset?0:scroll
   if(keepList&&current){
@@ -147,6 +147,30 @@ const N4View=(()=>{
  }
  function photo(id){
   const name=actionScenes.get(id);return name?'vocab-action/'+name+'.webp':null
+ }
+ // Reuse the exact illustration used on the answer's recognition card, after grading only.
+ function spellResultArt(host,id,sense){
+  if(!host||host.querySelector('.spell-result-art'))return;
+  const [w,k]=wordBank[id],pos=window.BiyoriWordPOS?.render('N4',+id.slice(1),'',w);
+  if(pos&&!host.querySelector('.spell-result-pos'))host.insertAdjacentHTML('afterbegin','<div class="spell-result-pos">'+pos+'</div>');
+  const src=photo(id);
+  if(!src)return;
+  const copy=document.createElement('div');
+  copy.className='spell-result-copy';
+  copy.append(...host.childNodes);
+  if(sense&&['一日','開く'].includes(w)){
+   const note=document.createElement('small');
+   note.textContent='右图是原词卡「'+w+'（'+BiyoriReadingDisplay.kana(k)+'）」的配图，不是本次其他读法的例句。';
+   copy.append(note);
+  }
+  const img=new Image();
+  img.className='spell-result-art';
+  img.alt='「'+wordBank[id][0]+'」的词卡配图';
+  img.decoding='async';
+  img.width=img.height=600;
+  img.src=src;
+  host.classList.add('spell-result-with-art');
+  host.append(copy,img);
  }
  function art(id){
   const actionScene=photo(id)
@@ -270,5 +294,5 @@ const N4View=(()=>{
   location.hash='word/'+id
  }
  function filter(f){mode=f;listings(true);writeShelf()}
- return {update,listings,landing,browse,practice,group,change,filter,card,sound}
+ return {update,listings,landing,browse,practice,group,change,filter,card,sound,spellResultArt}
 })()

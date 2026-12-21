@@ -369,8 +369,9 @@ globalThis.N5Daily=(()=>{
   const lead=ok?Spelling.badge(retry?'订正正确':k==='s'?(x.hint?'提示后答对':'拼写通过'):'选对了'):'<div class="mistake">'+msg+'</div>'
   const userReading=el&&ok?Spelling.writtenReading(el.value,kana):kana
   const sense=ok&&el&&AnswerSenses.resolved(w,kana,el.value)
-  const full=sense?'<strong lang="ja">'+w+'　'+sense.reading+'</strong> · '+sense.meaning:
-   '<strong lang="ja">'+w+'　'+userReading+(userReading!==kana?'（词卡常用读音：'+kana+'）':alt?' / '+alt:'')+'</strong> · '+z
+  const displayed=BiyoriReadingDisplay.kana(userReading),standard=BiyoriReadingDisplay.kana(kana)
+  const full=sense?'<strong lang="ja">'+w+'　'+BiyoriReadingDisplay.kana(sense.reading)+'</strong> · '+sense.meaning:
+   '<strong lang="ja">'+w+'　'+displayed+(displayed!==standard?'（词卡常用读音：'+standard+'）':alt&&BiyoriReadingDisplay.kana(alt)!==standard?' / '+BiyoriReadingDisplay.kana(alt):'')+'</strong> · '+z
   const outcome=x?.due?'下次复习　'+short(x.due)+'（'+x.gap+' 天后）':!ok?'已加入错题，稍后重练。':''
   const preview=Study.load(p),next=item.target?null:Study.next(preview,batch.filter(i=>preview.cards[i]),today())
   if(item.target&&ok)window.BiyoriResume?.clear(item.token,item.meta)
@@ -389,6 +390,7 @@ globalThis.N5Daily=(()=>{
    $('result').querySelector('.explain').insertAdjacentHTML('beforeend','<div class="dayAudio"><button type="button" class="mini" id="answerSentence">听本句</button>'+sentenceSpeed()+'</div>')
    bindSentence($('answerSentence'),()=>clip(i,true,false,true))
   }
+  if(el&&!forgot)showN5SpellingArt($('result'),i,sense)
   if(!el)bindSentence($('listenDay'),()=>['s','g'].includes(item.scene.code)?clip(i,true):sentenceClip(i,item.scene.parts))
   $('nextTask').onclick=item.target?(ok?()=>{dlg.close();N5Notebook.open()}:()=>retryFromBook(i,item.task)):()=>question()
   if(el&&!forgot&&Spelling.kana(value)){
@@ -397,7 +399,7 @@ globalThis.N5Daily=(()=>{
     if(automatic)Spelling.proceed($('nextTask'),()=>cur===item&&prefs.auto&&dlg.open&&!dlg.querySelector('.speaking'))
     else if(next?.k==='s'&&!next.retry)auto=setTimeout(()=>{if(cur===item&&prefs.auto&&!document.hidden&&dlg.open&&!dlg.querySelector('.speaking'))question()},1700)
    }
-   play($('answerSentence'),sense?sense.sentence:clip(i,true,false,true),'sentence',advanceAfterAudio)
+   play($('listenDay'),sense?sense.word:clip(i,false,false,true),'word',advanceAfterAudio)
   }
   $('nextTask').focus({preventScroll:true})
   if(dlg.scrollHeight>dlg.clientHeight)dlg.scrollTop=dlg.scrollHeight
