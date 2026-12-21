@@ -250,6 +250,7 @@ globalThis.N5Daily=(()=>{
   const content=spell?'<div class="daySpellBody"><div class="row clue"><h3>'+z+'</h3>'+audio(i)+'</div>'+spellingContext(i)+'<form id="dayForm"><input id="dayInput" lang="ja" placeholder="'+(reading?N5Reading.placeholder:'输入假名或日语写法')+'" aria-label="今日拼写" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off"><button class="main">检查</button></form><button class="mini" id="giveUp">想不起来 · 看答案</button></div>':
     sentence(i,true)+'<p class="gloss">'+item.zh+'</p><div class="choices">'+options(i,chooseReading,item.scene).map(j=>'<button lang="ja" data-choice="'+j+'">'+(chooseReading?view.label(bank[j]):bank[j][0])+'</button>').join('')+'</div>'
   page(title,info+content+'<div id="result" aria-live="polite"></div>',true,spell)
+  if(spell)showN5SpellingPrompt(body.querySelector('.daySpellBody'),$('result'),i)
   cur=item
   noteN5Test('n5-day')
   const token=target?'n5-retry':'n5-day',meta=target?{id:i,phase:k==='s'?'spelling':'context',sub:item.task}:{id:i,review}

@@ -380,6 +380,7 @@ globalThis.N5Groups=(()=>{
    return
   }
   page((practice?'相近复练 · ':retryOnly?'错题复练 · ':'')+(retryOnly&&phase==='spelling'&&!showKanaHint?(reading?'拼写读音':'单词拼写'):taskName(a)),caution+focusHead+(supplement?'<p>保留旧组进度，只补一次无提示读音核对。</p>':'')+(retryOnly||a.focus?'':'<p>本轮剩 '+a.queue.length+' / '+a.ids.length+' 词</p>')+(!hear?'<div class="clue"><h3>'+esc(z)+'</h3>'+(reading?'<p>'+N5Reading.instruction+'</p>':'')+(showKanaHint?Ten.hint(k):'')+'</div>'+(a.focus?N5Daily.spellingContext(i):''):'<p>听读音写日语，同音词请用假名。</p><button id="groupAudio">播放单词</button>')+'<form id="groupForm"><input id="groupInput" lang="ja" aria-label="本组答案" placeholder="'+(reading?N5Reading.placeholder:'输入假名或日语写法')+'" maxlength="100" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="off"><button id="groupCheck" class="main">检查</button></form><button id="groupForget">想不起来</button><div id="groupFeedback" role="status" aria-live="polite"></div>',retryOnly);
+  if(!hear)showN5SpellingPrompt(body.querySelector('.clue'),$('groupFeedback'),i)
   let heard=false;
   if(hear){
    const b=$('groupAudio');

@@ -53,3 +53,55 @@
   }
 }
 .spell-result-pos {margin-block-end:.35rem;min-inline-size:0}
+
+/* Keep the same image beside the form and its feedback from the start. */
+.spell-prompt-with-art > .spell-prompt-art {align-self:start;justify-self:end}
+.spell-prompt-with-art > :first-child {max-inline-size:100%}
+.spell-prompt-with-art :is(input,textarea) {min-inline-size:0;max-inline-size:100%;box-sizing:border-box}
+.spell-prompt-art figcaption {display:none}
+.spell-prompt-with-art :is(img.spell-prompt-art,.spell-prompt-art img,.spell-prompt-art svg) {
+  max-block-size:min(34vh,19rem);
+  object-fit:contain;
+  object-position:center top;
+}
+@media(orientation:landscape) and (max-height:580px) {
+  .spell-prompt-with-art :is(img.spell-prompt-art,.spell-prompt-art img,.spell-prompt-art svg) {
+    max-block-size:min(29vh,10rem);
+  }
+}
+
+.spell-prompt-with-art > .spell-prompt-art {
+  position:sticky;
+  top:max(.65rem,env(safe-area-inset-top));
+}
+/* N4 spelling: one image is already visible when entering the answer. */
+#n4Stage .n4SpellArt > .spell-result-art {
+  position:sticky;
+  top:.75rem;
+}
+#n4Stage .n4Test.n4SpellArt {
+  padding-inline-end:clamp(.6rem,1.5vw,1.25rem);
+  row-gap:0;
+}
+#n4Stage .n4Test.n4SpellArt > #feedback {
+  grid-column:1;
+  min-inline-size:0;
+  overflow-wrap:anywhere;
+}
+#n4Stage .n4Test.n4SpellArt > .spell-result-art {
+  grid-row:1 / span 2;
+  margin-block-start:1rem;
+}
+/* Hidden overflow makes the card a scroll container and traps sticky art.
+   Clip the rounded boundary without creating a scroll container instead. */
+#n4Stage .n4Test:has(.n4SpellArt),
+#n4Stage .n4Test.n4SpellArt {
+  overflow:visible;
+  overflow:clip;
+}
+.advanced #stage .sheet:has(>.spell-prompt-with-art){overflow:visible}
+.advanced #stage .spell-prompt-with-art>.spell-prompt-art{position:sticky;top:72px;margin:var(--sheet-pad) var(--sheet-pad) var(--sheet-pad) 0;inline-size:calc(100% - var(--sheet-pad))}
+.advanced #stage .spell-prompt-with-art>.spell-prompt-art > .advArt{inline-size:100%}
+.advanced #stage .spell-prompt-with-art>.spell-result-copy>.actions{margin:6px var(--sheet-pad) var(--sheet-pad)}
+.advanced #stage .spell-prompt-with-art>.spell-result-copy>.actions:has(>#skip[hidden]:only-child){display:none}
+.advanced #stage .spell-prompt-with-art #answer{min-inline-size:0}

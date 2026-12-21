@@ -1589,7 +1589,14 @@ function quiz(head,w,phase,r,target){
     const choices=options(w.id,timePeers?.every(Number.isInteger)?timePeers:r.ids,pool,words,Ten.shuffle,presentation);
     task='<div class="choices">'+choices.map(i=>'<button type="button" data-choice="'+i+'" lang="'+(meaning&&!soundChoice?'zh':'ja')+'">'+escape(presentation.label(words[i]))+'</button>').join('')+'</div>';
   }else task=answerForm(readingOnly,'写出单词或假名');
-  stage.innerHTML='<div class="sheet">'+head+prompt+task+actions(btn('skip','想不起来'))+'<div id="feedback" role="status" aria-live="polite"></div></div>';
+  const markup=['spelling','recall'].includes(phase)?media?.art(w):'';
+  const exercise=prompt+task+actions(btn('skip','想不起来'))+'<div id="feedback" role="status" aria-live="polite"></div>';
+  // Mount once for this word and retain the same image when feedback updates.
+  // Keep dictation, context, and choice prompts unchanged.
+  stage.innerHTML='<div class="sheet">'+head+(markup?
+    '<div class="spell-result-with-art spell-prompt-with-art"><div class="spell-result-copy">'+exercise+
+    '</div><div class="spell-result-art spell-prompt-art" role="img" aria-label="本词配图">'+markup+'</div></div>':
+    exercise)+'</div>';
   for(const b of stage.querySelectorAll('[data-choice]'))b.onclick=()=>{if(b.isConnected)submit(+b.dataset.choice===id,b.textContent,b)};
   if(!choice){
     const field=$('answer');
@@ -1717,26 +1724,14 @@ async function submit(ok,input,selected,hold=false,keepFocus=false){
     (phase==='context'?'<p lang="ja">'+(exampleRuby(w)??escape(w.ex))+'</p><p>'+escape(w.exZh)+'</p>'+sentenceButtons('听完整例句'):'')+
     (focusBookSpelling?(sense?'<div class="focusSpellContext"><small>本次读音的完整例句</small><p lang="ja">'+AnswerSenses.jp(sense)+'</p><p>'+escape(sense.zh)+'</p></div>':spellingContextFocusBook(w,true))+(sense||w.ex&&w.exZh?sentenceButtons('听完整例句'):''):'')+
     (! $('readWord')?btn('readWord','听单词','mini'):'')+actions(btn('after',label,'main'));
-  // Resolve art from the word that was graded (the queue may already point
-  // at the next one). No image or hidden answer cue is mounted in the prompt.
   if(pronounce){
     const pos=window.BiyoriWordPOS?.render('',w.id,w.pos,w.w);
     if(pos)result.insertAdjacentHTML('afterbegin','<div class="spell-result-pos">'+pos+'</div>');
   }
-  if(pronounce){
-    const markup=media?.art(w);
-    if(markup){
-      const grid=document.createElement('div'),copy=document.createElement('div'),visual=document.createElement('div');
-      grid.className='spell-result-with-art';copy.className='spell-result-copy';visual.className='spell-result-art';
-      visual.innerHTML=markup;
-      while(result.firstChild)copy.append(result.firstChild);
-      if(sense&&['一日','開く'].includes(w.w)){
-        const note=document.createElement('small');
-        note.textContent='右图是原词卡「'+w.w+'（'+toShownReading(w.k)+'）」的配图，不是本次其他读法的例句。';
-        copy.append(note);
-      }
-      grid.append(copy,visual);result.append(grid);
-    }
+  if(sense&&['一日','開く'].includes(w.w)&&stage.querySelector('.spell-prompt-art')){
+    const note=document.createElement('small');
+    note.textContent='右图是原词卡「'+w.w+'（'+toShownReading(w.k)+'）」的配图，不是本次其他读法的例句。';
+    result.append(note);
   }
   bindAudio(sense);if(sense){$('readSentence').disabled=false;$('slowSentence').disabled=false}result.scrollIntoView?.({block:'nearest'});observeReadings();
   on('after',()=>{

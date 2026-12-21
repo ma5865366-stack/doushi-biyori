@@ -148,29 +148,37 @@ const N4View=(()=>{
  function photo(id){
   const name=actionScenes.get(id);return name?'vocab-action/'+name+'.webp':null
  }
- // Reuse the exact illustration used on the answer's recognition card, after grading only.
- function spellResultArt(host,id,sense){
-  if(!host||host.querySelector('.spell-result-art'))return;
-  const [w,k]=wordBank[id],pos=window.BiyoriWordPOS?.render('N4',+id.slice(1),'',w);
-  if(pos&&!host.querySelector('.spell-result-pos'))host.insertAdjacentHTML('afterbegin','<div class="spell-result-pos">'+pos+'</div>');
+ // Mount a single photo with the prompt; feedback updates only the left column.
+ function spellPromptArt(host,id,group=false){
   const src=photo(id);
-  if(!src)return;
-  const copy=document.createElement('div');
-  copy.className='spell-result-copy';
-  copy.append(...host.childNodes);
-  if(sense&&['一日','開く'].includes(w)){
-   const note=document.createElement('small');
-   note.textContent='右图是原词卡「'+w+'（'+BiyoriReadingDisplay.kana(k)+'）」的配图，不是本次其他读法的例句。';
-   copy.append(note);
+  if(!host||!src||host.querySelector('.spell-result-art'))return;
+  if(group){
+   const copy=document.createElement('div');
+   copy.className='spell-result-copy';
+   copy.append(...host.childNodes);
+   host.append(copy);
   }
   const img=new Image();
-  img.className='spell-result-art';
-  img.alt='「'+wordBank[id][0]+'」的词卡配图';
+  img.className='spell-result-art spell-prompt-art';
+  img.alt='本题配图';
   img.decoding='async';
   img.width=img.height=600;
   img.src=src;
-  host.classList.add('spell-result-with-art');
-  host.append(copy,img);
+  host.classList.add('spell-result-with-art','spell-prompt-with-art','n4SpellArt');
+  host.append(img);
+ }
+ function spellResultNotes(host,id,sense){
+  if(!host)return;
+  const [w,k]=wordBank[id],pos=window.BiyoriWordPOS?.render('N4',+id.slice(1),'',w);
+  if(pos&&!host.querySelector('.spell-result-pos'))host.insertAdjacentHTML('afterbegin','<div class="spell-result-pos">'+pos+'</div>');
+  const img=host.closest('.n4SpellArt')?.querySelector('.spell-result-art');
+  if(!img)return;
+  img.alt='「'+w+'」的词卡配图';
+  if(sense&&['一日','開く'].includes(w)){
+   const note=document.createElement('small');
+   note.textContent='右图是原词卡「'+w+'（'+BiyoriReadingDisplay.kana(k)+'）」的配图，不是本次其他读法的例句。';
+   host.append(note);
+  }
  }
  function art(id){
   const actionScene=photo(id)
@@ -270,6 +278,7 @@ const N4View=(()=>{
  function practice(id,hear,body,study=false){
   frame('<strong>'+(study?'今日拼写':'单词练习')+'</strong>',study?link('返回本词','four-study/'+id)+link('返回词库','four-library'):switches(id,hear?'hear':'spell'),'<div class="n4Sheet n4Test">'+body+'</div>',null,hear?'hear':'spell')
   $('n4Board').classList.toggle('focusTest',!hear)
+  if(!hear)spellPromptArt($('n4Stage').querySelector('.n4Test'),id)
   $('answer')?.setAttribute('aria-label',hear?'听写答案':'拼写答案')
   $('feedback')?.setAttribute('aria-live','polite')
  }
@@ -279,7 +288,9 @@ const N4View=(()=>{
   const inside=Ten.choice(g.phase)?cardHtml:cardHtml.replace('class="n4Sheet">','class="n4Sheet">'+Ten.track(g.phase,label)).replace('class="n4Sheet n4Test">','class="n4Sheet n4Test">'+Ten.track(g.phase,label))
   frame(retryOnly?'<strong>错题复测</strong>':'<strong>分组学习 · '+g.ids.length+' 词</strong>',retryOnly?'<button id="n4RetryBack">返回错题本</button>':'<button type="button" id="changeN4Group">重选分组</button>'+(g.focus?link('暂停','four'):link('返回词库','four-library')),inside,id,g.phase==='study'?null:['spelling','recall'].includes(g.phase)?'spell':'hear',g.phase==='study')
   $('n4Board').classList.toggle('focusGroup',g.phase==='study')
-  $('n4Board').classList.toggle('focusTest',['spelling','recall'].includes(g.phase))
+  const spelling=['spelling','recall'].includes(g.phase)
+  $('n4Board').classList.toggle('focusTest',spelling)
+  if(spelling&&expected)spellPromptArt($('groupFeedback')?.parentElement,expected,true)
   if(g.phase==='study'){
    const head=$('n4Stage').querySelector('.n4Head');
    if(head){const controls=document.createElement('span');controls.className='focusHeadNav';controls.append(...$('n4Modes').childNodes);head.append(controls)}
@@ -294,5 +305,5 @@ const N4View=(()=>{
   location.hash='word/'+id
  }
  function filter(f){mode=f;listings(true);writeShelf()}
- return {update,listings,landing,browse,practice,group,change,filter,card,sound,spellResultArt}
+ return {update,listings,landing,browse,practice,group,change,filter,card,sound,spellResultNotes}
 })()

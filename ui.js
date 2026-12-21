@@ -205,15 +205,11 @@ function list(consult=false){
  $('#list').innerHTML='<p class="sub">'+arr.length+' 个动词</p>'+(arr.length?'<section class="panel library">'+arr.map(o=>'<div class="line">'+btn('detail','<strong lang="ja">'+o.w+'</strong><span class="muted" lang="ja">'+o.k+'</span><span>'+o.m+'</span>'+doorExample(o),'',o.i)+'<span class="tag">N'+o.level+' · '+classNames[o.c]+'</span>'+audio(o.w)+star(o.i,'icon')+'</div>').join('')+'</section>':empty('这里还没有动词','试试更换关键词或筛选条件。',btn('clear','查看全部','primary')))
 }
 const spellingPOS=o=>window.BiyoriWordPOS?.render('',o.i,'动词・'+o.v,o.w)||'<span class="wordKinds" aria-label="词性与自他分类"><span class="posChip">'+clean(o.v||'动词')+'</span></span>';
-const spellingArt=i=>'<img class="spell-result-art" '+homeArt(i)+' alt="" decoding="async">';
-const spellingResult=(copy,i)=>'<div class="spell-result-with-art"><div class="spell-result-copy">'+copy+'</div>'+spellingArt(i)+'</div>';
+const spellingArt=i=>'<img class="spell-result-art spell-prompt-art" '+homeArt(i)+' alt="本词配图" decoding="async">';
+const spellingResult=(copy,i)=>'<div class="spell-result-with-art spell-prompt-with-art"><div class="spell-result-copy">'+copy+'</div>'+spellingArt(i)+'</div>';
 function spellMissResult(o,value=''){
- const box=$('#spellMissResult'),status=$('#missLive');
- if(!box||!status)return;
- status.innerHTML=value?retryMessage(o,value)+'<div>'+spellingPOS(o)+'</div>':'';
- box.classList.toggle('spell-result-with-art',!!value);
- box.querySelector('.spell-result-art')?.remove();
- if(value)box.insertAdjacentHTML('beforeend',spellingArt(o.i));
+ const status=$('#missLive');
+ if(status)status.innerHTML=value?retryMessage(o,value)+'<div>'+spellingPOS(o)+'</div>':'';
 }
 function spellingPanel(o,b,done){
  let markup='<div class="spellhint">'+btn('speak',icon('audio')+'听读音','opt',o.w,'听读音')+'</div>'
@@ -223,7 +219,7 @@ function spellingPanel(o,b,done){
  }
  markup+='<div id="spellHintStatus" role="status" class="sub">'+(b.cardAid?'已查看词卡，本题不计独立答对。':b.audioAid?'已听提示，本题不计独立答对。':'')+'</div>'
  const miss=b.singleMiss&&normalize(b.draft||'')===normalize(b.singleMiss)
- return markup+'<form id="typed" class="spellform"><div class="row"><input type="text" lang="ja" id="answer" aria-label="拼写答案" value="'+clean(b.draft||'')+'" aria-describedby="missLive"'+(miss?' aria-invalid="true"':'')+' spellcheck="false" autocapitalize="off" autocomplete="off" inputmode="text" enterkeyhint="done" autocorrect="off" placeholder="输入日语汉字或假名"></div><div id="spellMissResult"'+(miss?' class="spell-result-with-art"':'')+'><div id="missLive" role="status" style="color:#c33">'+(miss?retryMessage(o,b.singleMiss)+'<div>'+spellingPOS(o)+'</div>':'')+'</div>'+(miss?spellingArt(o.i):'')+'</div><button type="submit" class="primary full">检查拼写</button></form>'
+ return markup+'<form id="typed" class="spellform"><div class="row"><input type="text" lang="ja" id="answer" aria-label="拼写答案" value="'+clean(b.draft||'')+'" aria-describedby="missLive"'+(miss?' aria-invalid="true"':'')+' spellcheck="false" autocapitalize="off" autocomplete="off" inputmode="text" enterkeyhint="done" autocorrect="off" placeholder="输入日语汉字或假名"></div><div id="missLive" role="status" style="color:#c33">'+(miss?retryMessage(o,b.singleMiss)+'<div>'+spellingPOS(o)+'</div>':'')+'</div><button type="submit" class="primary full">检查拼写</button></form>'
 }
 function firstDifference(o,value){
  let user=normalize(value),i=0
@@ -318,7 +314,8 @@ function quiz(){
  body='<div class="wordbank slots" lang="ja">'+(b.picked.length?b.picked.map(i=>btn('remove',chunks[i],'opt on',i)).join(''):'<span class="sub">点击下方词块开始</span>')+'</div>'+(done?'':'<div class="wordbank" lang="ja">'+b.order.filter(i=>!b.picked.includes(i)).map(i=>btn('add',chunks[i],'opt',i)).join('')+'</div>'+btn('check','检查答案','primary full'))
  }
  if(done&&mode!==4)body=body.replaceAll('<button ','<button disabled ')
- main.innerHTML='<div class="intro"><h1>'+(b.retry?'错题重练':modes[mode])+'</h1>'+progress(b.idx+1,b.items.length)+btn('quit','结束','select')+'</div><section class="panel quiz"><p class="muted">'+hint+'</p><h2 lang="'+(mode===2||mode===4?'zh':'ja')+'">'+title+' '+(mode===0||mode===3?audio(o.w,'单词'):'')+'</h2>'+(mode===1||mode===3?'<p class="muted">'+o.k+' · '+o.m+'</p>':mode===0&&words.some(x=>x.i!==o.i&&x.k===o.k)?'<p class="muted">'+classNames[o.c]+' · '+o.v+'</p>':'')+body+(done?(mode===4?spellingResult(feedback(q,b.answer.ok),q.id):feedback(q,b.answer.ok))+btn('advance',b.idx+1===b.items.length?'查看结果':'下一题','primary full'):'')+'</section>'
+ const exercise='<p class="muted">'+hint+'</p><h2 lang="'+(mode===2||mode===4?'zh':'ja')+'">'+title+' '+(mode===0||mode===3?audio(o.w,'单词'):'')+'</h2>'+(mode===1||mode===3?'<p class="muted">'+o.k+' · '+o.m+'</p>':mode===0&&words.some(x=>x.i!==o.i&&x.k===o.k)?'<p class="muted">'+classNames[o.c]+' · '+o.v+'</p>':'')+body+(done?feedback(q,b.answer.ok)+btn('advance',b.idx+1===b.items.length?'查看结果':'下一题','primary full'):'')
+ main.innerHTML='<div class="intro"><h1>'+(b.retry?'错题重练':modes[mode])+'</h1>'+progress(b.idx+1,b.items.length)+btn('quit','结束','select')+'</div><section class="panel quiz">'+(mode===4?spellingResult(exercise,q.id):exercise)+'</section>'
  if(mode===4&&!done)$('#answer').focus({preventScroll:true})
 }
 function feedback(q,ok){

@@ -171,22 +171,39 @@ const finishedArtCaptions=new Map([])
  function n5Photo(n){
  const name=n5ActionScenes.get(n);return name?'vocab-action/'+name+'.webp':null
  }
-// Reveal the source card's original photo only after a spelling result is committed.
+// Keep the current card photo alongside both the question and its graded result.
+function showN5SpellingPrompt(first,last,n){
+ const src=n5Photo(n)
+ if(!src||!first||!last||first.parentElement!==last.parentElement)return
+ const wrap=document.createElement('div'),text=document.createElement('div'),image=document.createElement('img')
+ wrap.className='spell-result-with-art spell-prompt-with-art';text.className='spell-result-text';image.className='spell-result-art spell-prompt-art'
+ // Avoid revealing the exact Japanese word in the image description before grading.
+ image.alt='单词配图';image.decoding='async';image.src=src
+ first.before(wrap)
+ for(let next=first;next;){
+  const after=next.nextSibling;text.append(next)
+  if(next===last)break
+  next=after
+ }
+ wrap.append(text,image)
+}
 function showN5SpellingArt(host,n,sense){
  if(!host)return
  const sourceWord=bank[n][0],pos=window.BiyoriWordPOS?.render('N5',n,'',sourceWord);
  if(pos&&!host.querySelector('.spell-result-pos'))host.insertAdjacentHTML('afterbegin','<div class="spell-result-pos">'+pos+'</div>')
+ const prompt=host.closest('.spell-prompt-with-art')
+ if(sense&&['一日','開く'].includes(sourceWord)){
+  const note=document.createElement('small')
+  note.textContent='右图是原词卡「'+sourceWord+'（'+bank[n][1]+'）」的配图，不是本次其他读法的例句。'
+  host.append(note)
+ }
+ if(prompt)return
  const src=n5Photo(n)
  if(!src)return
  const wrap=document.createElement('div'),text=document.createElement('div'),image=document.createElement('img')
  wrap.className='spell-result-with-art';text.className='spell-result-text';image.className='spell-result-art'
- image.decoding='async';image.alt=bank[n][0]+'的词卡配图';image.src=src
+ image.decoding='async';image.alt=sourceWord+'的词卡配图';image.src=src
  text.append(...host.childNodes)
- if(sense&&['一日','開く'].includes(bank[n][0])){
-  const note=document.createElement('small')
-  note.textContent='右图是原词卡「'+bank[n][0]+'（'+bank[n][1]+'）」的配图，不是本次其他读法的例句。'
-  text.append(note)
- }
  wrap.append(text,image);host.replaceChildren(wrap)
 }
  function art(n){
@@ -465,6 +482,7 @@ function show(n,legacyDraftAid=false,passive=false){
   if(!$('stage').closest('[hidden]'))window.BiyoriCardFlip?.warm(...nextShelfWords(n).slice(0,2).map(n5Photo));
  }
  if(mode){
+ showN5SpellingPrompt($('stage').querySelector('.fcSpell .entry'),$('feedback'),n)
  $('spell').onsubmit=e=>{e.preventDefault();if(locked)advance();else Spelling.submit($('answer'),()=>grade(true),()=>{$('feedback').textContent='请先确认日语输入法的候选词，再点检查。'})}
  $('answer').oninput=e=>{
   noteN5Test('n5-card');clearTimeout(errTimer)

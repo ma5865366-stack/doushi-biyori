@@ -875,7 +875,7 @@ function scoreV(val){
  if(isN4&&!hear&&val.trim()){
   const question=q,host=$('feedback');
   if(!sense)host.insertAdjacentHTML('beforeend',N4Groups.context(id,true));
-  N4View.spellResultArt(host,id,sense);
+  N4View.spellResultNotes(host,id,sense);
   const nextButton=ok&&dailyWord(q.kind)?host.querySelector('[data-act="next"]'):null;
   const after=nextButton?()=>{const at=playNum;Spelling.proceed(nextButton,()=>q===question&&at===playNum&&host.isConnected)}:undefined;
   playN4SpellingWord(id,sense,after);

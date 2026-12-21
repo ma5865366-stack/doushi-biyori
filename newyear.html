@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="reading-display.js?v=1"></script><title>正月 · 动词日和</title><link rel="stylesheet" href="spell-result.css?v=1"><link rel="icon" href="logo.svg"><style>html{color-scheme:light dark;background:light-dark(#f3f7ff,#101e33)}body{margin:12px auto;max-width:900px}i[data-lucide]{font-style:normal}#nyday .top a{white-space:nowrap;text-decoration:none;font-weight:bold}@media(max-width:640px){#nyday .top{padding:4px!important;flex-wrap:wrap}#nyday .top a{padding:4px 6px}#nyday .top nav{flex:1}#nyday .top nav button{padding:4px;white-space:nowrap}}</style></head><body>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="reading-display.js?v=1"></script><title>正月 · 动词日和</title><link rel="stylesheet" href="spell-result.css?v=2"><link rel="icon" href="logo.svg"><style>html{color-scheme:light dark;background:light-dark(#f3f7ff,#101e33)}body{margin:12px auto;max-width:900px}i[data-lucide]{font-style:normal}#nyday .top a{white-space:nowrap;text-decoration:none;font-weight:bold}@media(max-width:640px){#nyday .top{padding:4px!important;flex-wrap:wrap}#nyday .top a{padding:4px 6px}#nyday .top nav{flex:1}#nyday .top nav button{padding:4px;white-space:nowrap}}</style></head><body>
 <div id="nyday" lang="zh-CN" role="region" aria-label="动词日和 · 正月词组">
 <div class="top"><a href="./" id="seasonBack">动词日和</a><nav aria-label="学习导航"></nav><a href="n5.html">必备库</a><a href="listen.html">真人跟读</a></div>
 <main aria-live="polite"></main>
@@ -1015,10 +1015,10 @@ function table(o){
  }
  return (a.length?'<p class="sub">变形 · AI 女声</p>':'')+a.map(([t,x,k])=>'<div class="line nyform"><span>'+t+'</span><div lang="ja"><b>'+x+'</b><small>'+k+'</small></div>'+listen(idByName(x))+'</div>').join('')
 }
-function seasonSpellingArt(o){
+function seasonSpellingArt(o,graded){
  const backup=()=>('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(drawVerb(o.i)));
  const image=window.BiyoriFinalArt?.attributes('newyear',o.i,backup)||('src="'+backup()+'"');
- return '<img class="spell-result-art" alt="'+esc(o.w+'的词卡配图')+'" decoding="async" '+image+'>'
+ return '<img class="spell-result-art spell-prompt-art" data-season-spelling-art="'+o.i+'" alt="'+(graded?esc(o.w+'的词卡配图'):'')+'" decoding="async" '+image+'>'
 }
 function learn(){
  let o=items[S.i],i=o.i,f=table(o),star=S.star.includes(i)
@@ -1072,8 +1072,9 @@ function quiz(){
  else if(r.ok&&sp&&r.wasMiss)note='这道错题已订正。'
  if(!r.ok&&!sp)note='你选的「'+items[r.value].m+'」读作「'+items[r.value].k+'」。'
  const result='<b class="'+(r.ok?'ok':'warn')+'">'+(r.ok?(sp?Spelling.badge(r.assisted?'提示后答对':r.wasMiss?'订正正确':'拼写通过'):'回答正确'):'已加入错题本')+'</b><div>'+note+'</div><b lang="ja">'+o.w+'（'+esc(BiyoriReadingDisplay.kana(o.k))+'）</b> · '+o.m+(o.i===19?' · 也读まいねん':'')+(sp&&o.t?' <small class="spell-result-pos">'+esc(o.t)+'</small>':'')+ex(o)
- content+='<div class="feed">'+(sp?'<div class="spell-result-with-art"><div class="spell-result-copy">'+result+'</div>'+seasonSpellingArt(o)+'</div>':result)+'</div>'+b('advance',r.one?'返回词卡':r.index+1<r.keys.length?'下一题':'查看结果','primary full')
+ content+='<div class="feed">'+result+'</div>'+b('advance',r.one?'返回词卡':r.index+1<r.keys.length?'下一题':'查看结果','primary full')
  }
+ if(sp)content='<div class="spell-result-with-art spell-prompt-with-art"><div class="spell-result-copy">'+content+'</div>'+seasonSpellingArt(o,r.graded)+'</div>'
  return head((sp?'假名拼写':'假名识义')+' <small>'+(r.index+1)+' / '+r.keys.length+'</small>',b('quit','结束'))+panel(content)
 }
 function toggle(a,k,on){if(a.includes(k)!==on){if(on)a.push(k);else a.splice(a.indexOf(k),1)}}
@@ -1249,7 +1250,13 @@ function restoreSeason(){
 function paint(){
  stop();refreshSeason()
  $('nav').innerHTML=['学习','练习','词库','复习','设置'].map((t,i)=>pick('nav',i,t,tab)).join('')
+ const oldArt=main.querySelector('img[data-season-spelling-art]');
  main.innerHTML=tab===0?learn():tab===1?(run?quiz():setup()):tab===2?list():tab===3?review():settings()
+ const newArt=main.querySelector('img[data-season-spelling-art]');
+ if(oldArt&&newArt&&oldArt.dataset.seasonSpellingArt===newArt.dataset.seasonSpellingArt){
+  // Reuse the exact question's image so showing feedback does not reload it.
+  oldArt.alt=newArt.alt;newArt.replaceWith(oldArt);
+ }
  if(typeof lucide!=='undefined')lucide.createIcons({attrs:{width:20,height:20}})
  storeSeason();watchSeasonWord()
  if($('#spell'))$('#spell').focus({preventScroll:true})

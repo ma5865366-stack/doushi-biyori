@@ -378,7 +378,7 @@ const N4Groups=(()=>{
     '<button type="button" id="n4Replay">听单词</button> <button type="button" id="n4ReplayScene">听完整例句</button> '+(sense?'<button id="n4ResultSlow">慢速 0.68×</button>':btn('慢速 0.68×','n4slow '+id))+
     (retryOnly?retryFooter(ok):next?'<button class="main" id="groupAfter">'+(next.phase!==phase?'开始'+esc(groupPhaseName(next)):'下一题')+'</button>':
     '<h2>本组已完成</h2><p>'+ids.length+' 词已加入间隔复习，其中 '+g.missed.length+' 词订正后通过。</p>'+row(link('开始下一组','four','btn main')+link('N4 错题本','four-errors')))
-   if(!hear&&!forgot)N4View.spellResultArt(fb,id,sense)
+   if(!hear&&!forgot)N4View.spellResultNotes(fb,id,sense)
    $('n4Replay').onclick=()=>sense?playWrittenSense(sense):speak(k,id)
    $('n4ReplayScene').onclick=()=>sense?playWrittenSense(sense,true):speak(N4Scenes[+id.slice(1)][0],id,true,true)
    if(sense)$('n4ResultSlow').onclick=()=>playWrittenSense(sense,true,true)
