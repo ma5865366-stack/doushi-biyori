@@ -1,8 +1,8 @@
-.wordKinds{display:inline-flex!important;align-items:center;gap:.2rem .3rem;flex-wrap:wrap;max-width:100%;vertical-align:middle;line-height:1.23}
-.wordKinds .posChip{font-size:.7rem;font-weight:700;padding:.12rem .34rem;border-radius:.36rem;background:#252b3b;color:#dce5fb;white-space:nowrap;border:1px solid transparent}
-.wordKinds .adverb{background:#2d2744;color:#e5d8ff}
-.wordKinds .verb{background:#202e45;color:#c7ddff}
-.wordKinds .vi{background:#18322d;color:#b5edd9}
-.wordKinds .vt{background:#3c2a25;color:#ffd1b7}
-.wordKinds .both{background:#322b46;color:#e4d2ff}
-.wordKinds .note{background:#362b15;color:#ffe0a2}
+.wordKinds{display:inline-flex!important;align-items:center;gap:.25rem .3rem;flex-wrap:wrap;max-width:100%;vertical-align:middle;line-height:1.2}
+.wordKinds .posChip{font-size:.79rem;font-weight:800;padding:.12rem .38rem;border-radius:.32rem;background:#b9dcff;color:#102943;white-space:nowrap;border:1px solid #c9e6ff;letter-spacing:.015em}
+.wordKinds .adverb{background:#e1c7ff;color:#341951;border-color:#ead5ff}
+.wordKinds .verb{background:#c4d0ff;color:#172952;border-color:#d1dbff}
+.wordKinds .vi{background:#9de8c5;color:#103d2d;border-color:#b0f2d5}
+.wordKinds .vt{background:#ffc38e;color:#492309;border-color:#ffd4ae}
+.wordKinds .both{background:#e5c6fa;color:#3f2050;border-color:#f2ddff}
+.wordKinds .note{background:#ffdf88;color:#493200;border-color:#ffecaf}
