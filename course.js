@@ -306,20 +306,21 @@ const SceneSingle=(()=>{
   }
   return out+c.ja.slice(p,stop)
  }
- function hint(c,answer=c.ja){
+ function hint(c,answer=c.ja,composition=false){
+  const full=composition?window.BiyoriComposeWords?.get(c):null;
   const blocked=/^(私|わたし|わたくし|俺|おれ|僕|ぼく|は|が|を|に|へ|と|で|の|も|か|や|まで|から|です|でした|だ|だった|ます|ません|ください)$/;
   const checked=window.BiyoriContextHints?.select(c)||[];
   const seen=new Set();
-  const list=(checked.length?checked.map(x=>x.a):GrammarStudio.wordsFor(c)).filter(([w,k])=>{
+  const list=full??(checked.length?checked.map(x=>x.a):GrammarStudio.wordsFor(c)).filter(([w,k])=>{
    if(blocked.test(w)||blocked.test(k)||!C.hintSafe(c,answer,w,k,readings(c)))return false;
    const key=w+'|'+k;if(seen.has(key))return false;seen.add(key);return true;
   });
   if(!list.length)return '<p>这题暂没有可用的配词。</p>';
-  const mix=C.shuffle(list,c.key);
-  if(mix.length>1&&mix.every((v,i)=>v===list[i]))mix.push(mix.shift());
+  const mix=full??C.shuffle(list,c.key);
+  if(!full&&mix.length>1&&mix.every((v,i)=>v===list[i]))mix.push(mix.shift());
   const tags=['名词','五段动词','一段动词','不规则动词','い形容词','な形容词','副词','接续词','连体词','请求表达'];
-  return '<ul class="grammar-wordbank">'+mix.map(([w,k,z])=>{
-   const label=lex[w]&&kana(lex[w][0])===kana(k)?tags[pos(w)]:'';
+  return '<ul class="grammar-wordbank">'+mix.map(([w,k,z,kind])=>{
+   const label=kind||(lex[w]&&kana(lex[w][0])===kana(k)?tags[pos(w)]:'');
    return '<li><span lang="ja" class="grammar-wordbank-kana">'+esc(k)+'</span><b lang="ja">'+esc(w)+'</b><small>'+esc(z)+(label?' · '+esc(label):'')+'</small></li>';
   }).join('')+'</ul>';
  }
@@ -388,7 +389,7 @@ const SceneSingle=(()=>{
   C.seen(id,c.key)
   const body=d.choices?grid(d.choices.map(([x],n)=>btn(esc(x),'pickone '+n)).join('')):
    d.chips?row(d.chips.map((x,n)=>btn(esc(x),'pick '+n)).join(''))+row(btn('重排','reset')+btn('提交排序','ordered','main')):
-   ([3,4].includes(i)?'<section id="scene-hint" class="compose-reference" aria-label="词汇库"><b>词汇库</b>'+hint(c,d.ans)+'</section>':'')+input()
+   ([3,4].includes(i)?'<section id="scene-hint" class="compose-reference" aria-label="词汇库"><b>词汇库</b>'+hint(c,d.ans,i===4)+'</section>':'')+input()
   app.innerHTML=row(link('结束练习','map','blue')+(round?'<small>第 '+(round.h.length+1)+' 题 · '+(round.limit===5?'加练 1 题':'先练 4 题')+'</small>':''))+
    box((kind==='mix'?'综合练习 · ':'')+q.mode,d.prompt+body)+'<div id="feedback" aria-live="polite"></div>'
   if($('answer'))$('answer').value=state.draft
@@ -403,7 +404,7 @@ const SceneSingle=(()=>{
     (C.clean(val)===C.clean(c.ja)?'ok':'wrong')
   const input=/[0-9０-９]/u.test(val)?val:norm(val),fixed=!!GrammarStudio.fixedStyle[id]
   if(!C.clean(input))return 'empty'
-  if(mode==='造句')return C.judge(c,input,{readings:readings(c),fixed})
+  if(mode==='造句')return C.judge(c,input,{readings:readings(c),fixed,composition:true})
   if(C.isParticle(ans)&&({wa:'は',o:'を',e:'へ'})[val.trim().normalize('NFKC').toLowerCase()]===ans)return 'ok'
   const verdict=C.gapJudge(c,input,blank,{readings:readings(c),fixed:fixed&&id!=='there'})
   if(verdict==='ok'||verdict==='translation')return verdict

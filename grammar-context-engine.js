@@ -1216,6 +1216,10 @@
       clean(ref).endsWith('です')&&match(c,stem+'です',ref,0,[],false));
   }
   function nounCopulaIssue(c,input,{fixed=false}={}){
+    if(allowsTopicCopulaPlain(c)&&/^(?:大学|だいがく)の(?:一|1|いち)(?:年生|ねんせい)(?:だ|です)$/.test(clean(input))){
+      return {type:'助词',title:'句子成立，但没练到「は」',
+        note:'日常对话里可以省掉「我」。这题专练主题助词「は」，需要写出一个主题才能检验用法。'};
+    }
     if(!isNominalTopicModel(c)||!nominalTopicStemMatches(c,clean(input)))return null;
     // Check the complete sentence, never treat an unrelated phrase's final
     // noun or a natural answer with だ as missing です.
@@ -1225,8 +1229,92 @@
         (plain?'「一年生」后，普通体用「だ」，礼貌体用「です」，这题两种都可以。':
           '按参考句的礼貌说法，在名词后补「です」。')};
   }
+  // Full-sentence composition only: alter a reviewed sentence-final
+  // predicate or an explicitly redundant first-person topic. Never accept
+  // a missing target, a missing predicate, or a change in tense/polarity.
+  const compositionFixedIds=new Set('da desu datta deshita janai janakatta dewaarimasen dewaPast ipol masu masen mashita mx dict neg past vx godan ichidan suru kuru ja exist courtesy ohum ghum kGV kIV kSV req3'.split(' '));
+  const composePairs=[
+    ...['て','で'].flatMap(t=>[['いる','います'],['いない','いません'],['いた','いました'],['いなかった','いませんでした']].map(([x,y])=>[t+x,t+y])),
+    ['んだ','んです'],['のだ','のです'],['のだった','のでした'],
+    ['分かる','分かります'],['分からない','分かりません'],['分かった','分かりました'],['分からなかった','分かりませんでした'],
+    ['わかる','わかります'],['わからない','わかりません'],['わかった','わかりました'],['わからなかった','わかりませんでした'],
+    ['なる','なります'],['なった','なりました'],['ならない','なりません'],['ならなかった','なりませんでした'],
+    ['ある','あります'],['あった','ありました'],['ない','ありません'],['なかった','ありませんでした'],
+    ['する','します'],['した','しました'],['しない','しません'],['しなかった','しませんでした'],
+    ...[['書','く','き','いた','か'],['聞','く','き','いた','か'],['歩','く','き','いた','か'],['行','く','き','った','か'],
+      ['読','む','み','んだ','ま'],['飲','む','み','んだ','ま'],['待','つ','ち','った','た'],['持','つ','ち','った','た'],
+      ['話','す','し','した','さ'],['出','る','ま','た',''],['食べ','る','ま','た',''],['見','る','ま','た',''],
+      ['帰','る','り','った','ら'],['取','る','り','った','ら'],['買','う','い','った','わ'],['使','う','い','った','わ'],
+      ['作','る','り','った','ら'],['寝','る','ま','た',''],['起き','る','ま','た',''],['開け','る','ま','た',''],
+      ['閉め','る','ま','た',''],['覚え','る','ま','た',''],['忘れ','る','ま','た',''],['終わ','る','り','った','ら'],['休','む','み','んだ','ま'],
+      ['始ま','る','り','った','ら'],['降','る','り','った','ら'],['送','る','り','った','ら']].flatMap(([v,d,stem,p,n])=>{
+        const t=stem==='ま'?v:v+stem;
+        return [[v+d,t+'ます'],[v+p,t+'ました'],[v+n+'ない',t+'ません'],[v+n+'なかった',t+'ませんでした']];
+    }),
+    ['いい','いいです'],['よくない','よくないです'],['良かった','良かったです'],['よかった','よかったです'],
+    ['難しい','難しいです'],['楽しい','楽しいです'],['おいしい','おいしいです'],['寒い','寒いです'],
+    ['高い','高いです'],['忙しい','忙しいです'],['長い','長いです'],['新しい','新しいです']
+  ];
+  // Longest first stops e.g. the generic negative ない from intercepting
+  // 分からない. Do not use that generic pair: it is a stand-alone predicate.
+  const verifiedComposePairs=composePairs.filter(p=>!['ある','あった','ない','なかった'].includes(p[0]))
+    .sort((a,b)=>Math.max(b[0].length,b[1].length)-Math.max(a[0].length,a[1].length));
+  function relaxedComposition(c,input,{fixed=false,compositionFixed=fixed}={}){
+    if(c?.origin!=='bank'||!c.answer||!Number.isInteger(c.at)||c.at<0||
+       c.ja.slice(c.at,c.at+c.answer.length)!==c.answer||/[「『？?]/.test(c.ja+c.zh))return false;
+    const raw=noEnd(c.ja), edge=c.at+c.answer.length, candidates=new Map();
+    const stamps=root.BiyoriContextReadings?.atomic?.(readingsFor(c))||readingsFor(c);
+    const add=(t,sp)=>{if(t&&t!==raw&&!candidates.has(t))candidates.set(t,sp)};
+    const endings=[[raw,stamps]];
+    const locks=compositionFixed||compositionFixedIds.has(c.id)||/敬语|尊敬语|自谦语|请用.*体|礼貌地|郑重地/.test(c.zh);
+    if(!locks){
+      for(const [plain,polite] of verifiedComposePairs){
+        const tail=raw.endsWith(polite)?polite:raw.endsWith(plain)?plain:'';
+        if(!tail)continue;
+        const at=raw.length-tail.length;
+        // The exact んです/んだ pair tests the same explanatory grammar.
+        if(at<edge&&!(c.id==='explain'&&at===c.at&&tail===c.answer&&plain==='んだ'))continue;
+        if(plain==='行った'&&stamps.some(([w,k,i])=>i===at&&w==='行'&&k==='おこな'))continue;
+        const next=raw.slice(0,at)+(tail===plain?polite:plain);
+        endings.push([next,stamps]);add(next,stamps);
+        break;
+      }
+      if(isNominalTopicModel(c)&&raw.endsWith('です')){
+        const next=raw.slice(0,-2)+'だ';endings.push([next,stamps]);add(next,stamps);
+      }
+    }
+    if(/我(?!们)/.test(c.zh))for(const [t,sp] of endings){
+      const m=/(?:^|[、，,])(?:私|わたし|わたくし|僕|ぼく|俺|おれ)(?:は|が(?=知っている限りでは))/.exec(t);
+      if(!m)continue;
+      const from=m.index+(/[、，,]/.test(m[0][0])?1:0), n=m[0].length-(from-m.index);
+      if(from<edge&&from+n>c.at)continue;
+      // Keep a contrastive topic, an explicit possessor, a focused が,
+      // and any other person or plural. Only は at clause start qualifies.
+      if(c.id==='contrast'||/而我|至于我|只有我|连我|我则/.test(c.zh))continue;
+      const reduced=t.slice(0,from)+t.slice(from+n);
+      add(reduced,sp.filter(([w,,at])=>at+w.length<=from||at>=from+n)
+        .map(([w,k,at])=>[w,k,at<from?at:at-n]));
+    }
+    // This N4 prompt translates the explanatory ending as “其实”.
+    // An explicit 実は is also a natural way to express it, but んです
+    // or んだ still has to appear because it is the lesson target.
+    if(c.key==='explain.lsldo'){
+      for(const [t,sp] of endings){
+        const spelled=t.replace('お金をためて','お金を貯めて');
+        for(const word of new Set([t,spelled])){
+          add(word,sp);
+          for(const prefix of ['実は','じつは','私は','わたしは','実は私は','じつはわたしは'])
+            add(prefix+word,sp.map(([w,k,at])=>[w,k,at+prefix.length]));
+        }
+      }
+    }
+    return [...candidates].some(([ref,rd])=>spell(input,ref,rd,0,ref));
+  }
   function judge(c,input,options={}){
-    const v=judgeUnlocked(c,input,options);
+    // Preserve old verdicts except where a narrowly checked full-sentence
+    // alternative matches before diagnosis. A hint never changes grading.
+    const standard=judgeUnlocked(c,input,options);
+    const v=options.composition&&standard!=='ok'&&standard!=='empty'&&relaxedComposition(c,input,options)?'ok':standard;
     return v==='ok'&&!preservesLiteral(c?.ja,input)?'wrong':v;
   }
   function judgeUnlocked(c,input,{readings=[],fixed=false,normalize=clean,allowPredicate=!fixed}={}){

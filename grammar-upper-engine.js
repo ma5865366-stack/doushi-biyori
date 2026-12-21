@@ -107,6 +107,12 @@ function cues(c,hidden=[]){
 }
 const compositionFunctionWords=new Set(['私','わたし','わたくし','わたしは','わたしが','わたしの','が','は','を','に','で','と','へ','も','の','や','か','から','まで','より','だけ','しか','さえ','こそ','すら']);
 function compositionCues(c,g=null){
+ // The default composition bank is part of the prompt, not a scoring aid.
+ // Keep the deliberately narrower blank-mode hints and their score rules.
+ if(!g){
+  const complete=root.BiyoriComposeWords?.get(c);
+  if(complete?.length)return complete;
+ }
  const curated=root.BiyoriContextHints?.select?.(c)?.map(x=>x.a)||[];
  const extra=g?root.BiyoriContextHints?.cloze?.(c,g):null;
  const seen=new Set();
@@ -120,8 +126,13 @@ function compositionCues(c,g=null){
  return entries;
 }
 function compositionBank(c,g=null){
- const words=compositionCues(c,g);
- return words.length?'<details class="gu-hints gu-compose-bank compose-reference" open><summary>词汇库 <small>原形 · 已打乱，可收起</small></summary><ul class="compose-bank">'+words.map(([w,k,z])=>'<li><b lang="ja">'+(w===k?html(w):'<ruby>'+html(w)+'<rt>'+html(k)+'</rt></ruby>')+'</b><small>'+html(z)+'</small></li>').join('')+'</ul></details>':'';
+ const complete=!g&&root.BiyoriComposeWords?.get(c),words=complete?.length?complete:compositionCues(c,g);
+ if(!words.length)return '';
+ const list='<ul class="compose-bank">'+words.map(([w,k,z,pos])=>'<li><b lang="ja">'+(complete?.length?html(w):w===k?html(w):'<ruby>'+html(w)+'<rt>'+html(k)+'</rt></ruby>')+'</b>'+
+  (complete?.length?'<small class="grammar-wordbank-kana" lang="ja">'+html(k)+'</small>':'')+
+  '<small>'+html(z)+(pos?' · '+html(pos):'')+'</small></li>').join('')+'</ul>';
+ return complete?.length?'<section class="gu-hints gu-compose-bank compose-reference" aria-label="词汇库"><strong>词汇库</strong><small>原形 · 已打乱</small>'+list+'</section>':
+  '<details class="gu-hints gu-compose-bank compose-reference" open><summary>词汇库 <small>原形 · 已打乱，可收起</small></summary>'+list+'</details>';
 }
 // Accept a bounded set of attested register pairs only at sentence end,
 // outside the marked grammar. Never infer a Japanese stem by chopping
@@ -175,8 +186,9 @@ function equivalent(c,value){
  }
  return [...candidates].some(([text,pairs])=>C.spell(value,text,pairs));
 }
-function judge(c,value){
- const simple=C.judge(c,value,{readings:c.readings,fixed:true,allowPredicate:true});
+function judge(c,value,{composition=false}={}){
+ const simple=C.judge(c,value,{readings:c.readings,fixed:true,allowPredicate:true,
+  ...(composition?{composition:true,compositionFixed:c.band==='jlpt'}:{})});
  if(simple!=='compare')return simple;
  if(equivalent(c,value))return 'ok';
  if(c.band!=='jlpt'&&!/[「『]/.test(c.ja)&&root.BiyoriGrammarOrder?.references?.(c)?.some(other=>equivalent(other,value)))return 'ok';
@@ -581,7 +593,7 @@ function mount(host,r,catalogue,top=()=>root.scrollTo(0,0)){
    ([c.ja,...c.alts].some(x=>C.clean(x)===C.clean(value))?'ok':'wrong');
   else if(m===2)verdict=gapCorrect(c,value)?'ok':'wrong';
   else if(m===3){
-   verdict=judge(c,value);
+   verdict=judge(c,value,{composition:true});
    if(verdict==='compare'){
     const issue=root.BiyoriGrammarEntry?.message(value,c.zh);
     if(issue||!/[ぁ-ゖァ-ヶ]/.test(value)||C.clean(value).length<3||C.clean(value)===C.clean(c.answer))
@@ -684,6 +696,6 @@ function mount(host,r,catalogue,top=()=>root.scrollTo(0,0)){
  }
  draw();return true;
 }
-root.BiyoriGrammarUpper=Object.freeze({available,rows,locate,plan,forGroup,render,gap,gapCorrect,cues,compositionCues,judge,gradeGroup,markSeen,record,speak,stop,mount,validSession});
+root.BiyoriGrammarUpper=Object.freeze({available,rows,locate,plan,forGroup,render,gap,gapCorrect,cues,compositionCues,compositionBank,judge,gradeGroup,markSeen,record,speak,stop,mount,validSession});
 })(typeof window==='object'?window:globalThis);
 

@@ -1,18 +1,73 @@
-/* The default lexical material belongs to the question, not to its answer. */
-.compose-reference :is(.grammar-wordbank,.gs-lexemes), #gs.gh-studio.gs-context .compose-reference .gs-lexemes {
- display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem .8rem;
- margin:.35rem 0 .65rem;padding:0;list-style:none;
+/* Reference vocabulary is part of the question. Keep the full list in the
+   normal page flow: no capped height, truncated rows, or second scrollbar. */
+.compose-reference :is(.grammar-wordbank,.gs-lexemes,.compose-bank,.chips.bank),
+#gs.gh-studio.gs-context .compose-reference .gs-lexemes {
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ align-items:stretch;
+ gap:clamp(.28rem,1vw,.48rem) clamp(.4rem,1.5vw,.8rem);
+ margin:.35rem 0 .65rem;
+ padding:0;
+ list-style:none;
 }
-.compose-reference .grammar-wordbank li,.compose-reference .gs-lexemes>span {
- min-width:0;padding:.28rem .42rem;overflow-wrap:anywhere;
+.compose-reference :is(.grammar-wordbank,.compose-bank,.chips.bank)>li,
+.compose-reference .gs-lexemes>span {
+ min-width:0;
+ margin:0;
+ padding:.28rem clamp(.3rem,1vw,.58rem);
+ text-align:start;
+ line-height:1.45;
+ overflow-wrap:anywhere;
 }
-.compose-reference .grammar-wordbank b {display:block;font-size:clamp(1.1rem,2.5vw,1.45rem);line-height:1.3}
-.compose-reference .grammar-wordbank-kana {display:block;font-size:.82rem;color:var(--book-muted,#c0c7d6)}
-.compose-reference small {display:block;font-size:.81rem;line-height:1.3}
-.compose-reference .compose-bank {
- display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem .8rem;
- margin:.35rem 0 .65rem;padding:0;list-style:none;
+.compose-reference :is(.grammar-wordbank,.compose-bank,.chips.bank)>li>b,
+#gs.gh-studio.gs-context .compose-reference .gs-lexemes>span>span[lang=ja] {
+ display:block;
+ font-size:clamp(1.12rem,1.04rem + .46vw,1.48rem);
+ line-height:1.62;
+ white-space:normal;
 }
-.compose-reference .compose-bank li {min-width:0;overflow-wrap:anywhere}
-.compose-reference .chips.bank {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem .8rem}
-.compose-reference .chips.bank>li {min-width:0;overflow-wrap:anywhere}
+.compose-reference .grammar-wordbank-kana {
+ display:block;
+ font-size:.82rem;
+ line-height:1.3;
+ color:var(--book-muted,var(--muted,inherit));
+}
+.compose-reference :is(.grammar-wordbank,.compose-bank,.chips.bank)>li>small,
+#gs.gh-studio.gs-context .compose-reference .gs-lexemes>span small {
+ display:block;
+ font-size:clamp(.79rem,.75rem + .18vw,.89rem);
+ line-height:1.43;
+ white-space:normal;
+}
+.compose-reference :is(.compose-bank,.chips.bank,.gs-lexemes) ruby {ruby-position:over}
+.compose-reference>b+small,.compose-reference>summary>small {
+ font-size:.83rem;
+ line-height:1.42;
+}
+details.compose-reference>summary {
+ min-height:44px;
+ box-sizing:border-box;
+ padding-block:.48rem;
+ cursor:pointer;
+ overflow-wrap:anywhere;
+}
+
+/* A full-word ruby in an upper/group card is atomic in narrow browsers.
+   A stacked headword + reading lets both wrap without dropping characters. */
+@media (max-width:500px) {
+ .compose-reference :is(.compose-bank,.chips.bank)>li>b>ruby:only-child {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  max-inline-size:100%;
+ }
+ .compose-reference :is(.compose-bank,.chips.bank)>li>b>ruby:only-child>rt {
+  display:block;
+  order:-1;
+  max-inline-size:100%;
+  text-align:start;
+  line-height:1.3;
+  white-space:normal;
+  overflow-wrap:anywhere;
+ }
+}

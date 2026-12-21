@@ -299,7 +299,7 @@ function learn(g,run){
  nav((run.i?btn('learn-prev','上一条','ghost'):'')+btn('learn-next',run.i+1===g.rows.length?'开始接续填空':'下一条语法　→','primary')+(run.i+1===g.rows.length?'':btn('skip-reading','跳到填空','ghost')))+'</article>';
 }
 function vocab(words,scoped=false){
- return '<h3>词库 <small>'+(scoped?'原形 · 参考句所需实词':'原形 · 不用全用')+'</small></h3><ul class="chips bank">'+words.map(w=>{
+ return '<h3>词库 <small>'+(scoped==='full'?'原形 · 已打乱，不给助词':scoped?'原形 · 参考句所需实词':'原形 · 不用全用')+'</small></h3><ul class="chips bank">'+words.map(w=>{
   const word=w.word??w.w??w.ja,kana=w.kana??w.k,zh=w.zh??w.m??w.meaning,pos=w.pos;
   return '<li><b lang="ja">'+(kana&&kana!==word?'<ruby>'+esc(word)+'<rt>'+esc(kana)+'</rt></ruby>':esc(word))+'</b>'+(zh||pos?'<small>'+esc([zh,pos].filter(Boolean).join(' · '))+'</small>':'')+'</li>'
  }).join('')+'</ul>';
@@ -341,10 +341,14 @@ function feedback(q,run){
 }
 function lessonPrompt(q,run,action){
  const {kind}=q;
- const clueRows=q.context&&['guided','open','blank'].includes(kind)?U?.compositionCues?.(q.context,kind==='blank'?{head:q.head,answer:q.answers[0],tail:q.tail}:null):null;
- const cues=clueRows?.map(([word,kana,zh])=>({word,kana,zh}))||
+ // Display vocabulary from the pinned reference, not the narrow grading hints.
+ // The bank is part of the question; it does not reveal or mark a hint.
+ const full=q.context&&q.m==='compose'&&kind==='guided'?window.BiyoriComposeWords?.get(q.context):null;
+ const clueRows=!full?.length&&q.context&&['guided','open','blank'].includes(kind)?U?.compositionCues?.(q.context,kind==='blank'?{head:q.head,answer:q.answers[0],tail:q.tail}:null):null;
+ const cues=full?.length?full.map(([word,kana,zh,pos])=>({word,kana,zh,pos})):
+  clueRows?.map(([word,kana,zh])=>({word,kana,zh}))||
   (q.context&&['guided','open'].includes(kind)?(q.words||[]).filter(w=>C.hintSafe(q.context,q.context.ja,w.word,w.kana,q.words.map(x=>[x.word,x.kana]))):[]);
- const cueBox=cues.length?'<details open class="compose-reference"><summary>参考词汇</summary>'+vocab(cues,true)+'</details>':'';
+ const cueBox=cues.length?'<details open class="compose-reference"'+(full?.length?' data-compose-bank':'')+'><summary>'+(full?.length?'词汇库':'参考词汇')+'</summary>'+vocab(cues,full?.length?'full':true)+'</details>':'';
  let leading='';
  if(kind==='blank'){
   leading='<p class="muted">'+(q.context?'补全整个词组，不只写一个助词。':'补全这句例句，填写画线位置。不自动把其他写法视为错误语法。')+'</p><p class="cloze" lang="ja">'+esc(q.head)+'<span class="blank" aria-label="空格">　　</span>'+esc(q.tail)+'</p><p>'+esc(q.prompt)+'</p>';
@@ -545,10 +549,10 @@ function applyAction(act,b){
      ?? (/[ぁ-ヶ一-龥々]/.test(run.draft)?'':'请用日语写一句完整的话，再对照参考。');
     if(message)return flash(message);
     if(task.context){
-     // Keep the group's original subject and other constraints. Only the
-     // same reviewed predicate variant as in the grouped blank is flexible.
-     const verdict=task.context.band?U.judge(task.context,run.draft):C.judge(task.context,run.draft,
-       {readings:task.words.map(w=>[w.word,w.kana]),fixed:true,allowPredicate:true});
+     // Whole-sentence composition has separate flexibility; grouped blanks keep their rubric.
+     const composition=task.m==='compose'&&task.kind==='guided';
+     const verdict=task.context.band?U.judge(task.context,run.draft,{composition}):C.judge(task.context,run.draft,
+       {readings:task.words.map(w=>[w.word,w.kana]),fixed:true,allowPredicate:true,composition,compositionFixed:false});
      if(verdict==='compare'&&(!/[ぁ-ゖァ-ヶ]/.test(run.draft)||C.clean(run.draft).length<3||C.clean(run.draft)===C.clean(task.context.answer)))return flash('请先用日语写出完整句子。');
      const result=verdict==='ok'?'ok':verdict==='wrong'?'wrong':'self';
      run.result={verdict:result,translation:verdict==='translation'};record(result);if(result!=='self')trail(run,result);

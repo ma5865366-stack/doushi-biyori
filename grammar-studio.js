@@ -764,21 +764,21 @@ const GrammarStudio = (() => {
         const key=kana(w)+'|'+kana(k);if(seen.has(key))return false
         seen.add(key);return true
       })
-      if(!items.length)return ''
-      const bank=C.shuffle(items,s.ctx.seed+'|compose|'+c.key)
+      const bank=(m===4?window.BiyoriComposeWords?.get(c):null)??C.shuffle(items,s.ctx.seed+'|compose|'+c.key)
+      if(!bank.length)return ''
       const positions=bank.map(([w])=>c.ja.indexOf(w))
       if(bank.length>1&&positions.every((at,i)=>at>=0&&(!i||at>positions[i-1])))bank.push(bank.shift())
-      const chips=([w,k,z])=>{
+      const chips=([w,k,z,kind])=>{
         // Use only matching headword/reading pairs. For an ambiguous hit,
         // show the POS shared across the exact dictionary records.
         const groups=(lookup[w]||[]).filter(id=>kana(wordBank[id]?.[1]||'')===kana(k)&&/^[ab]\d+$/.test(id))
           .map(id=>window.BiyoriWordPOS?.kinds?.(id[0]==='a'?'N5':'N4',Number(id.slice(1)),'',w)
             ?.filter(x=>x.type!=='note').map(x=>x.label)||[])
-        const tags=groups.length?groups[0].filter(x=>groups.every(g=>g.includes(x))):w==='一年生'&&k==='いちねんせい'?['名词']:[]
+        const tags=kind?[kind]:groups.length?groups[0].filter(x=>groups.every(g=>g.includes(x))):w==='一年生'&&k==='いちねんせい'?['名词']:[]
         const glyph=studioRuby(w,k) + (w!==k&&kana(w)===kana(k)?'<small>'+esc(k)+'</small>':'')
         return '<span><span lang="ja">'+glyph+'</span><small>'+esc(z)+(tags.length?' · '+esc(tags.join('／')):'')+'</small></span>'
       }
-      return '<div class="gs-hint compose-reference" role="group" aria-label="乱序参考词汇"><b>参考词汇</b><small>给原形，不给语序和助词搭配。</small><div class="gs-lexemes">'+bank.map(chips).join('')+'</div></div>'
+      return '<div class="gs-hint compose-reference" role="group" aria-label="词汇库"><b>词汇库</b><small>给原形，不给语序和助词搭配。</small><div class="gs-lexemes">'+bank.map(chips).join('')+'</div></div>'
     }
     function prompt(){
       shown=c
@@ -942,7 +942,7 @@ const GrammarStudio = (() => {
           }
         }
         if(m===4){
-          verdict=C.judge(c,val,{readings,fixed:!!fixedStyle[id],normalize:/[0-9０-９]/u.test(val)?C.clean:norm})
+          verdict=C.judge(c,val,{readings,composition:true,fixed:!!fixedStyle[id],normalize:/[0-9０-９]/u.test(val)?C.clean:norm})
           if(verdict==='compare'){
             const message=window.BiyoriGrammarEntry?.message(val,c.zh)
             if(message||!/[ぁ-ゖァ-ヶ]/.test(val)||C.clean(val).length<3||C.clean(val)===C.clean(c.answer)){
