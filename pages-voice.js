@@ -82,7 +82,7 @@ window.PagesVoice=(()=>{
   };
   const advancedWordKey=(id,expected)=>Number.isSafeInteger(id)&&id>=0?
     ['N3','N2','ADV'].map(l=>l+':'+id).find(key=>!!wordRecord(key,expected)):undefined;
-  const auto=text=>automatic&&(!!recorded(text)||!!device());
+  const auto=text=>automatic&&!window.BiyoriQuiet?.enabled()&&(!!recorded(text)||!!device());
   function store(){
     // This is only reached when the learner explicitly changes auto-play.
     try{

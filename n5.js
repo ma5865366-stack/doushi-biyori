@@ -217,9 +217,22 @@ function showN5SpellingArt(host,n,sense){
  // Counts, dates and units retain their human-readable quantities; the fallback icon is decorative.
  return '<div class="art n5ArtFallback'+(pair?' n5ArtPair':'')+'" aria-hidden="true" style="--wash:'+washes[n%washes.length]+'">'+(stamp&&calendar?'<div class="calendar">'+accent.slice(1)+'</div>':pic('n5art/'+main+'.svg')+(stamp?'<em>'+accent.slice(1)+'</em>':pair?pic('n5art/'+accent+'.svg','accent'):''))+'</div>'
 }
-let waitingWord=null, voiceNotice=null
+let waitingWord=null, voiceNotice=null,n5Automatic=null
+const n5Quiet=()=>window.BiyoriQuiet?.enabled?.()===true
+// Keep an explicit boundary between automatically triggered and pressed audio.
+function playN5Automatic(el,src,kind='word',after,reveal,skip=after){
+ return play(el,src,kind,after,reveal,undefined,{skip})
+}
+window.addEventListener('biyori:quietchange',e=>{
+ if(!e.detail?.enabled)return
+ waitingWord=null;$('enableSpeech')?.remove()
+ if(n5Automatic){
+  const {skip}=n5Automatic
+  stop();skip?.()
+ }
+})
 function queueWord(){
- if(id<0||mode||!prefs.autoWord)return
+ if(id<0||mode||!prefs.autoWord||n5Quiet())return
  const el=$('audio')
  waitingWord=el
  // Allow the daily exercise to open before speaking the following card.
@@ -228,7 +241,7 @@ function queueWord(){
 function speakVisibleWord(){
  if(!waitingWord||document.hidden||$('prefs').open||$('dayDialog').open||$('groupDialog')?.hidden===false)return
  const el=waitingWord;waitingWord=null
- if(id>=0&&!mode&&prefs.autoWord&&el===$('audio'))readStudyCard(id,el,$('sentence'))
+ if(id>=0&&!mode&&prefs.autoWord&&!n5Quiet()&&el===$('audio'))readStudyCard(id,el,$('sentence'))
 }
 function sentenceSpeed(){
  return '<button type="button" class="mini sentenceSpeed sentenceSlow" aria-label="慢速朗读例句，0.68 倍">慢速</button>'
@@ -245,6 +258,7 @@ function bindSentence(button,source){
  if(slow)slow.onclick=()=>run(slow,'slowSentence')
 }
 function stop(){
+ n5Automatic=null
  voiceNotice?.disconnect();voiceNotice=null
  PagesVoice.stop()
  for(const host of document.querySelectorAll('.n5VoiceTip'))host.textContent=''
@@ -278,17 +292,18 @@ function sentenceClip(n,[left,right],studyProsody=false){
 }
 // Only study cards may chain an example. Test prompts and manual replays stay single-clip.
 function readStudyCard(n,wordButton,sentenceButton,group=false,continueAuto){
- play(wordButton,clip(n,false,false,true),group?'autoGroup':'auto',()=>{
-  if((continueAuto?!continueAuto():window.BiyoriCardControls?.mode()==='off'||!prefs.autoWord||!prefs.autoExample)||document.hidden||$('prefs').open||$('dayDialog').open)return
+ playN5Automatic(wordButton,clip(n,false,false,true),group?'autoGroup':'auto',()=>{
+  if(n5Quiet()||(continueAuto?!continueAuto():window.BiyoriCardControls?.mode()==='off'||!prefs.autoWord||!prefs.autoExample)||document.hidden||$('prefs').open||$('dayDialog').open)return
   if(!sentenceButton?.isConnected||sentenceButton.disabled||sentenceButton!==$(group?'tenExample':'sentence'))return
   if(group?$('groupDialog').hidden:mode||id!==n||$('groupDialog')?.hidden===false)return
-  play(sentenceButton,clip(n,true,false,true),'sentence',undefined,false)
- })
+  playN5Automatic(sentenceButton,clip(n,true,false,true),'sentence',undefined,false)
+ },undefined,null)
 }
 // onStart records an exposed spelling answer, after remains full-playback only
 // (notably for group dictation and automatic example chaining).
-function play(el,src,kind='word',after,reveal=!kind.startsWith('auto'),onStart){
- stop()
+function play(el,src,kind='word',after,reveal=!kind.startsWith('auto'),onStart,automatic=null){
+ if(automatic&&n5Quiet()){automatic.skip?.();return false}
+ stop();n5Automatic=automatic
  if(!$('dayDialog').open)waitingWord=null
  $('dayTip').textContent=''
  const unlock=$('enableSpeech')
@@ -303,7 +318,7 @@ function play(el,src,kind='word',after,reveal=!kind.startsWith('auto'),onStart){
  }
  function finish(failed,err){
   if(serial!==playSerial||done)return
-  done=true;el.classList.remove('speaking')
+  done=true;n5Automatic=null;el.classList.remove('speaking')
   p.onloadedmetadata=p.onplaying=p.onended=p.onerror=null
   if(failed&&kind==='auto'&&err?.name==='NotAllowedError'){
    const button=document.createElement('button')
@@ -341,7 +356,7 @@ function play(el,src,kind='word',after,reveal=!kind.startsWith('auto'),onStart){
   }
   return PagesVoice.play(src.say,{rate,host,headword:src.headword,wordIdentity:src.wordIdentity,vocabExample:src.vocabExample,fallbackText:src.fallbackText,studyProsody:src.studyProsody,onStart:firstSound,onEnd:()=>finish(false),onError:message=>{
     if(serial!==playSerial||done)return
-    done=true;el.classList.remove('speaking');host.textContent=message
+    done=true;n5Automatic=null;el.classList.remove('speaking');host.textContent=message
   }})
  }
  function applyRate(){
@@ -615,7 +630,7 @@ async function grade(manual){
    dropCard?.();locked=true
    renderSpellingPass(el,Spelling.writtenReading(val,k),saved.aided?'assisted':'independent')
    const sense=AnswerSenses.resolved(w,k,val)
-   play($('audio'),sense?sense.word:clip(n,false,false,true),'word',planNext)
+   playN5Automatic($('audio'),sense?sense.word:clip(n,false,false,true),'word',planNext)
    return
   }
   wrongSubmissions.set(el,t);el.dataset.missed='1';noteSpellHint(n)
@@ -629,7 +644,7 @@ async function grade(manual){
   fb.innerHTML+='<p>正确写法　' +w+'（'+BiyoriReadingDisplay.kana(k)+(a?' / '+BiyoriReadingDisplay.kana(a):'')+'） · 已加入待复习</p>';el.select();stats()
   showN5SpellingArt(fb,n)
   $('example').hidden=false
-  play($('audio'),clip(n,false,false,true),'word')
+  playN5Automatic($('audio'),clip(n,false,false,true),'word')
  },fb)
 }
 Spelling.watch(document,'#answer',()=>{if(!$('dayDialog').open&&$('groupDialog')?.hidden!==false&&!$('prefs').open)grade(false)})
@@ -682,7 +697,7 @@ for(const [key,delta] of [['prev',-1],['next',1]])$(key).onclick=()=>{
 }
 let importAttempt=0
 let n5ExampleAtOpen;
-$('settings').onclick=()=>{stop();importAttempt++;pending=null;$('status').textContent='';$('confirm').hidden=true;for(const k of ['ruby','trans','auto','autoWord','autoExample'])$(k).checked=!!prefs[k];const m=window.BiyoriCardControls?.mode();if(m!=='legacy'&&m)$('autoExample').checked=m==='example';n5ExampleAtOpen=$('autoExample').checked;$('rate').value=prefs.rate;PagesVoice.settings?.($('prefs'));$('prefs').showModal();$('prefs').scrollTop=0}
+$('settings').onclick=()=>{stop();importAttempt++;pending=null;$('status').textContent='';$('confirm').hidden=true;for(const k of ['ruby','trans','auto','autoWord','autoExample'])$(k).checked=!!prefs[k];const m=window.BiyoriCardControls?.mode();if(m!=='legacy'&&m)$('autoExample').checked=m==='example';n5ExampleAtOpen=$('autoExample').checked;$('rate').value=prefs.rate;PagesVoice.settings?.($('prefs'));window.BiyoriQuiet?.mount?.($('prefs'));$('prefs').showModal();$('prefs').scrollTop=0}
 $('prefs').onclose=()=>{importAttempt++;pending=null;const startWord=!prefs.autoWord&&$('autoWord').checked;const changeTrans=prefs.trans!==$('trans').checked,before={...prefs};if($('autoExample').checked!==n5ExampleAtOpen)window.BiyoriCardControls?.setExample($('autoExample').checked);for(const k of ['ruby','trans','auto','autoWord','autoExample'])prefs[k]=$(k).checked;prefs.rate=+$('rate').value;
  // Saving display preferences in a background shelf must not roll back a different tab's word.
  const edits=Object.fromEntries(Object.entries(prefs).filter(([k,v])=>before[k]!==v))

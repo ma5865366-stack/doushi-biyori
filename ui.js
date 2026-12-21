@@ -101,7 +101,7 @@ function goStudy(){BiyoriHome.remember('verbs');go(0);BiyoriHome.focusStudy()}
 function modal(t,body,type){
  modalType=type;document.body.append($('#toast'));dialog.innerHTML='<div class="row dialogtop"><h2 id="modalTitle">'+t+'</h2>'+btn('close',icon('cross'),'close','','关闭')+'</div><div class="modal">'+body+'</div>'
  if(!dialog.open)dialog.showModal();dialog.scrollTop=0
- if(type==='settings'){spellingAudio=null;armReading('食べる')}
+ if(type==='settings'){window.BiyoriQuiet?.mount(dialog.querySelector('.modal'));spellingAudio=null;armReading('食べる')}
 }
 function closeBox(){
  if(!dialog.open)return
@@ -185,6 +185,7 @@ function speak(text,el,swap=false,repeats=state.repeats,onDone=null,answerPlayba
  if(swap)player.hidden=false
  spellingPlaybackDone=onDone;verbAudioPlayer.play(repeats,swap)
 }
+window.addEventListener('biyori:quietchange',e=>{if(e.detail?.enabled){const next=spellingPlaybackDone;stopReading();next?.()}})
 window.addEventListener('pagehide',stopReading)
 function library(consult=false){main.innerHTML='<div class="head"><h1>动词词库</h1><a href="n5.html" data-desk="n5" class="nycourse">N5 词汇</a><a href="bunpo.html#four" data-desk="n4" class="nycourse">N4 词汇</a><a href="advanced.html?level=n3" data-desk="n3" class="nycourse">N3 词汇</a><a href="advanced.html?level=n2" data-desk="n2" class="nycourse">N2 词汇</a><a href="grammar-n32.html#n3" data-desk="grammar3" class="nycourse">N3 语法</a><a href="grammar-n32.html#n2" data-desk="grammar2" class="nycourse">N2 语法</a><span class="muted">已记住 '+state.known.length+' / 100</span></div><input type="search" placeholder="搜索日语、假名或中文" id="search" aria-label="搜索动词" value="'+clean(search)+'"><div class="tabs">'+['all','5','4','3','star','again','known'].map((k,i)=>opt('scope',k,['全部','N5','N4','N3','收藏','待复习','已记住'][i],scope===k)).join('')+'</div><div class="tabs">'+['全部类型',...classNames.slice(1),'自动词','他动词'].map((t,i)=>opt('group',i,t,group===i)).join('')+'</div><div id="list"></div>';list(consult)}
 const normalize=s=>s.trim().normalize('NFKC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt()-96)).replace(/[。\s]/g,'')
@@ -357,7 +358,7 @@ function check(val){
    input.focus({preventScroll:true});input.select()
   }
   spellMissResult(o,val)
-  if(changed)speak(o.w,null,false,1,null,true)
+  if(changed&&!window.BiyoriQuiet?.enabled())speak(o.w,null,false,1,null,true)
   return
  }
  }
@@ -393,7 +394,7 @@ function move(d,rate){
  else s.idx=Math.max(0,s.idx+d)
  render(true).then(saved=>{if(saved&&rate!==undefined)verbEvidence({id},'read')})
  if(s.done)BiyoriHome.focusStudy()
- if(state.auto&&!s.done)speak(words[s.list[s.idx]].w,$('.meaning .audio'))
+ if(state.auto&&!s.done&&!window.BiyoriQuiet?.enabled())speak(words[s.list[s.idx]].w,$('.meaning .audio'))
 }
 const openStudio=createStudio(()=>{verbAudioPlayer.stop();clearPlaying()})
 function action(a,v,el){
@@ -466,7 +467,7 @@ function submitSpelling(input,auto=false){
  if(b.answer?.ok){
   const button=main.querySelector('[data-a="advance"]'),word=words[q.id].w;
   const next=()=>Spelling.proceed(button,()=>page===1&&!dialog.open&&state.quiz===b&&b.items[b.idx]===q);
-  if(hasRecording(word))speak(word,main.querySelector('.feedback .audio'),false,1,next,true);
+  if(hasRecording(word)&&!window.BiyoriQuiet?.enabled())speak(word,main.querySelector('.feedback .audio'),false,1,next,true);
   else next();
  }
 }

@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="reading-display.js?v=1"></script><title>正月 · 动词日和</title><link rel="stylesheet" href="spell-result.css?v=2"><link rel="icon" href="logo.svg"><style>html{color-scheme:light dark;background:light-dark(#f3f7ff,#101e33)}body{margin:12px auto;max-width:900px}i[data-lucide]{font-style:normal}#nyday .top a{white-space:nowrap;text-decoration:none;font-weight:bold}@media(max-width:640px){#nyday .top{padding:4px!important;flex-wrap:wrap}#nyday .top a{padding:4px 6px}#nyday .top nav{flex:1}#nyday .top nav button{padding:4px;white-space:nowrap}}</style></head><body>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="reading-display.js?v=1"></script><title>正月 · 动词日和</title><link rel="stylesheet" href="spell-result.css?v=2"><link rel="stylesheet" href="quiet-study.css?v=1"><link rel="icon" href="logo.svg"><style>html{color-scheme:light dark;background:light-dark(#f3f7ff,#101e33)}body{margin:12px auto;max-width:900px}i[data-lucide]{font-style:normal}#nyday .top a{white-space:nowrap;text-decoration:none;font-weight:bold}@media(max-width:640px){#nyday .top{padding:4px!important;flex-wrap:wrap}#nyday .top a{padding:4px 6px}#nyday .top nav{flex:1}#nyday .top nav button{padding:4px;white-space:nowrap}}</style></head><body>
 <div id="nyday" lang="zh-CN" role="region" aria-label="动词日和 · 正月词组">
 <div class="top"><a href="./" id="seasonBack">动词日和</a><nav aria-label="学习导航"></nav><a href="n5.html">必备库</a><a href="listen.html">真人跟读</a></div>
 <main aria-live="polite"></main>
@@ -197,6 +197,7 @@ dialog.sentenceStudio::backdrop{background:#0e224983}
 button.studyEntry,#nyday button.studyEntry{min-height:44px;margin-top:10px;font-weight:600;font-size:15px;background:var(--ice,#eaf2ff);color:var(--day,#205abb);border:0;padding:9px 14px;border-radius:12px;cursor:pointer}
 @media(max-width:520px){dialog.sentenceStudio{padding:0 13px 16px}.sentenceStudio .stTools{gap:5px}.sentenceStudio .stTools button{padding:7px;font-size:14px}.sentenceStudio .stExplain{margin-left:4px}.sentenceStudio .stPart button{gap:6px}.sentenceStudio .stTerm{font-size:19px}.sentenceStudio .stRole{max-width:62px}.sentenceStudio .stLead div{font-size:20px}}
 </style>
+<script src="quiet-study.js?v=1"></script>
 <script src="listening-coverage.js?v=9528da9b8958"></script>
 <script src="study-resume.js?v=fa38fe51792d"></script>
 <script src="sentence-attempt.js?v=ebd25d8d48c7"></script>
@@ -650,6 +651,7 @@ function seasonalEvidence(tx,id,suffix,result,{hint=false,shown=false,retry=fals
   ok:result==='correct',hint:aided,independent:result==='correct'&&!repeat&&!aided&&!shown,
   repeat,fresh:false,revealed:shown,errorType:error})};
 }
+const seasonQuiet=()=>window.BiyoriQuiet?.enabled?.()===true;
 function createStudio(halt){
  const labels={
   题:['话题','「は」读作わ，写作は。先提出要谈的人、事或时间，再说明它的情况。'],
@@ -701,17 +703,18 @@ function createStudio(halt){
  const get=s=>panel.querySelector(s),all=s=>panel.querySelectorAll(s)
  const media=document.createElement('audio')
  media.controls=true;media.setAttribute('playsinline','');media.preload='auto';media.hidden=true
- let last=-1,playlist=false,timer,parts,index,active,speed=1,ex,meaning,word,explain,mode,record
+ let last=-1,playlist=false,studioAutomatic=false,timer,parts,index,active,speed=1,ex,meaning,word,explain,mode,record
  let heard,dropSentence,checking=false,lastChecked='',solved=false,seenAnswer=false,retrySentence=false
  const rounds=window.BiyoriSentenceAttempt
  function clear(){
-  playlist=false;clearTimeout(timer);player.stop()
+  playlist=false;studioAutomatic=false;clearTimeout(timer);player.stop()
   all('.now').forEach(b=>b.classList.remove('now'))
  }
  function msg(t){get('.stMsg').textContent=t}
  const player=makeRecordingPlayer(media,(state,label)=>{
   msg((last>=0?'第 '+(last+1)+' 段 · ':'')+label)
   if(active)active.classList.toggle('now',state==='playing')
+  if(['done','error','partial'].includes(state))studioAutomatic=false;
   if(state==='error'||state==='partial'){playlist=false;media.hidden=false}
   if(state==='done'&&label.includes('已播完'))heard?.add(last)
   if(state==='done'&&playlist&&label.includes('已播完')){
@@ -754,8 +757,9 @@ function createStudio(halt){
   if(el.isConnected&&i===index&&panel.open)get('[data-st="write"]').textContent=status();
   return !!(el.isConnected&&i===index&&panel.open);
  }
- function say(i,chain=false,swap=false){
-  clear();last=i;playlist=chain
+ function say(i,chain=false,swap=false,automatic=false){
+  if(automatic&&seasonQuiet())return;
+  clear();last=i;playlist=chain;studioAutomatic=automatic;
   let path=i<0?'ai/'+synthIDs[plain(ex)]:parts[i][3]
   active=i<0?get('[data-st="full"]'):get('[data-st="unit'+i+'"]')
   const url=path+'.mp3'
@@ -849,6 +853,7 @@ function createStudio(halt){
  panel.addEventListener('keydown',e=>{e.stopPropagation();if(e.target.tagName==='TEXTAREA'&&e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();check()}})
  panel.addEventListener('close',clear)
  window.addEventListener('pagehide',clear)
+ window.addEventListener('biyori:quietchange',e=>{if(e.detail?.enabled&&studioAutomatic){clear();msg('静音学习已开启，点「听整句」可试听。')}})
  panel.addEventListener('click',async e=>{
   const b=e.target.closest('[data-st]');if(!b)return
   const a=b.dataset.st
@@ -860,9 +865,9 @@ function createStudio(halt){
    mode=a;solved=false;lastChecked='';
    if(a==='write')rounds.begin(index,plain(ex));
    render();
-   if(a==='write'){say(-1);get('textarea').focus({preventScroll:true})}return;
+   if(a==='write'){say(-1,false,false,true);get('textarea').focus({preventScroll:true})}return;
   }
-  if(a==='speed'){speed=speed===1?.8:speed===.8?.65:1;b.textContent=speed+'×';return say(last)}
+  if(a==='speed'){speed=speed===1?.8:speed===.8?.65:1;b.textContent=speed+'×';return say(last,false,false,true)}
   if(a==='full')return say(-1)
   if(a==='chain')return say(0,true)
   if(a==='stop'){clear();msg('已停止');return}
@@ -966,9 +971,10 @@ function stepBy(dir,edit){
  let pos=recorded.indexOf(S.i)+dir
  return openWord(pos>=recorded.length?40:recorded[Math.max(0,pos)],edit)
 }
-let current=-1
+let current=-1,seasonAutomatic=false
 const replay=$('[data-a="unlock"]'),alternate=$('[data-a="alternate"]')
 const engine=makeRecordingPlayer(player,(state,label)=>{
+ if(['done','error','partial'].includes(state))seasonAutomatic=false;
  // This is spelling from Chinese: even part of the reading is a hint.
  if(state==='playing'&&current>=0&&current<80&&current%2===0){
   if(tab===1&&run&&!run.graded&&run.kind==='s'&&current===run.o.i*2)flagSpellHint();
@@ -980,7 +986,7 @@ const engine=makeRecordingPlayer(player,(state,label)=>{
  root.querySelectorAll('[data-a="voice"]').forEach(el=>el.classList.toggle('sounding',state==='playing'&&Number(el.dataset.v)===current))
 })
 function stop(){
- engine.stop()
+ seasonAutomatic=false;engine.stop()
  root.querySelectorAll('.sounding').forEach(el=>el.classList.remove('sounding'))
 }
 function updateLabel(){
@@ -996,11 +1002,15 @@ function loadSound(i){
  updateLabel()
  return ok
 }
-function sound(i,swap=false,repeats=S.repeat){
+function sound(i,swap=false,repeats=S.repeat,automatic=false){
+ if(automatic&&seasonQuiet())return;
  stop()
  if(!loadSound(i))return
- engine.play(repeats,swap)
+ seasonAutomatic=automatic;engine.play(repeats,swap)
 }
+window.addEventListener('biyori:quietchange',e=>{
+ if(e.detail?.enabled&&seasonAutomatic){stop();updateLabel()}
+});
 const openStudio=createStudio(stop)
 const head=(t,r='')=>'<div class="row heading"><strong>'+t+'</strong>'+r+'</div>'
 const panel=(s,c='')=>'<section class="panel '+c+'">'+s+'</section>'
@@ -1137,11 +1147,11 @@ async function grade(v){
  paint();
  if(sp){
   $('[data-a="advance"]')?.focus({preventScroll:true});
-  sound(o.i*2,false,1);
+  sound(o.i*2,false,1,true);
  }
 }
 function settings(){
- return head('学习设置')+panel('<label class="line">发音来源'+select('ai','发音来源',[[0,'真人优先 · AI 补齐'],[1,'全部用 AI 女声']],+allAI())+'</label><label class="line">朗读速度'+select('rate','朗读速度',[.75,.85,.95,1,1.1].map(n=>[n,n+' 倍']),S.rate)+'</label><label class="line">重复朗读'+select('repeat','重复朗读',[1,2,3].map(n=>[n,n+' 遍']),S.repeat)+'</label>'+[['auto','翻页时自动朗读'],['ruby','例句标注假名']].map(([k,l])=>'<label class="line">'+l+'<input type="checkbox" data-set="'+k+'" '+(S[k]?'checked':'')+'></label>').join('')+'<div class="flex sp">'+listen(S.i*2,'试听单词')+listen(S.i*2+1,'试听例句')+'</div><p class="sub">'+(temp?'刷新前请复制进度码。':'进度已保存在本机浏览器。')+' 已记住 '+S.known.length+' 项，错题 '+S.miss.length+' 道。</p><div class="flex sp">'+b('export','导出进度码')+b('import','导入进度码')+'</div><div id="backup"></div><details class="sub sp"><summary>语音说明</summary><a href="credits.html">逐词署名与许可</a>　真人音频经裁剪、调音量与转码，按 CC BY-SA 4.0 分享。日本人、正月来自 Kanji alive（CC BY 4.0），其他 32 项来自 Tofugu 与 WaniKani（CC BY-SA 4.0）。另外 6 项、所有例句和变形使用 Kokoro-82M 的 jf_gongitsune 日语女声。选择「全部用 AI 女声」后，单词也使用合成音频。<p><a href="https://github.com/tofugu/japanese-vocabulary-pronunciation-audio">Tofugu / WaniKani</a> · <a href="https://github.com/kanjialive/kanji-data-media">Kanji alive</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p></details>')
+ return head('学习设置')+panel('<div id="seasonQuietSettings"></div><label class="line">发音来源'+select('ai','发音来源',[[0,'真人优先 · AI 补齐'],[1,'全部用 AI 女声']],+allAI())+'</label><label class="line">朗读速度'+select('rate','朗读速度',[.75,.85,.95,1,1.1].map(n=>[n,n+' 倍']),S.rate)+'</label><label class="line">重复朗读'+select('repeat','重复朗读',[1,2,3].map(n=>[n,n+' 遍']),S.repeat)+'</label>'+[['auto','翻页时自动朗读'],['ruby','例句标注假名']].map(([k,l])=>'<label class="line">'+l+'<input type="checkbox" data-set="'+k+'" '+(S[k]?'checked':'')+'></label>').join('')+'<div class="flex sp">'+listen(S.i*2,'试听单词')+listen(S.i*2+1,'试听例句')+'</div><p class="sub">'+(temp?'刷新前请复制进度码。':'进度已保存在本机浏览器。')+' 已记住 '+S.known.length+' 项，错题 '+S.miss.length+' 道。</p><div class="flex sp">'+b('export','导出进度码')+b('import','导入进度码')+'</div><div id="backup"></div><details class="sub sp"><summary>语音说明</summary><a href="credits.html">逐词署名与许可</a>　真人音频经裁剪、调音量与转码，按 CC BY-SA 4.0 分享。日本人、正月来自 Kanji alive（CC BY 4.0），其他 32 项来自 Tofugu 与 WaniKani（CC BY-SA 4.0）。另外 6 项、所有例句和变形使用 Kokoro-82M 的 jf_gongitsune 日语女声。选择「全部用 AI 女声」后，单词也使用合成音频。<p><a href="https://github.com/tofugu/japanese-vocabulary-pronunciation-audio">Tofugu / WaniKani</a> · <a href="https://github.com/kanjialive/kanji-data-media">Kanji alive</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p></details>')
 }
 function currentWord(){return tab===1&&run?.o?run.o.i:S.i}
 const sessionKey='biyori.resume.draft.v2.season-run',seasonViewKey='biyori.resume.tab.v1.season';
@@ -1259,6 +1269,7 @@ function paint(){
  }
  if(typeof lucide!=='undefined')lucide.createIcons({attrs:{width:20,height:20}})
  storeSeason();watchSeasonWord()
+ if(tab===4)window.BiyoriQuiet?.mount?.($('#seasonQuietSettings'));
  if($('#spell'))$('#spell').focus({preventScroll:true})
  loadSound(currentWord()*2)
 }
@@ -1302,7 +1313,7 @@ function openWord(i,edit,sourceList){
   realOnly=humanOnly
   window.BiyoriResume?.mark('season',{id:target,phase:'read'})
   group=Math.floor(target/10);tab=0;more=show=false;paint()
-  if(S.auto&&playable(target*2))sound(target*2)
+  if(S.auto&&playable(target*2))sound(target*2,false,S.repeat,true)
  },{position:true})
 }
 let pending
@@ -1341,7 +1352,7 @@ root.addEventListener('click',e=>{
  case 'voice':return sound(n)
  case 'human':
  if(realOnly){realOnly=false;return openWord(S.full)}
- realOnly=true;openWord(recorded.includes(i)?i:S.last);if(!S.auto)sound(S.i*2);return
+ realOnly=true;openWord(recorded.includes(i)?i:S.last);if(!S.auto)sound(S.i*2,false,S.repeat,true);return
  case 'nav':if(n!==tab)wordListReturn=null;tab=n;if(tab===2){filter='all';page=Math.floor(i/10)}if(tab===1&&run?.index===run?.keys.length)run=null;break
  case 'prev':return stepBy(-1)
  case 'next':return stepBy(1)

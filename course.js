@@ -6,6 +6,9 @@ function stop(){
  const a=$('audio');a.onended=a.onerror=null;a.n4Sentence=false;a.pause();a.hidden=true;$('soundbar').hidden=true
 }
 $('stop').onclick=stop
+window.addEventListener('biyori:quietchange',event=>{
+ if(event.detail?.enabled&&!$('audio').paused)stop();
+})
 function playWrittenSense(sense,sentence=false,slow=false,after){
  stop();const a=$('audio'),bar=$('soundbar'),msg=$('status'),n=playNum
  a.src=sentence?sense.sentence:sense.word;a.hidden=false;bar.hidden=false
@@ -55,14 +58,14 @@ function speak(text,id,usage=false,sequence=false,skipGrammar=false,after,prefer
   if(!preferNative&&(study.studyLevel||PagesVoice.hasWord?.(headword,wordIdentity))){
    return sayLocally(text,N4Audio.rate(),()=>{
     if(n===playNum)after?.()
-    if(sequence&&n===playNum&&db.s.auto!==false)speak(N4Scenes[+id.slice(1)][0],id,true,true)
+    if(sequence&&n===playNum&&db.s.auto!==false&&!window.BiyoriQuiet?.enabled?.())speak(N4Scenes[+id.slice(1)][0],id,true,true)
    },false,headword,wordIdentity,study)
   }
   const [src,name]=N4Audio.file(id)
   if(!src){
    return sayLocally(text,N4Audio.rate(),()=>{
     if(n===playNum)after?.()
-    if(sequence&&n===playNum&&db.s.auto!==false)speak(N4Scenes[+id.slice(1)][0],id,true,true)
+    if(sequence&&n===playNum&&db.s.auto!==false&&!window.BiyoriQuiet?.enabled?.())speak(N4Scenes[+id.slice(1)][0],id,true,true)
    })
   }
   // Keep the native audio element out of sight when playback succeeds. If
@@ -70,7 +73,7 @@ function speak(text,id,usage=false,sequence=false,skipGrammar=false,after,prefer
   $('soundbar').hidden=true;a.hidden=true;a.src=src
   a.defaultPlaybackRate=a.playbackRate=N4Audio.rate();a.preservesPitch=true
   if(sequence){
-   a.onended=()=>{if(n===playNum&&db.s.auto!==false)speak(N4Scenes[+id.slice(1)][0],id,true,true)}
+   a.onended=()=>{if(n===playNum&&db.s.auto!==false&&!window.BiyoriQuiet?.enabled?.())speak(N4Scenes[+id.slice(1)][0],id,true,true)}
   }
   a.onerror=()=>{if(n===playNum){msg.textContent='音频没有载入，请重试。';$('soundbar').hidden=false}}
   a.play().catch(()=>{if(n!==playNum||a.error)return;msg.textContent=name+' · 点播放继续';a.hidden=false;$('soundbar').hidden=false})
@@ -735,7 +738,7 @@ function word(id,study=false){
  app.innerHTML=row(link('语法地图','map')+link('N4 词库','four')+'<a class="btn" href="n5.html">N5 词库</a>')+
  box(id[0]==='a'?'N5 · 搭配练习（单独排期）':'拓展 · '+tags[bucket(id)],'<div class="big">'+ruby(w,k,'purple')+'</div><h2>'+m+'</h2>'+row(btn(id[0]==='a'&&PagesVoice.hasWord?.('N5:'+id.slice(1),bank[+id.slice(1)])?'听单词':id[0]==='a'&&bank[+id.slice(1)][4]?'真人读音':'日语朗读','sound '+id)+(id[0]==='a'&&bank[+id.slice(1)][4]&&PagesVoice.hasWord?.('N5:'+id.slice(1),bank[+id.slice(1)])?btn('真人录音','n5native '+id):'')+btn('打字拼写','spell '+id)+btn('听写','dictate '+id))+(c?'<div class="line"><small>常用搭配与语境</small><div lang="ja">'+esc(c.s)+'</div>'+btn('朗读例句','wordScene '+id)+btn('慢速朗读','wordSceneSlow '+id)+'</div>':'')+(x?.due?'<small>下次复习 '+x.due+'</small>':''))+related(id)
  if(id.startsWith('a'))courseWordAid.expose(id)
- if(study&&db.s.auto!==false)speak(k,id)
+ if(study&&db.s.auto!==false&&!window.BiyoriQuiet?.enabled?.())speak(k,id)
  scrollTo(0,0)
 }
 function vlist(){
@@ -812,7 +815,7 @@ function spell(id,kind,resume=false){
  question.drop=window.BiyoriResume?.bind(el,'n4-spell',meta,identity,100,{
   ...courseWordAid.draftHints(question.aid,'n4-spell',identity),legacyIdentity:[id,kind,db.log.length]})
  if(courseWordAid.hinted(question.aid))question.drop?.refresh?.()
- if(hear)speak(k,id,false,false,false,()=>{question.heard=true})
+ if(hear&&!window.BiyoriQuiet?.enabled?.())speak(k,id,false,false,false,()=>{question.heard=true})
  Spelling.watch($('form'),'#answer',()=>{
   if(q!==question||question.done||!hear&&/^[ab]/.test(id)&&neutralWordReading(id,el,$('feedback'))||!wordMatches(id,el.value))return
   submit(el.value)
@@ -878,7 +881,7 @@ function scoreV(val){
   N4View.spellResultNotes(host,id,sense);
   const nextButton=ok&&dailyWord(q.kind)?host.querySelector('[data-act="next"]'):null;
   const after=nextButton?()=>{const at=playNum;Spelling.proceed(nextButton,()=>q===question&&at===playNum&&host.isConnected)}:undefined;
-  playN4SpellingWord(id,sense,after);
+  if(window.BiyoriQuiet?.enabled?.())after?.();else playN4SpellingWord(id,sense,after);
  }else if(isN4&&ok&&dailyWord(q.kind)){
   const at=playNum;Spelling.proceed($('feedback').querySelector('[data-act="next"]'),()=>playNum===at)
  }
@@ -1166,6 +1169,7 @@ function plan(){
  let s=db.s
  app.innerHTML='<h1>计划与备份</h1>'+box('备考安排',grid(Object.entries({...fields,nfive:'N5 每日新词'}).map(([k,title])=>`<label>${title}<input type="number" id="${k}" value="${s[k]??stats().goal}"></label>`).join('')+`<label>目标等级<select id="goal">${['N5','N4','N3','N2'].map(n=>'<option '+(n===s.goal?'selected':'')+'>'+n+'</option>').join('')}</select></label><label>计划日期<input type="date" id="exam" value="${s.date}"></label>`)+'<small>日期可调整。剩余比例留给新词与拓展词（当前 '+Math.max(0,100-s.known-s.review)+'%）。选句时还会根据错题与阶段调整。</small><p>语法与 N4 复习间隔（天）<input id="gap" value="'+s.gap.join(',')+'"></p><small>语法精练答对后按五档日期复习；答错、跳过或看过提示后仍优先次日巩固。保存不改已排日期。N5 词汇保持原有复习算法。</small>'+row(btn('保存计划','save','main')+btn('N4 自动朗读 · '+(s.auto===false?'关':'开'),'auto')))+box('本机数据','记录只存在当前浏览器，不会跨设备同步。这里可以一起备份动词、N4 词汇、N3/N2 进阶词汇、N5–N2 的 10 点分组练习、N3/N2 语法库的掌握标记与辨析成绩，以及学习计划。<p>支持恢复旧版 JSON；旧备份不包含的模块会保留本机进度。本页不含语法精练的题内位置。N5 词汇分组和错题本请另到 <a href="n5.html">N5 长期计划</a> → 设置 → 导出进度。建议恢复前先备份并关闭其他学习标签页。</p>'+row(btn('导出 JSON','export'))+'<input type="file" id="file" accept=".json"><div id="preview" role="status"></div>')+progress()
  PagesVoice.settings?.(app)
+ window.BiyoriQuiet?.mount?.(app)
  $('file').onchange=async ev=>{pending=null;try{let file=ev.target.files[0];check(file.size<16000000);pending=validate(JSON.parse(await file.text()));$('preview').innerHTML='校验通过 · '+row(btn('合并','merge')+btn('恢复','restore'))}catch{$('preview').textContent='备份无效，原数据未变动。'}}
 }
 const pairs=['wa ga','place action path','auto trans','past vx','ipast ix','da nam owner','kara node','sorekara それで それに','result intent','u4664 u4779 てくれる','つもりだ ことにする ことになる','looks hear you rash mitai','u5733 ば なら と·条件','ために·目的 ように·目的','no koto','kIV uIV','cGV forced','only shika bakari','just recent','u4205 ようになる']

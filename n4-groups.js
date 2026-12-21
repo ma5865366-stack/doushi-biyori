@@ -333,7 +333,7 @@ const N4Groups=(()=>{
   if(study||hear){
    const playGroupCue=(chain=false)=>study?playN4Card(id,chain):speak(k,id,false,false,false,()=>{heard=true})
    $('groupAudio').onclick=()=>playGroupCue(false)
-   if(!study&&db.s.auto!==false)playGroupCue(true)
+   if(!study&&db.s.auto!==false&&!window.BiyoriQuiet?.enabled?.())playGroupCue(true)
   }
   if(study){
    courseWordAid.expose(id)
@@ -349,10 +349,10 @@ const N4Groups=(()=>{
    const auto=window.BiyoriCardControls?.bind(stage,{
     active:()=>g===db.n4Group&&stage.querySelector('#groupAdvance')!==null,
     previous:$('groupBack'),next:$('groupAdvance'),example:stage.querySelector('[data-act^="n4example "]'),stop,
-    autoRead:ok=>speak(wordBank[id][1],id,false,false,false,()=>{if(ok())playN4Example(id)},false,true),
+    autoRead:ok=>!window.BiyoriQuiet?.enabled?.()&&speak(wordBank[id][1],id,false,false,false,()=>{if(ok()&&!window.BiyoriQuiet?.enabled?.())playN4Example(id)},false,true),
     loop:{level:'N4',ids,current:id,gloss:wordBank[id][2],group:true,anchor:$('groupAudio')}
    });
-   if(!auto&&db.s.auto!==false)playN4Card(id,window.BiyoriCardControls?.mode()!=='off');
+   if(!auto&&db.s.auto!==false&&!window.BiyoriQuiet?.enabled?.())playN4Card(id,window.BiyoriCardControls?.mode()!=='off');
    return
   }
   const el=$('groupInput'),fb=$('groupFeedback')
@@ -385,7 +385,7 @@ const N4Groups=(()=>{
    if(retryOnly)bindRetry(ok)
    if(next){$('groupAfter').onclick=show;$('groupAfter').focus({preventScroll:true})}
    const proceed=()=>{const at=playNum;Spelling.proceed($('groupAfter'),()=>el.isConnected&&playNum===at)};
-   if(!hear&&!forgot){
+   if(!hear&&!forgot&&!window.BiyoriQuiet?.enabled?.()){
     const after=ok&&auto&&!retryOnly&&next?proceed:undefined;
     playN4SpellingWord(id,sense,after);
    }else if(auto&&!retryOnly&&next)proceed();

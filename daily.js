@@ -400,7 +400,7 @@ globalThis.N5Daily=(()=>{
     if(automatic)Spelling.proceed($('nextTask'),()=>cur===item&&prefs.auto&&dlg.open&&!dlg.querySelector('.speaking'))
     else if(next?.k==='s'&&!next.retry)auto=setTimeout(()=>{if(cur===item&&prefs.auto&&!document.hidden&&dlg.open&&!dlg.querySelector('.speaking'))question()},1700)
    }
-   play($('listenDay'),sense?sense.word:clip(i,false,false,true),'word',advanceAfterAudio)
+   playN5Automatic($('listenDay'),sense?sense.word:clip(i,false,false,true),'word',advanceAfterAudio)
   }
   $('nextTask').focus({preventScroll:true})
   if(dlg.scrollHeight>dlg.clientHeight)dlg.scrollTop=dlg.scrollHeight

@@ -774,6 +774,7 @@ function stopSound(){
   soundToken++;playing=false;media?.stop();
   if(answerClip){answerClip.pause();answerClip.onended=answerClip.onerror=null;answerClip=null}
 }
+window.addEventListener('biyori:quietchange',e=>{if(e.detail?.enabled&&playing){stopSound();say('');audioLabels()}});
 function reset(){
   roundToken++;stopSound();locked=false;
   if($('answer'))Spelling.cancel($('answer'));
@@ -1522,10 +1523,10 @@ function study(head,w,r){
     !$('prefs').open&&!$('artViewer').open;
   const auto=window.BiyoriCardControls?.bind(stage,{
     active:visible,previous:$(r?'studyPrevious':'prev'),next:$(r?'known':'next'),example:$('readSentence'),stop:stopSound,
-    autoRead:ok=>sound('word',undefined,()=>{if(ok()&&!$('readSentence')?.disabled)sound('sentence')},undefined,true),
+    autoRead:ok=>{if(!window.BiyoriQuiet?.enabled())sound('word',undefined,()=>{if(ok()&&!window.BiyoriQuiet?.enabled()&&!$('readSentence')?.disabled)sound('sentence')},undefined,true)},
     loop:{level:lane==='n3'?'N3':lane==='n2'?'N2':null,ids:r?r.ids:matching(),current:w.id,gloss:w.z,group:!!r,anchor:$(r?'pause':'wordStatus')}
   });
-  if(!auto&&play&&ready(w))sound();
+  if(!auto&&play&&ready(w)&&!window.BiyoriQuiet?.enabled())sound();
 }
 let dropAdv,activeAid;
 function draw(resumeAid=false){
@@ -1748,7 +1749,7 @@ async function submit(ok,input,selected,hold=false,keepFocus=false){
     if($('answer'))$('answer').focus({preventScroll:true});
   });
   const after=!target&&ok&&p.auto&&!done&&!lastInView?()=>Spelling.proceed($('after'),()=>generation===pageToken&&turn===roundToken&&!blocked&&!playing&&!$('prefs').open&&p.auto):undefined;
-  if(pronounce)sound('word',undefined,after,sense,focusBook);else after?.();
+  if(pronounce&&!window.BiyoriQuiet?.enabled())sound('word',undefined,after,sense,focusBook);else after?.();
 }
 function clearRoundBookmark(which){
   const resume=window.BiyoriResume;
@@ -1900,6 +1901,7 @@ function prefs(){
   // Keep p.speed in old backups, but the shared selector now controls every card.
   $('goal').value=p.goal;audioLabels();
   window.PagesVoice?.settings?.($('prefs'));
+  window.BiyoriQuiet?.mount($('prefs'));
   $('prefs').showModal();$('prefs').scrollTop=0;
 }
 for(const k of ['auto','chain','trans','goal'])$(k).onchange=()=>{
@@ -2040,7 +2042,8 @@ on('prev',()=>shift(-1));on('next',()=>shift(1));
 on('enableSpeech',()=>{
   if(!audible(words[id])&&!play)return prefs();
   play=!play;persistAuto();
-  if(play)sound();else{stopSound();say('已关闭自动朗读。')}
+  if(play&&window.BiyoriQuiet?.enabled())say('静音学习已开启，可以点「听单词」手动播放。');
+  else if(play)sound();else{stopSound();say('已关闭自动朗读。')}
   audioLabels();
 });
 $('group').onchange=()=>{

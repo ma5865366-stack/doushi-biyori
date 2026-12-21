@@ -63,7 +63,8 @@ const N4View=(()=>{
    '<p>已学 '+(four.length-fresh.length)+'　未学 '+fresh.length+'　易错 '+weak+'</p>'+
    '<p>分组　'+(db.n4Group?N4Groups.groupPhaseName(db.n4Group)+' · ':'')+'已通过 '+(db.n4Done?.length||0)+' / '+four.length+'</p>'+
    '<div class="n4AudioBar"><button id="n4AutoAudio" type="button" aria-pressed="'+(db.s.auto!==false)+'">自动朗读 · '+(db.s.auto!==false?'开':'关')+'</button><a href="credits.html#n4">读音来源</a></div>'
-  $('n4AutoAudio').onclick=()=>{if(!save({...db,s:{...db.s,auto:db.s.auto===false}}))return;update();if(db.s.auto){const cue=$('n4Stage').querySelector('.n4Speak');if(cue?.dataset.studyWordId)playN4Card(cue.dataset.studyWordId);else cue?.click()}else stop()}
+  window.BiyoriQuiet?.mount?.($('n4Overview').querySelector('.n4AudioBar'))
+  $('n4AutoAudio').onclick=()=>{if(!save({...db,s:{...db.s,auto:db.s.auto===false}}))return;update();if(db.s.auto&&!window.BiyoriQuiet?.enabled?.()){const cue=$('n4Stage').querySelector('.n4Speak');if(cue?.dataset.studyWordId)playN4Card(cue.dataset.studyWordId);else cue?.click()}else stop()}
   const toggle=$('n4SetupToggle')
   if(toggle)toggle.onclick=()=>{const el=$('n4Setup');el.hidden=!el.hidden;toggle.setAttribute('aria-expanded',String(!el.hidden));if(!el.hidden)el.scrollIntoView?.({block:'nearest'})}
  }
@@ -269,10 +270,10 @@ const N4View=(()=>{
     active:()=>stage.querySelector('[data-study-word-id]')?.dataset.studyWordId===id&&!$('n4Board').classList.contains('focusShelf'),
     previous:stage.querySelector('[data-act="n4prev"]'),next:stage.querySelector('[data-act="n4next"]'),
     example:stage.querySelector('[data-act^="n4example "]'),stop,
-    autoRead:ok=>speak(wordBank[id][1],id,false,false,false,()=>{if(ok())playN4Example(id)},false,true),
+    autoRead:ok=>!window.BiyoriQuiet?.enabled?.()&&speak(wordBank[id][1],id,false,false,false,()=>{if(ok()&&!window.BiyoriQuiet?.enabled?.())playN4Example(id)},false,true),
     loop:{level:'N4',ids,current:id,gloss:wordBank[id][2],anchor:stage.querySelector('.n4Speak')}
    });
-   if(!auto&&db.s.auto!==false)playN4Card(id,window.BiyoriCardControls?.mode()!=='off')
+   if(!auto&&db.s.auto!==false&&!window.BiyoriQuiet?.enabled?.())playN4Card(id,window.BiyoriCardControls?.mode()!=='off')
   }
  }
  function practice(id,hear,body,study=false){

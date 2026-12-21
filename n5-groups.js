@@ -241,7 +241,7 @@ globalThis.N5Groups=(()=>{
  function review(){close();$('reviewDay').click()}
  function bindSound(i,autoplay,example){
   const b=$('groupAudio');b.onclick=()=>play(b,clip(i,false,false,true));
-  if(autoplay&&prefs.autoWord){if(example)readStudyCard(i,b,example,true);else play(b,clip(i,false,false,true),'autoGroup')}
+  if(autoplay&&prefs.autoWord){if(example)readStudyCard(i,b,example,true);else playN5Automatic(b,clip(i,false,false,true),'autoGroup')}
  }
  function show(){return render(data.active)}
  function retry(i,task){
@@ -386,7 +386,7 @@ globalThis.N5Groups=(()=>{
    const b=$('groupAudio');
    b.onclick=()=>play(b,clip(i),'word',()=>{heard=true});
    if(!retryOnly)Ten.defer(a,async next=>{if(a===data.active&&sameSave()&&await save({...data,active:next}))show()});
-   if(prefs.autoWord)b.onclick();
+   if(prefs.autoWord)playN5Automatic(b,clip(i),'word',()=>{heard=true},true,null);
   }
   const el=$('groupInput');shown=el;
   const accepted=input=>n5Accepts(w,input,k,hear?null:alt,z)
@@ -439,7 +439,7 @@ globalThis.N5Groups=(()=>{
    const proceed=()=>Spelling.proceed($('groupAfter'),()=>prefs.auto&&!dlg.hidden&&shown===el&&!$('prefs').open&&!fb.querySelector('.speaking'))
    if(readAnswer){
     fb.scrollIntoView?.({block:'nearest'})
-    play($('groupReplay'),sense?sense.word:clip(i,false,false,true),'word',ok&&!retryOnly?proceed:undefined)
+    playN5Automatic($('groupReplay'),sense?sense.word:clip(i,false,false,true),'word',ok&&!retryOnly?proceed:undefined)
    }else if(ok&&prefs.auto&&!retryOnly)proceed()
    else fb.scrollIntoView?.({block:'nearest'})
   }

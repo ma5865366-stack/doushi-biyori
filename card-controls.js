@@ -2,6 +2,7 @@
 (() => {
   const key = 'biyori.study.example-auto.v1';
   const bindings = new Map(), autoPlayed = new WeakSet();
+  const quiet=()=>window.BiyoriQuiet?.enabled()===true;
   let chosen;
   try { chosen = localStorage.getItem(key); } catch {}
   function mode() {
@@ -16,9 +17,12 @@
   function refresh() {
     for (const [root, binding] of bindings) {
       if (!root.isConnected) { bindings.delete(root); continue; }
-      binding.toggle.setAttribute('aria-pressed', String(mode() === 'example'));
+      binding.toggle.setAttribute('aria-pressed', String(!quiet() && mode() === 'example'));
+      binding.toggle.disabled=quiet();
+      binding.toggle.title=quiet()?'静音学习已开启':'翻词后先听单词，再听例句';
     }
   }
+  addEventListener('biyori:quietchange',refresh);
   addEventListener('storage', e => {
     if (e.key === key || e.key === null) {
       chosen = e.newValue;
@@ -29,7 +33,7 @@
     const binding = bindings.get(root);
     if (!binding || (expected && expected !== binding.example) || typeof binding.autoRead !== 'function') return;
     const { example, autoRead } = binding;
-    const current = () => bindings.get(root) === binding && mode() === 'example' &&
+    const current = () => bindings.get(root) === binding && !quiet() && mode() === 'example' &&
       !document.hidden && !document.querySelector('dialog[open]') && binding.active() &&
       example.isConnected && !!example.getClientRects().length;
     if (!current() || (!manual && autoPlayed.has(example))) return;
@@ -39,7 +43,7 @@
   function bind(root, { active, previous, next, example, stop, loop, autoRead }) {
     if (!root?.isConnected || !example?.isConnected) return false;
     const previousBinding = bindings.get(root);
-    if (previousBinding?.example === example) return mode() === 'example';
+    if (previousBinding?.example === example) return quiet() || mode() === 'example';
     if (previousBinding?.toggle.isConnected) previousBinding.toggle.remove();
     const button = document.createElement('button');
     button.type = 'button'; button.className = 'studyAutoExample';
@@ -61,7 +65,7 @@
     };
     const enabled = mode() === 'example';
     if (enabled) requestAnimationFrame(() => playVisible(root, example));
-    return enabled;
+    return quiet() || enabled;
   }
   document.addEventListener('keydown', e => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
