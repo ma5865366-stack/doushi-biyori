@@ -311,7 +311,7 @@ globalThis.N5Groups=(()=>{
    window.BiyoriN5ReadingLayout?.arrange(body,true);
    window.BiyoriCardFlip?.warm(n5Photo(a.ids[a.cursor+1]),n5Photo(a.ids[a.cursor-1]));
    studyIndex=i;translate(prefs.trans);$('groupTrans').onclick=()=>setExampleTranslation(!prefs.trans)
-   bindSound(i,true,$('tenExample'));
+   bindSound(i,false,$('tenExample'));
    if($('groupNativeWord'))$('groupNativeWord').onclick=e=>play(e.currentTarget,clip(i,false,true),'word');
    bindSentence($('tenExample'),()=>clip(i,true,false,true));
    async function move(delta,hold=false){
@@ -330,6 +330,11 @@ globalThis.N5Groups=(()=>{
    $('groupBack').onclick=()=>move(-1)
    $('groupHold').onclick=()=>move(1,true)
    $('groupAdvance').onclick=()=>move(1)
+   const auto=window.BiyoriCardControls?.bind(body,{
+    active:()=>!dlg.hidden&&!$('dayDialog').open&&!$('prefs').open&&a===data.active,
+    previous:$('groupBack'),next:$('groupAdvance'),example:$('tenExample'),stop
+   });
+   if(!auto)bindSound(i,true,$('tenExample'));
    return;
   }
   const phase=a.phase,i=a.queue[0],[w,k,z,alt]=bank[i],hear=phase==='dictation';

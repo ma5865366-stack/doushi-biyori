@@ -950,7 +950,7 @@ function sound(which='card',rate,after,sense){
     return;
   }
   if(sentence?!media?.sentenceAvailable?.(w):!audible(w))return fail('暂时没有可用的日语声音，请检查设备语音。');
-  const method=sentence?'speakSentence':which==='card'&&p.chain&&w.ex?'speakCard':'speakWord';
+  const method=sentence?'speakSentence':which==='card'&&p.chain&&w.ex&&window.BiyoriCardControls?.mode()!=='off'?'speakCard':'speakWord';
   playing=true;lastReady=null;audioLabels();say('正在朗读…');
   const started=media[method](w,{studyProsody:focusBook&&stage.dataset.phase==='study',rate:window.BiyoriGrammarRate?.rate(rate)??(rate||.9),onEnd:()=>{if(token===soundToken){playing=false;lastReady=true;say(stage.dataset.phase==='dictation'?'播放完毕，可以作答。':'');audioLabels();after?.()}},onError:fail});
   if(!started&&playing)fail();
@@ -1499,11 +1499,31 @@ function study(head,w,r){
     if(details.open&&details.isConnected&&evidence)for(const phrase of [w.collocation,w.additionalCollocation].filter(text))evidence.append({source:'advanced',kind:'word',level:evidence.levelFor(w.id),id:w.id,
       exerciseId:exerciseKey(w,phrase),mode:'搭配',result:'read'});
   };
+  const earlier=r?.ids.slice(0,r.ids.indexOf(w.id)).reverse().find(i=>!r.queue.includes(i));
+  if(r){
+    const actions=stage.querySelector('.sheet > .head');
+    if(actions){
+      const previous=document.createElement('button');previous.type='button';previous.id='studyPrevious';
+      previous.className='mini';previous.textContent='上一词';previous.disabled=earlier===undefined;
+      actions.insertBefore(previous,$('pause'));
+    }
+    on('studyPrevious',()=>{
+      if(earlier===undefined||blocked||locked||p[slot]!==r)return;
+      if(!write(q=>q[slot].queue.unshift(earlier)))return;
+      draw();revealStage();($('studyPrevious')?.disabled?$('known'):$('studyPrevious'))?.focus({preventScroll:true});
+    });
+  }
   on('known',e=>submit(true,'',null,false,e.detail===0));
   on('again',e=>{if(locked)return;if(r)submit(false,'',null,r.focus===true,e.detail===0);else if(write(q=>record(q,id,'recall',false,'手动收藏',new Date()))){
     stats();list(true);say('已加入错题本，可随时重练。');$('again').disabled=true;
   }});
-  if(play&&ready(w))sound();
+  const visible=()=>id===w.id&&stage.dataset.phase==='study'&&
+    (r?view==='round'&&p[slot]===r:view==='browse'&&mode==='card'&&!document.body.classList.contains('viewList')&&!$('workspace').classList.contains('listOpen'))&&
+    !$('prefs').open&&!$('artViewer').open;
+  const auto=window.BiyoriCardControls?.bind(stage,{
+    active:visible,previous:$(r?'studyPrevious':'prev'),next:$(r?'known':'next'),example:$('readSentence'),stop:stopSound
+  });
+  if(!auto&&play&&ready(w))sound();
 }
 let dropAdv,activeAid;
 function draw(resumeAid=false){
@@ -2042,10 +2062,6 @@ document.addEventListener('keydown',e=>{
     e.preventDefault();$('closeList').click();return;
   }
   if(e.key==='Escape'&&$('plan').classList.contains('isOpen')){planOpen(false);$('showPlan').focus();return}
-  if(view!=='browse'||mode!=='card'||document.body.classList.contains('viewList')||e.target.closest?.('input,select,textarea,button,summary,a,[contenteditable]'))return;
-  if(['ArrowRight','ArrowLeft'].includes(e.key)){
-    const key=e.key==='ArrowRight'?'next':'prev';if(!$(key).disabled){e.preventDefault();$(key).click()}
-  }
 });
 $('rows').onclick=e=>{const b=e.target.closest('[data-id]');if(b){openBrowse(+b.dataset.id);revealStage()}};
 on('earlier',()=>{page--;list();rememberShelf()});on('later',()=>{page++;list();rememberShelf()});

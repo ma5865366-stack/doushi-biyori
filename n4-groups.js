@@ -333,7 +333,7 @@ const N4Groups=(()=>{
   if(study||hear){
    const playGroupCue=(chain=false)=>study?playN4Card(id,chain):speak(k,id,false,false,false,()=>{heard=true})
    $('groupAudio').onclick=()=>playGroupCue(false)
-   if(db.s.auto!==false)playGroupCue(true)
+   if(!study&&db.s.auto!==false)playGroupCue(true)
   }
   if(study){
    courseWordAid.expose(id)
@@ -345,6 +345,12 @@ const N4Groups=(()=>{
    $('groupBack').onclick=event=>advance(event,-1)
    $('n4Hold').onclick=event=>advance(event,1,true)
    $('groupAdvance').onclick=event=>advance(event,1)
+   const stage=$('n4Stage');
+   const auto=window.BiyoriCardControls?.bind(stage,{
+    active:()=>g===db.n4Group&&stage.querySelector('#groupAdvance')!==null,
+    previous:$('groupBack'),next:$('groupAdvance'),example:stage.querySelector('[data-act^="n4example "]'),stop
+   });
+   if(!auto&&db.s.auto!==false)playN4Card(id,window.BiyoriCardControls?.mode()!=='off');
    return
   }
   const el=$('groupInput'),fb=$('groupFeedback')

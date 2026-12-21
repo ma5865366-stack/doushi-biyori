@@ -244,7 +244,7 @@ function sentenceClip(n,[left,right],studyProsody=false){
 // Only study cards may chain an example. Test prompts and manual replays stay single-clip.
 function readStudyCard(n,wordButton,sentenceButton,group=false){
  play(wordButton,clip(n,false,false,true),group?'autoGroup':'auto',()=>{
-  if(!prefs.autoWord||!prefs.autoExample||document.hidden||$('prefs').open||$('dayDialog').open)return
+  if(window.BiyoriCardControls?.mode()==='off'||!prefs.autoWord||!prefs.autoExample||document.hidden||$('prefs').open||$('dayDialog').open)return
   if(!sentenceButton?.isConnected||sentenceButton!==$(group?'tenExample':'sentence'))return
   if(group?$('groupDialog').hidden:mode||id!==n||$('groupDialog')?.hidden===false)return
   play(sentenceButton,clip(n,true,false,true),'sentence',undefined,false)
@@ -473,7 +473,11 @@ function show(n,legacyDraftAid=false,passive=false){
   })
   if(assisted||Spelling.liveWordHelp.hinted(shelfVisibleAid))markActiveSpellAid(n)
  }
- watchShelfAnswer();queueWord()
+ watchShelfAnswer();
+ const shelfActive=()=>document.body.dataset.n5Entry==='browse'&&!mode&&id===n&&!$('stage').closest('[hidden]')&&$('groupDialog')?.hidden!==false&&
+  !$('dayDialog').open&&!$('prefs').open&&document.body.dataset.wordLookup!=='open';
+ const auto=!mode&&window.BiyoriCardControls?.bind($('stage'),{active:shelfActive,previous:$('prev'),next:$('next'),example:$('sentence'),stop});
+ if(!auto)queueWord();
  const el=$('rows').querySelector('.sel');if(el)$('rows').scrollTop=Math.max(0,el.offsetTop-95)
 }
 function nextShelfWords(current){
@@ -603,6 +607,7 @@ function focusN5Card(){
  const target=(mode?$('answer'):$('audio'))||$('group')
  scrollN5CardIntoView()
  target.focus({preventScroll:true})
+ if(!mode)window.BiyoriCardControls?.playVisible($('stage'));
 }
 $('n5Lookup').onclick=()=>{
  document.body.dataset.wordLookup='open'
@@ -638,8 +643,9 @@ for(const [key,delta] of [['prev',-1],['next',1]])$(key).onclick=()=>{
  round=[];show(a[(a.indexOf(id)+delta+a.length)%a.length])
 }
 let importAttempt=0
-$('settings').onclick=()=>{stop();importAttempt++;pending=null;$('status').textContent='';$('confirm').hidden=true;for(const k of ['ruby','trans','auto','autoWord','autoExample'])$(k).checked=!!prefs[k];$('rate').value=prefs.rate;PagesVoice.settings?.($('prefs'));$('prefs').showModal();$('prefs').scrollTop=0}
-$('prefs').onclose=()=>{importAttempt++;pending=null;const startWord=!prefs.autoWord&&$('autoWord').checked;const changeTrans=prefs.trans!==$('trans').checked,before={...prefs};for(const k of ['ruby','trans','auto','autoWord','autoExample'])prefs[k]=$(k).checked;prefs.rate=+$('rate').value;
+let n5ExampleAtOpen;
+$('settings').onclick=()=>{stop();importAttempt++;pending=null;$('status').textContent='';$('confirm').hidden=true;for(const k of ['ruby','trans','auto','autoWord','autoExample'])$(k).checked=!!prefs[k];const m=window.BiyoriCardControls?.mode();if(m!=='legacy'&&m)$('autoExample').checked=m==='example';n5ExampleAtOpen=$('autoExample').checked;$('rate').value=prefs.rate;PagesVoice.settings?.($('prefs'));$('prefs').showModal();$('prefs').scrollTop=0}
+$('prefs').onclose=()=>{importAttempt++;pending=null;const startWord=!prefs.autoWord&&$('autoWord').checked;const changeTrans=prefs.trans!==$('trans').checked,before={...prefs};if($('autoExample').checked!==n5ExampleAtOpen)window.BiyoriCardControls?.setExample($('autoExample').checked);for(const k of ['ruby','trans','auto','autoWord','autoExample'])prefs[k]=$(k).checked;prefs.rate=+$('rate').value;
  // Saving display preferences in a background shelf must not roll back a different tab's word.
  const edits=Object.fromEntries(Object.entries(prefs).filter(([k,v])=>before[k]!==v))
  if(Object.keys(edits).length)BiyoriStudyWrite.transaction(tx=>{

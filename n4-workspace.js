@@ -232,7 +232,13 @@ const N4View=(()=>{
   if(!isShelf){
    const ids=pool(),at=ids.indexOf(id);
    if(at>=0&&ids.length>1)window.BiyoriCardFlip?.warm(photo(ids[(at+1)%ids.length]),photo(ids[(at+ids.length-1)%ids.length]));
-   if(db.s.auto!==false)playN4Card(id)
+   const stage=$('n4Stage');
+   const auto=window.BiyoriCardControls?.bind(stage,{
+    active:()=>stage.querySelector('[data-study-word-id]')?.dataset.studyWordId===id&&!$('n4Board').classList.contains('focusShelf'),
+    previous:stage.querySelector('[data-act="n4prev"]'),next:stage.querySelector('[data-act="n4next"]'),
+    example:stage.querySelector('[data-act^="n4example "]'),stop
+   });
+   if(!auto&&db.s.auto!==false)playN4Card(id,window.BiyoriCardControls?.mode()!=='off')
   }
  }
  function practice(id,hear,body,study=false){

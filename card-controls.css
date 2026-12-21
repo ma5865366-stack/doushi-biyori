@@ -1,0 +1,2 @@
+.studyAutoExample {font:inherit;font-size:.72rem;color:var(--sub,#aab9cf);padding:.28rem .5rem;white-space:nowrap}
+.studyAutoExample[aria-pressed="true"] {color:var(--accent,#c3d7ff);border-color:currentColor}
