@@ -168,7 +168,7 @@ details{margin-top:18px}
 </div></div>
 <aside class="group-entry" aria-label="语法练习入口">
  <a class="back-map" href="./bunpo.html#map">‹ 语法地图</a>
- <a href="grammar-group.html#n3" id="grammarGroupEntry">分组练习　→</a>
+ <a href="grammar-group.html#n3" id="grammarGroupEntry">分组复习　→</a>
 </aside></main>
 <footer class="wrap">个人语法库 · 分级供学习参考 · 不改变教材进度 <button class="text" data-act="help">使用说明</button></footer>
 <dialog id="drawer" aria-labelledby="drawerTitle"><div class="row apart"><h2 id="drawerTitle">语法目录</h2><button class="close" data-act="close" aria-label="关闭目录">✕</button></div><div id="drawerSlot"></div></dialog>
@@ -190,7 +190,7 @@ details{margin-top:18px}
 <script src="./grammar-feedback.js?v=efaa6dbfbf69"></script><script src="./reading-ruby.js?v=40a972a9787e"></script>
 <script defer src="./grammar-n2-ruby.js?v=5f8905ce4586"></script>
 <script defer src="./grammar-entry-check.js?v=246079173660"></script>
-<script defer src="./grammar-group-data.js?v=1375bd55359c"></script>
+<script src="./grammar-learning-path.js?v=20261221"></script><link rel="stylesheet" href="./grammar-path.css?v=1"><script defer src="./grammar-group-data.js?v=1375bd55359c"></script>
 <script defer src="./composition-scenes-data.js?v=66"></script>
 <script defer src="./composition-scenes.js?v=65"></script>
 <link rel="stylesheet" href="./grammar-upper.css?v=acfaba3cf807">
@@ -219,7 +219,12 @@ const icons={back:'<path d="m15 6-6 6 6 6"/>',next:'<path d="m9 6 6 6-6 6"/>',li
 const ico=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[k]+'</svg>';
 const btn=(action,title,style='',extra='')=>'<button data-act="'+action+'" class="'+style+'" '+extra+'>'+title+'</button>';
 const byId=Object.fromEntries(DATA.rows.map(r=>[r.id,r])),byMix=Object.fromEntries(DATA.mix.map(q=>[q.id,q]));
-const byLevel=Object.fromEntries(['N3','N2'].map(level=>[level,DATA.rows.filter(r=>r.level===level)]));
+const curriculum=Object.fromEntries(['N3','N2'].map(level=>{
+ const original=DATA.rows.filter(r=>r.level===level);
+ return [level,window.BiyoriGrammarPath?.upperSections(level,original)||DATA.titles[level].map((title,i)=>({chapter:i+1,number:i+1,title,hint:'',rows:original.filter(r=>r.chapter===i+1)}))];
+}));
+const byLevel=Object.fromEntries(Object.entries(curriculum).map(([level,units])=>[level,units.flatMap(u=>u.rows)]));
+const unitFor=Object.fromEntries(Object.entries(curriculum).map(([level,units])=>[level,new Map(units.map(u=>[u.chapter,u]))]));
 const concepts=new Set(DATA.rows.map(r=>r.concept));
 const labels=['未检测','基本掌握','稳定掌握','薄弱','需重讲'];
 const meanings=['还没有独立作答','能完成单项，待综合验证','能独立、准确地造句','有错误，需要强化','重复出错，需要重讲'];
@@ -340,7 +345,7 @@ function progress(){
  const mix=view==='MIX',rows=mix?DATA.mix:byLevel[view],counts=[0,0,0,0,0];
  rows.forEach(r=>counts[mix?(!store.drills[r.id]?0:store.drills[r.id].ok?2:4):state(r)]++);
  const title=mix?'易混辨析':view+' 语法库';
- const sub=mix?'每组一道情境题，答完再看区别。成绩单独记录。':(view==='N3'?'中级':'中高级')+' · '+DATA.titles[view].length+' 章 · '+rows.length+' 条'+(rows.some(isDue)?' · '+rows.filter(isDue).length+' 条到期':'');
+ const sub=mix?'每组一道情境题，答完再看区别。成绩单独记录。':(view==='N3'?'中级':'中高级')+' · '+curriculum[view].length+' 个学习单元 · '+rows.length+' 条'+(rows.some(isDue)?' · '+rows.filter(isDue).length+' 条到期':'');
  const count=rows.length-counts[0];
  document.title=title+' · 動詞日和';
  $('headline').innerHTML='<div><h1>'+title+'</h1><p class="sub">'+sub+'</p></div><div class="progress"><div class="row apart"><b>'+(mix?'已练 ':'已自评 ')+count+' / '+rows.length+'</b><small>'+(mix?'上次答对 ':'自评稳定 ')+counts[2]+'</small></div><div class="track" aria-hidden="true">'+[2,1,3,4].map(s=>'<i class="s'+s+'" style="width:'+counts[s]*100/rows.length+'%"></i>').join('')+'</div></div>';
@@ -349,8 +354,7 @@ function clearFilters(){
  $('search').value='';$('filter').value='';$('chapter').value='';
 }
 function prepare(){
- const rows=byLevel[view];
- $('chapter').innerHTML=choose('','全部章节')+DATA.titles[view].map((name,i)=>choose(i+1,pad(i+1)+' · '+name+' ('+rows.filter(r=>r.chapter===i+1).length+')')).join('');
+ $('chapter').innerHTML=choose('','全部单元（按学习顺序）')+curriculum[view].map(u=>choose(u.chapter,pad(u.number)+' · '+u.title+' ('+u.rows.length+')')).join('');
  $('filter').innerHTML=choose('','全部状态')+choose('review','薄弱和需重讲')+choose('due','到期复习')+choose('focus','建议先练')+labels.map((label,i)=>choose(i,label)).join('');
  clearFilters();
 }
@@ -362,7 +366,7 @@ function match(r){
  if(filter==='due'&&!isDue(r))return false;
  if(filter==='focus'&&!focusGrammar.has(r.id))return false;
  if(filter!==''&&COUNT(Number(filter))&&state(r)!==Number(filter))return false;
- return !query||[r.pattern,r.meaning,r.ja,r.zh,r.connection,r.note,r.chapterTitle].some(s=>norm(s).includes(query))
+ return !query||[r.pattern,r.meaning,r.ja,r.zh,r.connection,r.note,r.chapterTitle,unitFor[view]?.get(r.chapter)?.title].some(s=>norm(s).includes(query))
 }
 function renderList(ensure=false){
  if(mode!=='read')return;
@@ -370,7 +374,8 @@ function renderList(ensure=false){
  const seen=new Set();let html='';
  for (const r of list){
    if(!seen.has(r.chapter)){
-     html+='<h3>'+pad(r.chapter)+'　'+enc(r.chapterTitle)+'</h3>';
+     const unit=unitFor[view].get(r.chapter);
+     html+='<h3>'+pad(unit.number)+'　'+enc(unit.title)+'</h3><p class="path-unit-hint">'+enc(unit.hint)+'</p>';
      seen.add(r.chapter);
    }
    html+='<button data-go="'+r.id+'" class="'+(row===r?'sel':'')+'" aria-current="'+(row===r)+'"><span class="sum"><span lang="ja">'+enc(r.pattern)+'</span>'+(focusGrammar.has(r.id)?'<small class="focusLabel">先练</small>':'')+'<span class="desc">'+enc(r.meaning)+'</span></span><span title="'+labels[state(r)]+'" aria-label="'+labels[state(r)]+'">'+dot(state(r))+'</span></button>'
@@ -432,8 +437,9 @@ function renderCard(){
  if(!r){$('card').innerHTML='<div class="simple"><h2 id="mainTitle">本级暂无匹配项</h2><p class="mini">可更换关键词、章节或掌握状态。</p>'+btn('clear','回到全部语法','primary')+'</div>';return}
  const index=list.indexOf(r),practice=upperReady(r);
  const saved=practice&&(()=>{try{return window.BiyoriGrammarUpper.validSession(r,JSON.parse(localStorage.getItem('biyori.grammar.upper.v1.'+r.id)))}catch{return false}})();
- const heading='<div class="row apart topline"><span class="kicker">第 '+r.chapter+' 章 · '+enc(r.chapterTitle)+'</span><select aria-label="掌握状态" id="rating">'+labels.map((lbl,i)=>choose(i,lbl)).join('')+'</select></div>';
- $('card').innerHTML='<div id="reader">'+heading+detail(r)+'</div><div class="foot">'+
+ const unit=unitFor[view].get(r.chapter);
+ const heading='<div class="row apart topline"><span class="kicker" title="原目录第 '+r.chapter+' 章">第 '+unit.number+' 单元 · '+enc(unit.title)+'</span><select aria-label="掌握状态" id="rating">'+labels.map((lbl,i)=>choose(i,lbl)).join('')+'</select></div>';
+ $('card').innerHTML='<div id="reader">'+heading+(r===unit.rows[0]&&unit.hint?'<p class="path-unit-hint">'+enc(unit.hint)+'</p>':'')+detail(r)+'</div><div class="foot">'+
  btn('prev',ico('back')+'<span class="prevText"> 上一条</span>','prev','aria-label="上一条" '+(index<=0?'disabled':''))+
  '<span class="meta">'+(index+1)+' / '+list.length+'</span><div class="spacer"></div>'+
  (practice?btn('upper',ico('write')+(saved?' 继续练习':' 场景精练'),'primary solo'):btn('solo',ico('write')+' 练造句','primary solo'))+btn(index>=list.length-1?'first':'next',index>=list.length-1?'回到开头':'下一条 '+ico('next'),'next')+'</div>';
@@ -747,7 +753,7 @@ function recordMix(idx){
 }
 function mixedNext(){session.done++;session.selected=null;session.order=null;renderCard();topPage()}
 function showInfo(){
- $('settingsInfo').innerHTML='<h3>如何检测</h3><p>平时可直接读卡片，或用「练造句」检查当前条目。「随机检测」从筛选结果抽取，先看中文，独立表达后再对照。易混辨析是独立的选择题，不会替你改造句状态。</p><h3>五档掌握状态</h3><div class="table">'+labels.map((label,i)=>'<b>'+dot(i)+label+'</b><span>'+meanings[i]+'</span>').join('')+'</div><h3>复习安排</h3><p>薄弱和需重讲可立即重练，1 天后到期。基本掌握、稳定掌握分别在 3 天、10 天后复测。再次自评会重排时间。</p><details><summary>查看跨级共用记录</summary><p>每级保留各自的章节和续学位置。下列相同用法共用一份掌握记录，其他条目分开。</p><p>'+byLevel.N3.filter(r=>r.alias).map(r=>enc(byId[r.alias]?.pattern)).join('、')+'</p></details>';
+ $('settingsInfo').innerHTML='<h3>学习顺序</h3><p>先学时间与动作，再练原因、条件和转折，最后用在长句和阅读里。<a href="https://www.pep.com.cn/products/zhytu/gjshnj/gjs/202011/t20201119_1960716.shtml">参考《标日》中级表达编排</a>。原分组复习与学习记录保留。</p><h3>如何检测</h3><p>平时可直接读卡片，或用「练造句」检查当前条目。「随机检测」从筛选结果抽取，先看中文，独立表达后再对照。易混辨析是独立的选择题，不会替你改造句状态。</p><h3>五档掌握状态</h3><div class="table">'+labels.map((label,i)=>'<b>'+dot(i)+label+'</b><span>'+meanings[i]+'</span>').join('')+'</div><h3>复习安排</h3><p>薄弱和需重讲可立即重练，1 天后到期。基本掌握、稳定掌握分别在 3 天、10 天后复测。再次自评会重排时间。</p><details><summary>查看跨级共用记录</summary><p>每级保留各自的章节和续学位置。下列相同用法共用一份掌握记录，其他条目分开。</p><p>'+byLevel.N3.filter(r=>r.alias).map(r=>enc(byId[r.alias]?.pattern)).join('、')+'</p></details>';
  $('report').textContent='';$('help').showModal();
 }
 function backup(){absorb();

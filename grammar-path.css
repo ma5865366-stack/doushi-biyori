@@ -1,0 +1,6 @@
+.gh-learning-route{margin:1.1rem 0;border-top:1px solid #303747;padding-top:1rem}
+.gh-learning-route p,.gh-unit-hint,.path-unit-hint{color:#abb8cd;font-size:.88rem;line-height:1.55;margin:.35rem 0 .65rem}
+.gh-unit-note{display:flex;align-items:center;justify-content:space-between;gap:.55rem;flex-wrap:wrap;margin:.6rem 0}
+.gh-unit-note small{color:#aab7cb}
+.path-unit-hint:empty{display:none}
+#list .path-unit-hint{font-size:.8rem;padding:0 .65rem}

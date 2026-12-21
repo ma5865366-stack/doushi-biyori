@@ -106,7 +106,11 @@ function sample(e,detail=true){
  let ids=[...new Set(e.ts.filter(t=>!/[。、]/.test(t.w)).map(t=>t.id))]
  return '<div class="line">'+sentence(e)+'<p>'+zh(e)+'</p>'+row(btn('朗读','audio '+e.ja)+(detail?btn('拆句','tree '+e.id+' '+e.i):link(by[e.id].name,'learn/'+e.id))+ids.map(id=>link(wordBank[id][0]+' · '+tags[bucket(id)],'word/'+id,'gray')).join(' '))+'</div>'
 }
-const recommended=()=>priority.concat(list.map(a=>a.id)).find(id=>!db.g[id]?.born)
+const recommended=()=>{
+ const recent=GrammarStudio.homeResume()?.level||[...db.log].reverse().find(l=>Object.hasOwn(by,l.id))?.id;
+ const levels=recent==='4'||by[recent]?.ch?.[0]==='4'?['4','5']:['5','4'];
+ return levels.flatMap(level=>globalThis.BiyoriGrammarPath?.path(list,level)||list.filter(p=>p.ch[0]===level)).find(a=>!db.g[a.id]?.born)?.id
+}
 function item(id){let a=by[id];return link(`<div class="row spread"><b>${a.name}</b>${badge(id)}</div><small>${a.mean}</small>`,'learn/'+id,'block')}
 
 function resumeBar(){return db.resume&&by[db.resume.id]?row(btn('继续上次练习','resume','main')):''}
@@ -142,7 +146,7 @@ function learn(a){
  if(!stale&&!db.g[a.id]?.read)save({...db,g:{...db.g,[a.id]:{...db.g[a.id],read:today()}}})
  const x=db.g[a.id]||{}
  let es=a.examples.slice().sort((b,c)=>rank(c,!!x.born)-rank(b,!!x.born)),h=history(a.id)
- app.innerHTML='<div class="gn-lesson">'+link('语法地图','map','gn-back')+(stale?'<p class="orange" role="alert">'+staleUnion+'</p>':'')+box('N'+a.ch[0]+' · '+a.ch.split(' ')[1],badge(a.id)+GrammarHome.focusBadge(a.id)+'<h1 class="red">'+a.name+'</h1><p>'+a.mean+'</p>'+GrammarStudio.launch(a)+fold('单项练习与记录',row(btn(state(a.id)===2?'自主复测':'综合自测','start '+a.id,'main')+modes.map((m,i)=>btn(m,'quiz '+a.id+' '+i)).join(''))+'<small>'+modes.map(m=>m+' '+h.filter(l=>l.mode===m&&l.ok).length+'/'+h.filter(l=>l.mode===m).length).join('　')+(x.due?'　下次 '+x.due:'')+'</small>'))+rules(a,es)+SceneSingle.lesson(a)+contexts(a)+row(link('易混辨析','contrast')+link('今日任务','today'))+'</div>'
+ app.innerHTML='<div class="gn-lesson">'+link('语法地图','map','gn-back')+(stale?'<p class="orange" role="alert">'+staleUnion+'</p>':'')+box('N'+a.ch[0]+' · '+a.ch.split(' ')[1],badge(a.id)+GrammarHome.focusBadge(a.id)+'<h1 class="red">'+a.name+'</h1><p>'+a.mean+'</p>'+GrammarHome.routeNote(a)+GrammarStudio.launch(a)+fold('单项练习与记录',row(btn(state(a.id)===2?'自主复测':'综合自测','start '+a.id,'main')+modes.map((m,i)=>btn(m,'quiz '+a.id+' '+i)).join(''))+'<small>'+modes.map(m=>m+' '+h.filter(l=>l.mode===m&&l.ok).length+'/'+h.filter(l=>l.mode===m).length).join('　')+(x.due?'　下次 '+x.due:'')+'</small>'))+rules(a,es)+SceneSingle.lesson(a)+contexts(a)+row(link('易混辨析','contrast')+link('今日任务','today'))+'</div>'
 }
 const exercise=(prompt,ans,reading)=>({prompt,ans,reading})
 let q,round=null
@@ -881,7 +885,7 @@ function linkedN5(tab,id,phase){
 function todayPage(){
  const linked=Study.linked(db,today())
  let s=stats(),id=recommended(),due=list.filter(a=>db.g[a.id]?.due<=today()).sort((a,b)=>db.g[a.id].due.localeCompare(db.g[b.id].due)),minutes=Math.floor((read('biyori.minutes.1')[today()]||0)/60)
- app.innerHTML=resumeBar()+'<h1>今日学习</h1>'+box(db.s.goal+' · '+db.s.date.slice(0,7),'<p>学习页面前台时长 '+minutes+' / '+db.s.minutes+' 分钟</p>'+grid('<a class="block" href="n5.html">N5 新词　'+Object.values(r5).filter(x=>x.date===today()).length+' / '+s.goal+'</a>'+link('N4 新词　'+vlist().count+' / '+s.goalV,'four','block')+link('新语法　'+s.newG+' / '+s.goalG,'map','block')+link('薄弱语法　'+s.weak,'wrong','block'))+row((id&&s.newG<s.goalG?btn('下一项摸底','start '+id,'main'):'')+link('设置与备份','plan')))+box('到期复习 · 今日还可安排 '+s.remain+' 项',row('到期单词 '+s.dueV+'（同词去重）· 语法 '+due.length)+
+ app.innerHTML=resumeBar()+'<h1>今日学习</h1>'+box(db.s.goal+' · '+db.s.date.slice(0,7),'<p>学习页面前台时长 '+minutes+' / '+db.s.minutes+' 分钟</p>'+grid('<a class="block" href="n5.html">N5 新词　'+Object.values(r5).filter(x=>x.date===today()).length+' / '+s.goal+'</a>'+link('N4 新词　'+vlist().count+' / '+s.goalV,'four','block')+link('新语法　'+s.newG+' / '+s.goalG,'map','block')+link('薄弱语法　'+s.weak,'wrong','block'))+row((id&&s.newG<s.goalG?link('学下一项语法','learn/'+id,'btn main'):'')+link('设置与备份','plan')))+box('到期复习 · 今日还可安排 '+s.remain+' 项',row('到期单词 '+s.dueV+'（同词去重）· 语法 '+due.length)+
  row('<a class="btn" href="n5.html?review=due">N5 普通 '+s.due5+'</a>'+link('N4 '+vlist().due.length,'four-due'))+
  (linked.cards.length||linked.pending.length?row('N5 搭配练习 · 单独排期'+
    (linked.due.length&&s.remain?link('到期 '+linked.due.length+' 词','n5-due/a'+linked.due[0].id,'btn main'):'到期 '+linked.due.length+' 词')+

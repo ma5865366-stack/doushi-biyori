@@ -292,14 +292,14 @@ const GrammarStudio = (() => {
     if(active.length)return resumeMeta(...active[0])
     // The pointer can also be advanced after finishing a complete lesson.
     // Only a same-level completed predecessor is evidence of a real continuation.
-    const next=candidates.map(a=>{const path=list.filter(p=>p.ch[0]===a.ch[0]);const prev=path[path.indexOf(a)-1];return [a,prev&&recency(prev)]}).filter(([,at])=>at>0).sort(([,a],[,b])=>b-a)
+    const next=candidates.map(a=>{const path=pathFor(a.ch[0]),prior=path[path.indexOf(a)-1],legacy=list.filter(p=>p.ch[0]===a.ch[0]),old=legacy[legacy.indexOf(a)-1];return [a,Math.max(prior?recency(prior):0,old?recency(old):0)]}).filter(([,at])=>at>0).sort(([,a],[,b])=>b-a)
     if(next.length){
       const [a]=next[0]
       return {pending:false,id:a.id,name:a.name,level:a.ch[0],href:'studio/'+a.id+'/line',detail:'下一项语法'}
     }
     return null
   }
-  const pathFor=level=>list.filter(a=>a.ch[0]===level)
+  const pathFor=level=>globalThis.BiyoriGrammarPath?.path(list,level)||list.filter(a=>a.ch[0]===level)
   const pathLink=a=>'studio/'+a.id+'/line'
   function launch(point){
     const last=field('last'), id=point?.id || (typeof last==='string'&&Object.hasOwn(by,last)?last:'deshita')
@@ -1041,7 +1041,7 @@ const GrammarStudio = (() => {
     // Do not silently generate a new round or rewind the continuous bookmark.
     const bookmark=flow?field(lineKey):null
     const ahead=flow?chain.findIndex(point=>point.id===bookmark):-1
-    if(ahead>cursor&&!resume(id)){
+    if(ahead>cursor&&!resume(id)&&(db.g[id]?.born||db.log.some(x=>x.id===id&&x.ok===true&&/^studio-/.test(x.kind)))){
       const current=chain[ahead]
       app.innerHTML='<div id="gs" class="gs gh-studio" data-view="finish"><div class="gs-mast"><a href="#map">‹ 语法地图</a></div><section>'+
         '<div class="gs-kicker">N'+level+' 连续练习</div><h1>'+esc(a.name)+'</h1><p>你已练到第 '+(ahead+1)+' 个语法点，进度没有退回。</p>'+
