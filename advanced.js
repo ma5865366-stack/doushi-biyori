@@ -1169,7 +1169,7 @@ function card(w,controls){
   const alts=(w.alts||[]).filter(x=>x!==w.w&&x!==w.k);
   return '<div class="entry"><div class="term"><div class="kana">'+(window.BiyoriAdvancedStudy?.converts(w)?'':answerReading(w))+'</div><h2 class="'+long+'" lang="ja">'+escape(w.w)+'</h2>'+
     (window.BiyoriAdvancedStudy?.converts(w)?'<div class="kana">'+studyReading(w)+'</div>':'')+(window.BiyoriAdvancedStudy?.pitch(w)||'')+
-    (ready(w)?'<p>'+escape(writingClue(w))+'</p><small>'+escape(w.pos)+(alts.length?' · 亦作 '+alts.map(escape).join('、'):'')+'</small>'+
+    (ready(w)?'<p>'+escape(writingClue(w))+'</p>'+(window.BiyoriWordPOS?.render('',w.id,w.pos,w.w)||'<small>'+escape(w.pos)+'</small>')+(alts.length?'<small>亦作 '+alts.map(escape).join('、')+'</small>':'')+
       btn('readWord','听单词','speak')+'<small id="speakStatus" class="srOnly"></small>':'<p class="pending">读音或释义待核定</p><small>保留原词，暂不判分。</small>'+(w.note?'<small>'+escape(w.note)+'</small>':''))+
     '</div>'+(media?.art(w)||'')+'</div>'+controls+
     (ready(w)&&text(w.ex)&&text(w.exZh)?'<div class="example"><div class="row"><small>例句</small><div>'+btn('toggleZh',p.trans?'隐藏中文':'显示中文','mini')+sentenceButtons('听例句')+'</div></div><div class="jp" lang="ja">'+example+'</div><p id="translation"'+(p.trans?'':' hidden')+'>'+escape(w.exZh)+'</p></div>':
@@ -1521,7 +1521,8 @@ function study(head,w,r){
     (r?view==='round'&&p[slot]===r:view==='browse'&&mode==='card'&&!document.body.classList.contains('viewList')&&!$('workspace').classList.contains('listOpen'))&&
     !$('prefs').open&&!$('artViewer').open;
   const auto=window.BiyoriCardControls?.bind(stage,{
-    active:visible,previous:$(r?'studyPrevious':'prev'),next:$(r?'known':'next'),example:$('readSentence'),stop:stopSound
+    active:visible,previous:$(r?'studyPrevious':'prev'),next:$(r?'known':'next'),example:$('readSentence'),stop:stopSound,
+    loop:{level:lane==='n3'?'N3':lane==='n2'?'N2':null,ids:r?r.ids:matching(),current:w.id,group:!!r,anchor:$(r?'pause':'wordStatus')}
   });
   if(!auto&&play&&ready(w))sound();
 }

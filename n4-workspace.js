@@ -165,7 +165,7 @@ const N4View=(()=>{
   const ai=window.PagesVoice?.hasWord?.('N4:'+id.slice(1),four[+id.slice(1)]),native=N4Audio.file(id);
   const addons=window.N4StudyAddons;
   const jp=parts.map(([surface,reading,marked])=>{const x=reading?ruby(surface,reading):esc(surface);return marked?'<strong class="blue">'+x+'</strong>':x}).join('')
-  return '<div class="n4Sheet">'+(head?'<div class="n4Head">'+head+'</div>':'')+'<div class="n4Entry"><div class="n4Term">'+(addons?addons.reading(k):'<div lang="ja" class="n4Kana">'+esc(k)+'</div>')+'<h2 lang="ja" class="'+(w.length>4?'long':'')+'">'+esc(w)+'</h2>'+(addons?.reading(k,true)||'')+(addons?.pitch(id,w,k)||'')+alt+'<p>'+esc(N4Groups.clue(id))+'</p><button '+soundAttrs+' data-study-word-id="'+esc(id)+'" class="n4Speak">'+sound+' '+(ai?'听单词':native[1])+'</button>'+(ai&&native[0]?btn('真人录音','n4native '+id,'legacy-word-voice'):'')+N4Audio.controls()+'</div>'+art(id)+'</div>'+artCaption(id)+
+  return '<div class="n4Sheet">'+(head?'<div class="n4Head">'+head+'</div>':'')+'<div class="n4Entry"><div class="n4Term">'+(addons?addons.reading(k):'<div lang="ja" class="n4Kana">'+esc(k)+'</div>')+'<h2 lang="ja" class="'+(w.length>4?'long':'')+'">'+esc(w)+'</h2>'+(addons?.reading(k,true)||'')+(addons?.pitch(id,w,k)||'')+(window.BiyoriWordPOS?.render('N4',+id.slice(1),'',w)||window.BiyoriWordUsage?.marks(w,k)||'')+alt+'<p>'+esc(N4Groups.clue(id))+'</p><button '+soundAttrs+' data-study-word-id="'+esc(id)+'" class="n4Speak">'+sound+' '+(ai?'听单词':native[1])+'</button>'+(ai&&native[0]?btn('真人录音','n4native '+id,'legacy-word-voice'):'')+N4Audio.controls()+'</div>'+art(id)+'</div>'+artCaption(id)+
    '<div class="n4Example"><div class="row"><small>例句</small><div class="n4ExampleTools"><button type="button" id="n4Translate" aria-controls="n4Chinese" aria-expanded="'+showCn+'">'+(showCn?'隐藏中文':'显示中文')+'</button>'+btn(sound+' 朗读','n4example '+id)+btn('慢速 0.68×','n4slow '+id)+N4Audio.controls(true)+'</div></div><div class="jp" lang="ja">'+jp+'</div><p id="n4Chinese" '+(showCn?'':'hidden')+' lang="zh-CN">'+esc(zh)+'</p></div>'+(addons?.memory(id,w,k,parts.map(x=>x[0]).join(''))||'')+'<div class="n4Actions">'+actions+'</div></div>'
  }
  function bindScene(){
@@ -236,7 +236,8 @@ const N4View=(()=>{
    const auto=window.BiyoriCardControls?.bind(stage,{
     active:()=>stage.querySelector('[data-study-word-id]')?.dataset.studyWordId===id&&!$('n4Board').classList.contains('focusShelf'),
     previous:stage.querySelector('[data-act="n4prev"]'),next:stage.querySelector('[data-act="n4next"]'),
-    example:stage.querySelector('[data-act^="n4example "]'),stop
+    example:stage.querySelector('[data-act^="n4example "]'),stop,
+    loop:{level:'N4',ids,current:id,anchor:stage.querySelector('.n4Speak')}
    });
    if(!auto&&db.s.auto!==false)playN4Card(id,window.BiyoriCardControls?.mode()!=='off')
   }

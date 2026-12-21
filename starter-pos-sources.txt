@@ -1,0 +1,10 @@
+Starter deck part-of-speech labels (N5 and N4)
+---------------------------------------------
+Dictionary: JMdict, © Electronic Dictionary Research and Development Group (EDRDG).
+Primary project/attribution: https://www.edrdg.org/jmdict/j_jmdict.html
+Primary license: https://www.edrdg.org/edrdg/licence.html
+License of adapted JMdict tag data: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+Machine-readable conversion used: jmdict-simplified 3.6.2, 2026-12-15 snapshot, https://github.com/scriptin/jmdict-simplified/releases/tag/3.6.2%2B20261215195728
+Archive: jmdict-eng-3.6.2+20261215195728.json.tgz (English gloss data used only to reconcile senses; never displayed/copied into final labels).
+Changes: exact headword/reading matching, JMdict POS/vi/vt tags translated into Chinese, irrelevant historical/rare dialect senses excluded, and lexical ambiguity reconciled against the deck gloss/example. The tags teach the current course sense; they are not exhaustive for every use of the spelling. Labels such as 可接する indicate that the written headword is not itself a conjugated verb; automatic/adapted labels do not modify the word, recording, example, IDs, or progress data.
+Source deck keys: N5 bank array zero-based indices 0..672 (n5data.js); N4 four array zero-based indices 0..636 (four.js; b-prefixed route IDs have the prefix stripped). Wrong spelling or omitted pronunciation is not silently accommodated.

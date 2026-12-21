@@ -348,7 +348,8 @@ const N4Groups=(()=>{
    const stage=$('n4Stage');
    const auto=window.BiyoriCardControls?.bind(stage,{
     active:()=>g===db.n4Group&&stage.querySelector('#groupAdvance')!==null,
-    previous:$('groupBack'),next:$('groupAdvance'),example:stage.querySelector('[data-act^="n4example "]'),stop
+    previous:$('groupBack'),next:$('groupAdvance'),example:stage.querySelector('[data-act^="n4example "]'),stop,
+    loop:{level:'N4',ids,current:id,group:true,anchor:$('groupAudio')}
    });
    if(!auto&&db.s.auto!==false)playN4Card(id,window.BiyoriCardControls?.mode()!=='off');
    return

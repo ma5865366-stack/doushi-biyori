@@ -32,7 +32,7 @@
         !binding.example.isConnected || !binding.example.getClientRects().length || binding.example.disabled || autoPlayed.has(binding.example)) return;
     autoPlayed.add(binding.example); binding.example.click();
   }
-  function bind(root, { active, previous, next, example, stop }) {
+  function bind(root, { active, previous, next, example, stop, loop }) {
     if (!root?.isConnected || !example?.isConnected) return false;
     const previousBinding = bindings.get(root);
     if (previousBinding?.example === example) return mode() === 'example';
@@ -45,6 +45,7 @@
       control?.setAttribute('aria-keyshortcuts', shortcut);
     }
     example.insertAdjacentElement('afterend', button);
+    window.BiyoriCardLoop?.add(loop?.anchor||button,loop,stop,active);
     bindings.set(root, { active, previous, next, example, toggle: button });
     refresh();
     button.onclick = () => {
